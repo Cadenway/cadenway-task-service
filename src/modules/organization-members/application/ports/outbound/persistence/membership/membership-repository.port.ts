@@ -76,13 +76,14 @@ export interface MembershipRepository {
    * Method findActiveOwner
    *
    * @description
-   * The active membership with the role `owner` of an organization: organization-service gives it
-   * to the creator and never removes nor changes it, so there is one, the earliest stored should
-   * the copy ever hold two.
+   * The only active membership with the role `owner` of an organization. organization-service
+   * keeps one owner, but the copy can hold two for a while when transfers of ownership arrive out
+   * of order (A to B, then B to C, delivered in reverse): no answer then, rather than one that may
+   * be stale.
    *
    * @param {string} organizationId - The organization.
-   * @returns {Promise<Membership | null>} The membership of the owner, or `null` while its
-   * `member.joined.v1` has not reached the copy.
+   * @returns {Promise<Membership | null>} The membership of the owner, or `null` while the copy
+   * holds none (its `member.joined.v1` has not arrived) or more than one.
    */
   findActiveOwner(organizationId: string): Promise<Membership | null>;
   // #endregion

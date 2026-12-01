@@ -56,6 +56,17 @@ describe('FindOrganizationOwner: the owner of an organization comes from the cop
     expect(owner).toBeNull();
   });
 
+  it('returns null while two transfers of ownership delivered out of order leave two active owners', async () => {
+    const store = new InMemoryMemberships([
+      membershipState({ id: CAMILLE_MEMBERSHIP, userId: CAMILLE, role: 'owner' }),
+      membershipState({ id: INES_MEMBERSHIP, userId: INES, role: 'owner', version: 2 }),
+    ]);
+
+    const owner = await new FindOrganizationOwner(store).execute({ organizationId: ATELIER_NORD });
+
+    expect(owner).toBeNull();
+  });
+
   it('returns null for an organization whose owner the copy does not hold', async () => {
     const owner = await new FindOrganizationOwner(atelierNord()).execute({
       organizationId: OTHER_ORGANIZATION,

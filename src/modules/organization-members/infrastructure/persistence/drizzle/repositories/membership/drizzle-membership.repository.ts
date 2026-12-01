@@ -281,11 +281,11 @@ export class DrizzleMembershipRepository implements MembershipRepository {
    * Method findActiveOwner
    *
    * @description
-   * Loads the active owner of an organization: the earliest stored, so that the answer stays
-   * deterministic should the copy ever hold two.
+   * Loads the active owner of an organization when the copy holds exactly one. Reads at most two
+   * rows: two mean transfers of ownership still converging, answered as no owner (fail closed).
    *
    * @param {string} organizationId - The organization.
-   * @returns {Promise<Membership | null>} The membership of the owner, or `null`.
+   * @returns {Promise<Membership | null>} The membership of the owner, or `null` for none or two.
    */
   public async findActiveOwner(organizationId: string): Promise<Membership | null> {
     const rows: OrganizationMemberRow[] = await this.db
@@ -299,9 +299,9 @@ export class DrizzleMembershipRepository implements MembershipRepository {
         ),
       )
       .orderBy(asc(organizationMembers.createdAt), asc(organizationMembers.id))
-      .limit(1);
+      .limit(2);
     const row: OrganizationMemberRow | undefined = rows[0];
-    return row === undefined ? null : toMembership(row);
+    return row === undefined || rows.length > 1 ? null : toMembership(row);
   }
   // #endregion
 }

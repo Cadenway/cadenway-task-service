@@ -297,11 +297,14 @@ export class InMemoryMemberships implements MembershipsUnitOfWork {
       },
       findActiveOwner: (organizationId: string): Promise<Membership | null> => {
         this.activeOwnerCalls.push(organizationId);
-        const state: MembershipState | undefined = [...rows.values()].find(
+        const owners: MembershipState[] = [...rows.values()].filter(
           (row: MembershipState): boolean =>
             row.organizationId === organizationId && row.role === 'owner' && row.removedAt === null,
         );
-        return Promise.resolve(state === undefined ? null : Membership.restore(state));
+        const [state] = owners;
+        return Promise.resolve(
+          state === undefined || owners.length > 1 ? null : Membership.restore(state),
+        );
       },
       listActiveByUsers: (
         organizationId: string,

@@ -37,7 +37,8 @@ the removal committed.
   for the event.
 - `FindOrganizationMember` (`{ organizationId, userId }` to `{ memberId, role }`, or `null` when
   the account is not a current member) and `FindOrganizationOwner` (`{ organizationId }` to
-  `{ memberId, userId }`, or `null` until the join of the owner arrives) serve the access rules of
+  `{ memberId, userId }`, or `null` until the join of the owner arrives, and while the copy holds
+  two active owners) serve the access rules of
   the spaces module (the role of the actor, and of the person given a grant); the tasks module
   reads `FindOrganizationMember` for the role of the actor and the eligibility of the people it
   assigns; the access-requests module reads it for the role of the requester or of the person who
@@ -128,7 +129,10 @@ together. It also consumes `organization.ownership-transferred.v1`
   never leaves (`member.removed.v1`). Only `organization.ownership-transferred.v1` moves it: the
   member-lifecycle module applies it as two role changes of their `membershipVersion` (the new
   owner `owner`, the previous one `admin`) in one transaction, so the copy never holds two owners
-  from one transfer.
+  from one transfer. Two transfers delivered out of order (A to B, then B to C, the second first)
+  leave A and C owners until the first arrives: `FindOrganizationOwner` then answers `null`
+  (fail closed: no space is handed over, a private space of a former member waits for an owner,
+  a change of visibility that needs the owner is refused) rather than an owner that may be stale.
 - Should two active memberships of one account coexist (a removal still on its way while the
   person has joined again under a new `memberId`), `FindOrganizationMember` answers the least
   privileged of them (`leastPrivilegedMembership`): the copy cannot tell the current one from the
