@@ -452,6 +452,7 @@ commands specify their own signed callers below.
 | `POST /internal/v1/tasks/{taskKey}/subtasks`                              | `createSubtaskInternal`                   | `201`, `Location`, `ETag` |
 | `POST /internal/v1/tasks/{taskKey}/checklist-items`                       | `addChecklistItemInternal`                | `201`, `Location`, `ETag` |
 | `PATCH /internal/v1/tasks/{taskKey}/checklist-items/{checklistItemId}`    | `updateChecklistItemInternal`             | `200`, `ETag`             |
+| `DELETE /internal/v1/tasks/{taskKey}/checklist-items/{checklistItemId}`   | `deleteChecklistItemInternal`             | `204`, `ETag`             |
 | `GET /internal/v1/tasks/{taskKey}/activity`                               | `listTaskActivityInternal`                | `200`                     |
 | `GET /internal/v1/tasks/{taskKey}/time-entries`                           | `listTaskTimeEntriesInternal`             | `200`                     |
 | `POST /internal/v1/tasks/{taskKey}/time-entries`                          | `createTaskTimeEntryInternal`             | `201`, `Location`         |
@@ -552,15 +553,16 @@ commands specify their own signed callers below.
   `{ in: 'header', path: 'If-Match', code: 'invalid_type' }`. `*` satisfies it. A stale one answers
   `412 request.version-mismatch` with `details.version`. The checklist addition declares none.
 - The `ETag` of a task body comes from its `version` (the `EtagInterceptor` of the kit); the detail
-  and the `204` of the unassignment set it from the version of the task.
+  and the `204` of the unassignment and of the checklist item removal set it from the version of
+  the task.
 - `kind` and `actorId` of the activity GET routes are comma-separated (`?kind=status,assign`), as the
   gateway forwards them; a repeated parameter is read the same way. The list activity `QUERY` takes
   arrays in its JSON body. An `actorId` that is a UUID is
   lower-cased; any other actor id (`task-service`, an automation) is matched as sent.
 - `409 task.archived` (`details: { key }`) answers every change of an archived task (the patch, a
   move, `parentKey: null`, an assignee `PUT` or `DELETE`, a label added or removed, a checklist
-  item added or ticked, a subtask created under it), after its `404` and `403` and before `412` and
-  the `422`s; and a `parentKey` naming an archived parent, with the key of the parent, after the
+  item added, ticked or removed, a subtask created under it), after its `404` and `403` and before
+  `412` and the `422`s; and a `parentKey` naming an archived parent, with the key of the parent, after the
   `422 task.parent-invalid` and the `403` of the parent.
 - Refusals: `404 task.not-found`, `list.not-found`, `space.not-found` (the overview),
   `user.not-found` (the two `users` routes, when `userId` is not the actor, checked before the
@@ -772,6 +774,12 @@ changes the assignees.
 - A start date needs a due date and is not after it. A patch that moves the due date alone moves the
   start by the same number of days; removing the due date removes the start; a shift below the year
   0001 answers `422 task.start-date-invalid`.
+- A checklist item is added unticked at the end, ticked or unticked, and removed, ticked or not;
+  the other items keep their order, positions and ids. The removal deletes the row under the lock
+  of the task, moves the version and emits `task.updated.v1` with `changed: ['checklist']` in the
+  same transaction. An id the task does not hold, including one already removed or an item of
+  another task or organization, answers `404 checklist-item.not-found`, so that a retried removal
+  writes and emits nothing.
 - At most 20 assignees, 20 labels, 100 checklist items, 25 direct subtasks and three levels. A new
   assignee is a current member who is not a guest; a person already assigned changes nothing, even
   when they are a guest now. A label is trimmed and compared ignoring case (accents are

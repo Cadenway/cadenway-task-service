@@ -20,6 +20,7 @@ import {
   CreateTaskCommentInternalResponse,
   CreateTaskInternalResponse,
   CreateTaskTemplateInternalResponse,
+  DeleteChecklistItemInternalResponse,
   FollowTaskWatcherInternalResponse,
   GetTaskCommentInternalResponse,
   GetTaskDetailInternalResponse,
@@ -1676,6 +1677,7 @@ describe('tasks', () => {
           await send('patch', `/internal/v1/tasks/${key}/checklist-items/${itemId ?? ''}`, viewer, {
             body: { done: true },
           }),
+          await send('delete', `/internal/v1/tasks/${key}/checklist-items/${itemId ?? ''}`, viewer),
         ];
         for (const response of calls) {
           expectProblem(response, 404, 'task.not-found');
@@ -2006,7 +2008,7 @@ describe('tasks', () => {
       expect(star).toMatchObject({ priority: 'urgente', version: 4 });
     });
 
-    it('answers 412 on the assignment, the unassignment, the labels and the tick of a checklist item with a stale version', async () => {
+    it('answers 412 on the assignment, the unassignment, the labels, the tick and the removal of a checklist item with a stale version', async () => {
       const task = await createTask(camille, produitList.id, { name: 'Relire les contrats' });
       const withItem = await send(
         'post',
@@ -2040,6 +2042,12 @@ describe('tasks', () => {
           `/internal/v1/tasks/${task.key}/checklist-items/${itemId ?? ''}`,
           camille,
           { body: { done: true }, headers: stale },
+        ),
+        await send(
+          'delete',
+          `/internal/v1/tasks/${task.key}/checklist-items/${itemId ?? ''}`,
+          camille,
+          { headers: stale },
         ),
       ];
 
@@ -2557,6 +2565,196 @@ describe('tasks', () => {
       }
       expect(await readTask(camille, other.key)).toMatchObject({
         checklistCounts: { total: 1, done: 0 },
+      });
+    });
+
+    it('removes a ticked checklist item with 204 and the ETag of the next version, keeps the others in order with their ids, and emits task.updated.v1 with checklist', async () => {
+      const task = await createTask(camille, produitList.id, { name: 'Préparer la démo' });
+      const ids: string[] = [];
+      for (const text of ['Salle réservée', 'Slides relues', 'Démo répétée']) {
+        const added = await send(
+          'post',
+          `/internal/v1/tasks/${task.key}/checklist-items`,
+          camille,
+          {
+            body: { text },
+          },
+        );
+        expectStatus(added, 201);
+        ids.push(
+          conforms(AddChecklistItemInternalResponse, bodyOf(added)).checklist.at(-1)?.id ?? '',
+        );
+      }
+      const [first, second, third] = ids;
+      const firstPath = `/internal/v1/tasks/${task.key}/checklist-items/${first ?? ''}`;
+      expectStatus(await send('patch', firstPath, camille, { body: { done: true } }), 200);
+      const events = await countTaskEvents();
+
+      const removed = await send('delete', firstPath, camille, { headers: { 'If-Match': '"5"' } });
+
+      expectStatus(removed, 204);
+      expect(removed.headers.etag).toBe('"6"');
+      conforms(DeleteChecklistItemInternalResponse, removed.text === '' ? undefined : removed.text);
+      expect(await readTask(camille, task.key)).toMatchObject({
+        checklist: [
+          { id: second, text: 'Slides relues', done: false },
+          { id: third, text: 'Démo répétée', done: false },
+        ],
+        checklistCounts: { total: 2, done: 0 },
+        version: 6,
+      });
+      expect(await countRows('checklist_items', 'id = $2', first)).toBe(0);
+      expect(await countTaskEvents()).toBe(events + 1);
+      const rows = await outboxOfKeys(task.key);
+      const last = rows.at(-1);
+      expect(last?.event_name).toBe('task.updated.v1');
+      expect(conforms(taskEventSchemas['task.updated.v1'], last?.payload)).toMatchObject({
+        key: task.key,
+        version: 6,
+        changed: ['checklist'],
+        actor: { type: 'user', id: camille.userId },
+      });
+    });
+
+    it('answers 404 checklist-item.not-found to a second removal of the same item, writing and emitting nothing', async () => {
+      const task = await createTask(camille, produitList.id, { name: 'Ranger le backlog' });
+      const added = await send('post', `/internal/v1/tasks/${task.key}/checklist-items`, camille, {
+        body: { text: 'Trier les tickets' },
+      });
+      const itemId = conforms(AddChecklistItemInternalResponse, bodyOf(added)).checklist[0]?.id;
+      const path = `/internal/v1/tasks/${task.key}/checklist-items/${itemId ?? ''}`;
+      expectStatus(await send('delete', path, camille), 204);
+      const events = await countTaskEvents();
+
+      const again = await send('delete', path, camille);
+      const againWithVersion = await send('delete', path, camille, {
+        headers: { 'If-Match': '"3"' },
+      });
+
+      expectProblem(again, 404, 'checklist-item.not-found');
+      expectProblem(againWithVersion, 404, 'checklist-item.not-found');
+      expect(await countTaskEvents()).toBe(events);
+      expect(await readTask(camille, task.key)).toMatchObject({
+        checklist: [],
+        checklistCounts: { total: 0, done: 0 },
+        version: 3,
+      });
+    });
+
+    it('adds an item at the end after the last one was removed', async () => {
+      const task = await createTask(camille, produitList.id, { name: 'Relire la release' });
+      const ids: string[] = [];
+      for (const text of ['Changelog', 'Notes de version']) {
+        const added = await send(
+          'post',
+          `/internal/v1/tasks/${task.key}/checklist-items`,
+          camille,
+          {
+            body: { text },
+          },
+        );
+        ids.push(
+          conforms(AddChecklistItemInternalResponse, bodyOf(added)).checklist.at(-1)?.id ?? '',
+        );
+      }
+      expectStatus(
+        await send(
+          'delete',
+          `/internal/v1/tasks/${task.key}/checklist-items/${ids[1] ?? ''}`,
+          camille,
+        ),
+        204,
+      );
+
+      const added = await send('post', `/internal/v1/tasks/${task.key}/checklist-items`, camille, {
+        body: { text: 'Annonce' },
+      });
+
+      expectStatus(added, 201);
+      expect(
+        conforms(AddChecklistItemInternalResponse, bodyOf(added)).checklist.map(
+          (entry) => entry.text,
+        ),
+      ).toEqual(['Changelog', 'Annonce']);
+    });
+
+    it('answers 404 to the removal of an unknown item, an item of another task or of an unknown task, and 400 to a malformed id', async () => {
+      const task = await createTask(camille, produitList.id, { name: 'Vérifier la livraison' });
+      const other = await createTask(camille, produitList.id, { name: 'Autre livraison' });
+      const added = await send('post', `/internal/v1/tasks/${other.key}/checklist-items`, camille, {
+        body: { text: 'Étape' },
+      });
+      const otherItem = conforms(AddChecklistItemInternalResponse, bodyOf(added)).checklist[0]?.id;
+      const events = await countTaskEvents();
+
+      for (const itemId of [randomUUID(), otherItem ?? '']) {
+        expectProblem(
+          await send('delete', `/internal/v1/tasks/${task.key}/checklist-items/${itemId}`, camille),
+          404,
+          'checklist-item.not-found',
+        );
+      }
+      expectProblem(
+        await send(
+          'delete',
+          `/internal/v1/tasks/CAD-99999/checklist-items/${randomUUID()}`,
+          camille,
+        ),
+        404,
+        'task.not-found',
+      );
+      expectProblem(
+        await send('delete', `/internal/v1/tasks/${task.key}/checklist-items/not-a-uuid`, camille),
+        400,
+        'request.invalid',
+      );
+      expect(await countTaskEvents()).toBe(events);
+      expect(await readTask(camille, other.key)).toMatchObject({
+        checklistCounts: { total: 1, done: 0 },
+        version: 2,
+      });
+      expect(await readTask(camille, task.key)).toMatchObject({ version: 1 });
+    });
+
+    it('answers 403 access.role-insufficient to a removal by a member with view on the list, removing nothing', async () => {
+      const restricted = await createSpace(hugo, {
+        name: 'Check-list réservée',
+        prefix: 'CKL',
+        visibility: 'private',
+      });
+      const restrictedTask = await createTask(hugo, restricted.firstList.id, {
+        name: 'Étapes réservées',
+      });
+      const added = await send(
+        'post',
+        `/internal/v1/tasks/${restrictedTask.key}/checklist-items`,
+        hugo,
+        { body: { text: 'Valider' } },
+      );
+      const itemId = conforms(AddChecklistItemInternalResponse, bodyOf(added)).checklist[0]?.id;
+      expectStatus(
+        await send(
+          'put',
+          `/internal/v1/lists/${restricted.firstList.id}/grants/${camille.userId}`,
+          hugo,
+          { body: { role: 'view' } },
+        ),
+        200,
+      );
+
+      const refused = await send(
+        'delete',
+        `/internal/v1/tasks/${restrictedTask.key}/checklist-items/${itemId ?? ''}`,
+        camille,
+      );
+
+      expectProblem(refused, 403, 'access.role-insufficient', {
+        role: 'view',
+        requiredRole: 'edit',
+      });
+      expect(await readTask(hugo, restrictedTask.key)).toMatchObject({
+        checklistCounts: { total: 1, done: 0 },
+        version: 2,
       });
     });
 
@@ -3276,6 +3474,54 @@ describe('tasks', () => {
         404,
         'list.not-found',
       );
+    });
+
+    it('answers 404 checklist-item.not-found to the removal of an item of the other organization through a task of the same key, and removes nothing', async () => {
+      const deltaRead = await send('get', `/internal/v1/tasks/${delta.key}`, solene, {
+        organizationId: atelierDeltaId,
+      });
+      const deltaItem = conforms(GetTaskInternalResponse, bodyOf(deltaRead)).checklist[0]?.id;
+      const nord = await createTask(camille, produitList.id, { name: 'Choisir le fournisseur' });
+      const added = await send('post', `/internal/v1/tasks/${nord.key}/checklist-items`, camille, {
+        body: { text: 'Comparer les devis' },
+      });
+      const nordItem = conforms(AddChecklistItemInternalResponse, bodyOf(added)).checklist[0]?.id;
+
+      expectProblem(
+        await send(
+          'delete',
+          `/internal/v1/tasks/${nord.key}/checklist-items/${deltaItem ?? ''}`,
+          camille,
+        ),
+        404,
+        'checklist-item.not-found',
+      );
+      expectProblem(
+        await send(
+          'delete',
+          `/internal/v1/tasks/${delta.key}/checklist-items/${nordItem ?? ''}`,
+          solene,
+          {
+            organizationId: atelierDeltaId,
+          },
+        ),
+        404,
+        'checklist-item.not-found',
+      );
+      expect(await readTask(camille, nord.key)).toMatchObject({
+        checklist: [{ id: nordItem }],
+        version: 2,
+      });
+      expect(
+        conforms(
+          GetTaskInternalResponse,
+          bodyOf(
+            await send('get', `/internal/v1/tasks/${delta.key}`, solene, {
+              organizationId: atelierDeltaId,
+            }),
+          ),
+        ),
+      ).toMatchObject({ checklist: [{ id: deltaItem }] });
     });
 
     it('shows the second organization none of the rows of Atelier Nord in the five tables of the tasks', async () => {

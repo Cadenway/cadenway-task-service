@@ -1180,6 +1180,35 @@ export class Task {
   }
 
   /**
+   * Method removeChecklistItem
+   *
+   * @description
+   * Removes an item, ticked or not (`openapi/public/tasks.yaml`, `deleteChecklistItem`): the other
+   * items keep their order, their positions and their ids. An id the checklist does not hold,
+   * including one already removed, is refused, so that a retried removal is told apart from one
+   * that changed the task. Never a no-op.
+   *
+   * @param {string} checklistItemId - The id of the item.
+   * @param {Date} now - The transaction instant.
+   * @returns {TaskUpdate} The task at the next version with `changed: ['checklist']`.
+   * @throws {InvalidTaskError} When the instant is invalid.
+   * @throws {ChecklistItemNotFoundError} When the checklist has no item with this id.
+   * @throws {TaskArchivedError} When the task is archived, checked before the item.
+   */
+  public removeChecklistItem(checklistItemId: string, now: Date): TaskUpdate {
+    this.requireChangeable();
+    requireInstant(now);
+    const { checklist } = this.state;
+    const kept: readonly ChecklistItemState[] = checklist.filter(
+      (existing: ChecklistItemState): boolean => existing.id !== checklistItemId,
+    );
+    if (kept.length === checklist.length) {
+      throw new ChecklistItemNotFoundError(checklistItemId);
+    }
+    return this.next({ checklist: Object.freeze(kept) }, new Set<TaskField>(['checklist']), now);
+  }
+
+  /**
    * Advances the version when one of the task's incident dependency edges changes.
    *
    * @param at - The transaction instant.

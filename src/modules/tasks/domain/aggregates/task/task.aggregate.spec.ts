@@ -1234,6 +1234,33 @@ describe('Task checklist: 100 items, added unticked at the end, ticked or untick
       '019a7300-0000-7000-8000-000000000999',
     );
   });
+
+  it('removes an item at the next version, the others keeping their order, positions and ids', () => {
+    const task: Task = cad482();
+    const update: TaskUpdate = task.removeChecklistItem(MAQUETTE_VALIDEE, NOW);
+
+    expect(update.changed).toEqual(['checklist']);
+    expect(committed(update, 13).checklist).toEqual([task.snapshot.checklist[1]]);
+    expect(task.snapshot.checklist).toHaveLength(2);
+  });
+
+  it('refuses to remove an item the checklist does not hold, including one already removed', () => {
+    const removed: Task = cad482().removeChecklistItem(RECETTE, NOW).task;
+
+    expect(() => removed.removeChecklistItem(RECETTE, NOW)).toThrow(ChecklistItemNotFoundError);
+    expect(() => cad482().removeChecklistItem('019a7300-0000-7000-8000-000000000999', NOW)).toThrow(
+      ChecklistItemNotFoundError,
+    );
+  });
+
+  it('refuses to remove an item of an archived task before looking for the item', () => {
+    expect(() =>
+      cad482({ archive: archiveFrom(CAD_482) }).removeChecklistItem(
+        '019a7300-0000-7000-8000-000000000999',
+        NOW,
+      ),
+    ).toThrow(TaskArchivedError);
+  });
 });
 
 describe('Task.asParent: the task as the parent of a subtask', () => {

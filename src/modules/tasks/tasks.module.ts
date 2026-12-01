@@ -50,6 +50,7 @@ import { removeMemberWatcherOverridesProvider } from './composition/providers/us
 import { unassignTaskProvider } from './composition/providers/use-cases/assignee/unassign-task.provider.js';
 import { bulkTaskActionProvider } from './composition/providers/use-cases/bulk/bulk-task-action.provider.js';
 import { addChecklistItemProvider } from './composition/providers/use-cases/checklist/add-checklist-item.provider.js';
+import { deleteChecklistItemProvider } from './composition/providers/use-cases/checklist/delete-checklist-item.provider.js';
 import { updateChecklistItemProvider } from './composition/providers/use-cases/checklist/update-checklist-item.provider.js';
 import { taskDependencyProviders } from './composition/providers/use-cases/dependency/task-dependency.provider.js';
 import { customFieldProviders } from './composition/providers/use-cases/custom-field/custom-field.provider.js';
@@ -307,6 +308,7 @@ markIdempotent(TaskTimeController.prototype, 'create');
     removeTaskLabelProvider,
     addChecklistItemProvider,
     updateChecklistItemProvider,
+    deleteChecklistItemProvider,
     ...taskDependencyProviders,
     listTaskActivityProvider,
     ...taskTimeProviders,

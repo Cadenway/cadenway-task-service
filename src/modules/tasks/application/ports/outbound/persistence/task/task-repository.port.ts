@@ -107,7 +107,8 @@ export interface TaskRepository {
    * @description
    * Writes the changes of a task the use case holds locked: the row, the assignees, the labels and
    * the ticks of the checklist, by comparing the two states. Items of the checklist that `after`
-   * has and `before` lacks were stored by `insertChecklistItem`.
+   * has and `before` lacks were stored by `insertChecklistItem`; items that `before` has and
+   * `after` lacks were removed by `deleteChecklistItem`.
    *
    * @param {Task} before - The task as it was read.
    * @param {Task} after - The task after the change, its version being `before`'s plus one.
@@ -131,6 +132,24 @@ export interface TaskRepository {
     taskId: string,
     draft: ChecklistItemDraft,
   ): Promise<ChecklistItemState>;
+
+  /**
+   * Method deleteChecklistItem
+   *
+   * @description
+   * Removes an item of the checklist of a task the caller holds locked, after the domain accepted
+   * the removal; the other items keep their positions.
+   *
+   * @param {string} organizationId - The organization of the transaction.
+   * @param {string} taskId - The task, locked by the caller.
+   * @param {string} checklistItemId - The item, which the task holds.
+   * @returns {Promise<void>} Resolves once removed.
+   */
+  deleteChecklistItem(
+    organizationId: string,
+    taskId: string,
+    checklistItemId: string,
+  ): Promise<void>;
 
   /**
    * Method levelOf

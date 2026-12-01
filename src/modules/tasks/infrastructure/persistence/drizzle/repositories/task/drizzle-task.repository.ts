@@ -347,7 +347,8 @@ export class DrizzleTaskRepository implements TaskRepository {
    * instead of overwriting. Then, by comparing the two states: the assignees that left are deleted
    * and the ones that came are inserted after the highest position in one statement; the same for
    * the labels, compared by `labelKey`; the items of the checklist whose tick changed are updated
-   * in one statement per value. Items that only `after` has were stored by `insertChecklistItem`.
+   * in one statement per value. Items that only `after` has were stored by `insertChecklistItem`;
+   * items that only `before` has were removed by `deleteChecklistItem`.
    *
    * @param {Task} before - The task as it was read.
    * @param {Task} after - The task after the change, its version being `before`'s plus one.
@@ -411,6 +412,39 @@ export class DrizzleTaskRepository implements TaskRepository {
       );
     }
     return item;
+  }
+
+  /**
+   * Method deleteChecklistItem
+   *
+   * @description
+   * Removes an item with one `DELETE`, filtered on the organization and the task as well as on
+   * the id, so that an item of another task or organization is never touched.
+   *
+   * @param {string} organizationId - The organization of the transaction.
+   * @param {string} taskId - The task, locked by the caller.
+   * @param {string} checklistItemId - The item, which the task holds.
+   * @returns {Promise<void>} Resolves once removed.
+   * @throws {Error} When no row was removed, which the lock on the task prevents.
+   */
+  public async deleteChecklistItem(
+    organizationId: string,
+    taskId: string,
+    checklistItemId: string,
+  ): Promise<void> {
+    const removed: { id: string }[] = await this.db
+      .delete(checklistItems)
+      .where(
+        and(
+          eq(checklistItems.organizationId, organizationId),
+          eq(checklistItems.taskId, taskId),
+          eq(checklistItems.id, checklistItemId),
+        ),
+      )
+      .returning({ id: checklistItems.id });
+    if (removed.length !== 1) {
+      throw new Error(`The checklist item ${checklistItemId} of task ${taskId} was not removed.`);
+    }
   }
 
   /** Writes a nonempty batch and returns the items in checklist order. */
