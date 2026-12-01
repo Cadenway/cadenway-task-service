@@ -27,8 +27,10 @@ import { memberEventsHandlerProvider } from './composition/providers/adapters/me
 import { memberEventsRedeliveryProvider } from './composition/providers/adapters/membership/member-events-redelivery.provider.js';
 import { memberEventUnitOfWorkProvider } from './composition/providers/adapters/membership/member-event-unit-of-work.provider.js';
 import { membershipCopyProvider } from './composition/providers/adapters/membership/membership-copy.provider.js';
+import { ownershipTransferredHandlerProvider } from './composition/providers/adapters/organization/ownership-transferred-handler.provider.js';
 import { privateSpaceHandoverProvider } from './composition/providers/adapters/space/private-space-handover.provider.js';
 import { applyMemberEventProvider } from './composition/providers/use-cases/membership/apply-member-event.provider.js';
+import { applyOwnershipTransferProvider } from './composition/providers/use-cases/membership/apply-ownership-transfer.provider.js';
 import { cleanUpRemovedMemberProvider } from './composition/providers/use-cases/membership/clean-up-removed-member.provider.js';
 import { MEMBER_EVENT_UNIT_OF_WORK } from './composition/tokens/membership/member-event-unit-of-work.token.js';
 import { MEMBERSHIP_COPY } from './composition/tokens/membership/membership-copy.token.js';
@@ -39,9 +41,10 @@ import { readMembershipSnapshot } from './infrastructure/adapters/membership-sna
  *
  * @description
  * Composition root of what task-service does when the memberships of organization-service change:
- * the handler of `member.joined.v1`, `member.role-changed.v1` and `member.removed.v1` with their
- * redelivery schedule, the use case that applies each event to the copy of the memberships
- * (`ApplyMembershipChange` of `OrganizationMembersModule`) and, for a removal, enqueues the
+ * the handlers of `member.joined.v1`, `member.role-changed.v1`, `member.removed.v1` and
+ * `organization.ownership-transferred.v1` with their redelivery schedule, the use cases that apply
+ * each event to the copy of the memberships (`ApplyMembershipChange` of
+ * `OrganizationMembersModule`; a transfer as its two role changes) and, for a removal, enqueues the
  * `task.clean-up-removed-member` job in the same transaction, and the worker of that job
  * (`CleanUpRemovedMemberHandler`), which hands the private spaces of the former member over to the
  * owner (`HandOverPrivateSpaces` of `SpacesModule`), clears their favorites (`PurgeMemberFavorites`
@@ -70,10 +73,12 @@ import { readMembershipSnapshot } from './infrastructure/adapters/membership-sna
     memberFavoritesProvider,
     taskAssignmentsProvider,
     applyMemberEventProvider,
+    applyOwnershipTransferProvider,
     cleanUpRemovedMemberProvider,
     cleanUpRemovedMemberHandlerProvider,
     memberEventsRedeliveryProvider,
     memberEventsHandlerProvider,
+    ownershipTransferredHandlerProvider,
   ],
 })
 export class MemberLifecycleModule {}

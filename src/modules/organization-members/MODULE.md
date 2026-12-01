@@ -9,8 +9,9 @@ session, outside the repositories) reads: roles and members come from task-servi
 never from the `role` claim of the internal token. The modules of P3a ask this copy whether a user
 is a current member of the organization of a request and with which role, and who the owner is.
 
-It follows `member.joined.v1`, `member.role-changed.v1` and `member.removed.v1` and nothing else,
-through the member-lifecycle module, which consumes them. organization-service owns the
+It follows `member.joined.v1`, `member.role-changed.v1`, `member.removed.v1` and
+`organization.ownership-transferred.v1` (as two role changes) and nothing else, through the
+member-lifecycle module, which consumes them. organization-service owns the
 organizations, the members and the invitations. This module owns no route and emits no event; the
 consequences of a removal (handing its private spaces to the owner, unassigning the member)
 belong to the modules that own those data, which the clean-up job of member-lifecycle calls after
@@ -94,7 +95,9 @@ and `member.removed.v1` (durable consumers `task-service__project-member-joined`
 `…-role-changed` and `…-removed`, redelivered for about 25 hours, see its `MODULE.md`) and
 applies each with `ApplyMembershipChange`, in the tenant transaction the deduplicator of the kit
 opened for the event: the copy, the other effects of the event and the processed id commit
-together.
+together. It also consumes `organization.ownership-transferred.v1`
+(`task-service__project-ownership-transferred`) and applies its two memberships as two
+`role-changed` calls of `ApplyMembershipChange` in that one transaction.
 
 - Whichever of the three arrives first for a membership creates its copy (a removal seen first
   creates it removed).
@@ -120,13 +123,12 @@ together.
   never meets it. The handler of member-lifecycle lower-cases the ids, which the contract accepts in either case.
 - The copy applies the roles organization-service sends: it does not check again that a role
   change never touches `owner`.
-- The owner of an organization is its active membership with the role `owner`. Under the v1 events
-  organization-service gives that role to the creator only, the role never becomes nor stops being
-  `owner` (`member.role-changed.v1`), and the owner never leaves (`member.removed.v1`): one owner
-  per organization. The public contracts announce a transfer of ownership for a later version
-  (`openapi/public/members.yaml`); it cannot travel on `member.role-changed.v1`, so this module
-  subscribes to its event when it is published, or `FindOrganizationOwner` keeps answering the
-  previous owner.
+- The owner of an organization is its active membership with the role `owner`. organization-service
+  gives that role to the creator, `member.role-changed.v1` never gives nor takes it, and the owner
+  never leaves (`member.removed.v1`). Only `organization.ownership-transferred.v1` moves it: the
+  member-lifecycle module applies it as two role changes of their `membershipVersion` (the new
+  owner `owner`, the previous one `admin`) in one transaction, so the copy never holds two owners
+  from one transfer.
 - Should two active memberships of one account coexist (a removal still on its way while the
   person has joined again under a new `memberId`), `FindOrganizationMember` answers the least
   privileged of them (`leastPrivilegedMembership`): the copy cannot tell the current one from the

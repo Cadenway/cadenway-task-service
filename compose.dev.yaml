@@ -155,6 +155,11 @@ configs:
                   "$$JS.API.CONSUMER.MSG.NEXT.EVENTS.task-service__project-member-removed",
                   "$$JS.ACK.EVENTS.task-service__project-member-removed.>",
 
+                  "$$JS.API.CONSUMER.CREATE.EVENTS.task-service__project-ownership-transferred.evt.organization.ownership-transferred.v1",
+                  "$$JS.API.CONSUMER.INFO.EVENTS.task-service__project-ownership-transferred",
+                  "$$JS.API.CONSUMER.MSG.NEXT.EVENTS.task-service__project-ownership-transferred",
+                  "$$JS.ACK.EVENTS.task-service__project-ownership-transferred.>",
+
                   "$$JS.API.CONSUMER.CREATE.EVENTS.task-service__decide-notification-delivery-authorization.evt.notification.delivery-authorization-requested.v1",
                   "$$JS.API.CONSUMER.INFO.EVENTS.task-service__decide-notification-delivery-authorization",
                   "$$JS.API.CONSUMER.MSG.NEXT.EVENTS.task-service__decide-notification-delivery-authorization",

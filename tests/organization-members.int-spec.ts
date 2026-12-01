@@ -6,6 +6,7 @@ import type {
   MemberJoinedV1,
   MemberRemovedV1,
   MemberRoleChangedV1,
+  OrganizationOwnershipTransferredV1,
 } from '@cadenway/contracts/events/organization-service';
 import { createApplication, loadConfig, runWithOrganizationContext } from '@cadenway/nest-common';
 import type { Ed25519PublicJwk, OrganizationContext } from '@cadenway/nest-common';
@@ -100,12 +101,62 @@ const inesGuestMemberId = '01938f6e-9000-7000-8000-0000000000cd';
 /** The `admin` membership she gets after that, whose removal is still to arrive. */
 const inesAdminMemberId = '01938f6e-9000-7000-8000-0000000000ce';
 
-/** The three durable consumers, by handler, with the event each filters. */
+/**
+ * An organization whose ownership moves from Camille Martin to Inès Robert, kept apart from Atelier
+ * Nord so that its owner stays Camille Martin for the other specs.
+ */
+const transferOrganizationId = '01938f6e-0000-7000-8000-000000000003';
+
+/**
+ * The memberships of the transfer organization. Inès Robert's id sorts before Camille Martin's, so
+ * the transfer applies her change first: the refused transfer below has a change to roll back.
+ */
+const transferMembers = {
+  ines: { userId: inesRobert.userId, memberId: '01938f6e-9000-7000-8000-0000000000d1' },
+  camille: { userId: camilleMartin.userId, memberId: '01938f6e-9000-7000-8000-0000000000d2' },
+} as const;
+
+/** An organization whose previous owner is removed before the transfer reaches the copy. */
+const removedOwnerOrganizationId = '01938f6e-0000-7000-8000-000000000004';
+
+/** Hugo Dubois, its owner who leaves after the transfer, and Léa Petit, who takes it over. */
+const removedOwnerMembers = {
+  hugo: { userId: hugoDubois.userId, memberId: '01938f6e-9000-7000-8000-0000000000d3' },
+  lea: { userId: leaPetit.userId, memberId: '01938f6e-9000-7000-8000-0000000000d4' },
+} as const;
+
+/** An organization whose transfer reaches the copy before the joins of its two members. */
+const unseenOrganizationId = '01938f6e-0000-7000-8000-000000000005';
+
+/** Camille Martin, its previous owner, and Inès Robert, its new owner. */
+const unseenMembers = {
+  camille: { userId: camilleMartin.userId, memberId: '01938f6e-9000-7000-8000-0000000000d5' },
+  ines: { userId: inesRobert.userId, memberId: '01938f6e-9000-7000-8000-0000000000d6' },
+} as const;
+
+/** The four durable consumers, by handler, with the event each filters. */
 const consumers = [
   { handler: 'project-member-joined', event: 'member.joined.v1' },
   { handler: 'project-member-role-changed', event: 'member.role-changed.v1' },
   { handler: 'project-member-removed', event: 'member.removed.v1' },
+  { handler: 'project-ownership-transferred', event: 'organization.ownership-transferred.v1' },
 ] as const;
+
+/** The consumer of the transfers of ownership. */
+const transferHandler = 'project-ownership-transferred';
+
+/** A membership of a transfer, at its version after the transfer. */
+interface TransferMembership {
+  readonly person: { readonly userId: string; readonly memberId: string };
+  readonly membershipVersion: number;
+}
+
+/** An `organization.ownership-transferred.v1` as organization-service emits it. */
+interface OwnershipTransfer {
+  readonly organizationId: string;
+  readonly newOwner: TransferMembership;
+  readonly previousOwner: TransferMembership;
+}
 
 /** Which member event. */
 type MemberEventKind = 'joined' | 'role-changed' | 'removed';
@@ -345,6 +396,101 @@ async function deliver(published: PublishedEvent, messageId: string): Promise<vo
 async function emit(event: MemberEvent): Promise<PublishedEvent> {
   const published = toPublishedEvent(event);
   await deliver(published, published.id);
+  return published;
+}
+
+/**
+ * Builds an `organization.ownership-transferred.v1` as organization-service emits it, with a new
+ * event id. The new owner becomes `owner` from `admin`, the previous owner `admin`.
+ *
+ * @param transfer - The transfer.
+ * @returns Its id and its JSON body.
+ */
+function toPublishedTransfer(transfer: OwnershipTransfer): {
+  readonly id: string;
+  readonly body: string;
+} {
+  const id = randomUUID();
+  const payload: OrganizationOwnershipTransferredV1 = {
+    id,
+    occurredAt: new Date().toISOString(),
+    organizationId: transfer.organizationId,
+    actor: { type: 'user', id: transfer.newOwner.person.userId },
+    version: 4,
+    transferId: randomUUID(),
+    newOwner: {
+      ...transfer.newOwner.person,
+      role: 'owner',
+      previousRole: 'admin',
+      membershipVersion: transfer.newOwner.membershipVersion,
+    },
+    previousOwner: {
+      ...transfer.previousOwner.person,
+      role: 'admin',
+      previousRole: 'owner',
+      membershipVersion: transfer.previousOwner.membershipVersion,
+    },
+  };
+  return { id, body: JSON.stringify(payload) };
+}
+
+/**
+ * Publishes a transfer on its `evt.` subject with the `admin` user.
+ *
+ * @param published - The transfer.
+ * @param messageId - The `Nats-Msg-Id`.
+ */
+function publishTransfer(
+  published: { readonly id: string; readonly body: string },
+  messageId: string,
+): void {
+  compose(
+    'exec',
+    '-T',
+    'nats-streams',
+    'nats',
+    'pub',
+    '--jetstream',
+    '--header',
+    `Nats-Msg-Id:${messageId}`,
+    'evt.organization.ownership-transferred.v1',
+    published.body,
+  );
+}
+
+/**
+ * Publishes a transfer and waits until its consumer has delivered and acknowledged it, as
+ * `deliver` does for a member event.
+ *
+ * @param published - The transfer, new or already published.
+ * @param messageId - The `Nats-Msg-Id`.
+ */
+async function deliverTransfer(
+  published: { readonly id: string; readonly body: string },
+  messageId: string,
+): Promise<void> {
+  const before = consumerInfo(transferHandler).delivered.consumer_seq;
+  publishTransfer(published, messageId);
+  await vi.waitFor(() => {
+    const info = consumerInfo(transferHandler);
+    expect(info.delivered.consumer_seq).toBeGreaterThan(before);
+    expect(info.ack_floor.consumer_seq).toBe(info.delivered.consumer_seq);
+    expect(info.num_ack_pending).toBe(0);
+    expect(info.num_pending).toBe(0);
+  }, waitOptions);
+}
+
+/**
+ * Publishes a new transfer and waits for its outcome.
+ *
+ * @param transfer - The transfer.
+ * @returns The published transfer, to publish again.
+ */
+async function emitTransfer(
+  transfer: OwnershipTransfer,
+): Promise<{ readonly id: string; readonly body: string }> {
+  const published = toPublishedTransfer(transfer);
+  await deliverTransfer(published, published.id);
   return published;
 }
 
@@ -968,6 +1114,190 @@ describe('organization members copy', () => {
     });
   });
 
+  describe('a transfer of ownership (organization.ownership-transferred.v1)', () => {
+    /**
+     * Counts the processed ids of a transfer.
+     *
+     * @param eventId - The event id.
+     * @returns How many times the deduplicator recorded it.
+     */
+    async function processedTransfers(eventId: string): Promise<number> {
+      const result = await migrator.query<{ rows: number }>(
+        `select count(*)::int as rows from processed_events
+          where consumer = 'task-service__project-ownership-transferred' and event_id = $1`,
+        [eventId],
+      );
+      return result.rows[0]?.rows ?? 0;
+    }
+
+    let applied: { readonly id: string; readonly body: string } | undefined;
+
+    it('applies both role changes once: the new owner becomes owner and the previous one admin', async () => {
+      const { camille, ines } = transferMembers;
+      await emit({
+        kind: 'joined',
+        organizationId: transferOrganizationId,
+        person: camille,
+        role: 'owner',
+        version: 1,
+      });
+      await emit({
+        kind: 'joined',
+        organizationId: transferOrganizationId,
+        person: ines,
+        role: 'member',
+        version: 1,
+      });
+      await emit({
+        kind: 'role-changed',
+        organizationId: transferOrganizationId,
+        person: ines,
+        role: 'admin',
+        version: 2,
+      });
+
+      applied = await emitTransfer({
+        organizationId: transferOrganizationId,
+        newOwner: { person: ines, membershipVersion: 3 },
+        previousOwner: { person: camille, membershipVersion: 2 },
+      });
+
+      expect(await findOwner(transferOrganizationId)).toEqual(ines);
+      expect(await findMember(transferOrganizationId, camille.userId)).toEqual({
+        memberId: camille.memberId,
+        role: 'admin',
+      });
+      expect(await storedMember(transferOrganizationId, ines.memberId)).toMatchObject({
+        role: 'owner',
+        version: 3,
+        removed_at: null,
+      });
+      expect(await storedMember(transferOrganizationId, camille.memberId)).toMatchObject({
+        role: 'admin',
+        version: 2,
+        removed_at: null,
+      });
+      expect(await processedTransfers(applied.id)).toBe(1);
+    });
+
+    it('changes nothing when the same transfer is delivered again with the same event id', async () => {
+      const { camille, ines } = transferMembers;
+      if (applied === undefined) {
+        throw new Error('The transfer of the previous test was not published.');
+      }
+      const before = [
+        await storedMember(transferOrganizationId, ines.memberId),
+        await storedMember(transferOrganizationId, camille.memberId),
+      ];
+
+      // Another broker message id, or the duplicate window of the stream would drop the second one.
+      await deliverTransfer(applied, `${applied.id}-again`);
+
+      expect(await processedTransfers(applied.id)).toBe(1);
+      expect([
+        await storedMember(transferOrganizationId, ines.memberId),
+        await storedMember(transferOrganizationId, camille.memberId),
+      ]).toEqual(before);
+    });
+
+    it('skips a transfer whose membership versions the copy already holds', async () => {
+      const { camille, ines } = transferMembers;
+      const before = [
+        await storedMember(transferOrganizationId, ines.memberId),
+        await storedMember(transferOrganizationId, camille.memberId),
+      ];
+
+      // A late, older transfer back to Camille Martin, at the versions the copy already holds.
+      const stale = await emitTransfer({
+        organizationId: transferOrganizationId,
+        newOwner: { person: camille, membershipVersion: 2 },
+        previousOwner: { person: ines, membershipVersion: 3 },
+      });
+
+      expect(await processedTransfers(stale.id)).toBe(1);
+      expect(await findOwner(transferOrganizationId)).toEqual(ines);
+      expect([
+        await storedMember(transferOrganizationId, ines.memberId),
+        await storedMember(transferOrganizationId, camille.memberId),
+      ]).toEqual(before);
+    });
+
+    it('keeps a previous owner removed when the removal arrives before the transfer', async () => {
+      const { hugo, lea } = removedOwnerMembers;
+      await emit({
+        kind: 'joined',
+        organizationId: removedOwnerOrganizationId,
+        person: hugo,
+        role: 'owner',
+        version: 1,
+      });
+      await emit({
+        kind: 'joined',
+        organizationId: removedOwnerOrganizationId,
+        person: lea,
+        role: 'member',
+        version: 1,
+      });
+      // Removed as an admin after the transfer, at version 3; the transfer gave him version 2.
+      await emit({
+        kind: 'removed',
+        organizationId: removedOwnerOrganizationId,
+        person: hugo,
+        role: 'admin',
+        version: 3,
+      });
+
+      await emitTransfer({
+        organizationId: removedOwnerOrganizationId,
+        newOwner: { person: lea, membershipVersion: 2 },
+        previousOwner: { person: hugo, membershipVersion: 2 },
+      });
+
+      expect(await findMember(removedOwnerOrganizationId, hugo.userId)).toBeNull();
+      const row = await storedMember(removedOwnerOrganizationId, hugo.memberId);
+      expect(row).toMatchObject({ role: 'admin', version: 3 });
+      expect(row?.removed_at).toBeInstanceOf(Date);
+      expect(await findOwner(removedOwnerOrganizationId)).toEqual(lea);
+    });
+
+    it('creates both memberships with the roles of the transfer when the copy has not seen them, and a late join does not undo it', async () => {
+      const { camille, ines } = unseenMembers;
+
+      await emitTransfer({
+        organizationId: unseenOrganizationId,
+        newOwner: { person: ines, membershipVersion: 3 },
+        previousOwner: { person: camille, membershipVersion: 2 },
+      });
+
+      expect(await storedMember(unseenOrganizationId, ines.memberId)).toMatchObject({
+        user_id: ines.userId,
+        role: 'owner',
+        version: 3,
+        removed_at: null,
+      });
+      expect(await storedMember(unseenOrganizationId, camille.memberId)).toMatchObject({
+        user_id: camille.userId,
+        role: 'admin',
+        version: 2,
+        removed_at: null,
+      });
+
+      await emit({
+        kind: 'joined',
+        organizationId: unseenOrganizationId,
+        person: camille,
+        role: 'owner',
+        version: 1,
+      });
+
+      expect(await findOwner(unseenOrganizationId)).toEqual(ines);
+      expect(await findMember(unseenOrganizationId, camille.userId)).toEqual({
+        memberId: camille.memberId,
+        role: 'admin',
+      });
+    });
+  });
+
   describe('the NATS grants of the task user', () => {
     const inbox = ['--inbox-prefix', '_INBOX.task'] as const;
 
@@ -1103,6 +1433,53 @@ describe('organization members copy', () => {
       );
       expect(processed.rows).toEqual([{ rows: 0 }]);
       expect(await storedMember(atelierNordId, hugoDubois.memberId)).toEqual(before);
+    });
+  });
+
+  // Last for the consumer of the transfers, for the same reason: the transfer stays pending.
+  describe('a transfer that the copy refuses for one of its two memberships', () => {
+    it('applies neither change: the change already made rolls back with the refused one, and the event stays pending', async () => {
+      const { camille, ines } = transferMembers;
+      const before = [
+        await storedMember(transferOrganizationId, ines.memberId),
+        await storedMember(transferOrganizationId, camille.memberId),
+      ];
+      expect(before).toMatchObject([
+        { role: 'owner', version: 3 },
+        { role: 'admin', version: 2 },
+      ]);
+      // Inès Robert's demotion is valid and applied first; Camille Martin's membership is named
+      // with the account of Léa Petit, a mismatch the copy refuses.
+      const poison = toPublishedTransfer({
+        organizationId: transferOrganizationId,
+        newOwner: {
+          person: { userId: leaPetit.userId, memberId: camille.memberId },
+          membershipVersion: 3,
+        },
+        previousOwner: { person: ines, membershipVersion: 4 },
+      });
+      const delivered = consumerInfo(transferHandler).delivered.consumer_seq;
+
+      publishTransfer(poison, poison.id);
+
+      await vi.waitFor(() => {
+        const info = consumerInfo(transferHandler);
+        expect(info.delivered.consumer_seq).toBeGreaterThan(delivered);
+        expect(info.num_redelivered).toBeGreaterThanOrEqual(1);
+        expect(info.num_ack_pending).toBe(1);
+      }, waitOptions);
+
+      const processed = await migrator.query<{ rows: number }>(
+        `select count(*)::int as rows from processed_events
+          where consumer = 'task-service__project-ownership-transferred' and event_id = $1`,
+        [poison.id],
+      );
+      expect(processed.rows).toEqual([{ rows: 0 }]);
+      expect([
+        await storedMember(transferOrganizationId, ines.memberId),
+        await storedMember(transferOrganizationId, camille.memberId),
+      ]).toEqual(before);
+      expect(await findOwner(transferOrganizationId)).toEqual(ines);
     });
   });
 });
