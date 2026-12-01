@@ -17,8 +17,8 @@ import { tasks } from '../task/task.schema.js';
 
 /**
  * Table `checklist_items`: the items of the checklist of a task, in the order of addition
- * (`position`, unique per task). An item is added unticked at the end and is only ticked or
- * unticked afterwards. `id` and `created_at` come from PostgreSQL. The unique constraint
+ * (`position`, unique per task). An item is added unticked at the end, then only ticked, unticked
+ * or deleted; the other items keep their positions. `id` and `created_at` come from PostgreSQL. The unique constraint
  * `checklist_items_task_position_unique` serves the ordered load of a checklist and its counts,
  * and refuses two items at one position. A tenant table: `organization_id` carries the policy of
  * the kit, which the migration forces by hand

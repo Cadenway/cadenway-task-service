@@ -3108,6 +3108,10 @@ export class InMemoryTasks implements TasksUnitOfWork {
           draft: ChecklistItemDraft,
         ): Promise<ChecklistItemState> =>
           Promise.resolve({ ...draft, id: this.nextId('019a7300') }),
+        deleteChecklistItem: (): Promise<void> => {
+          this.trace.push('tasks.deleteChecklistItem');
+          return Promise.resolve();
+        },
         levelOf: (organizationId: string, taskId: string): Promise<number> => {
           let level: number = 1;
           let parentId: string | null = tasks.get(taskId)?.parentId ?? null;

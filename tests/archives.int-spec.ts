@@ -2237,7 +2237,7 @@ describe('the archives of lists and tasks', () => {
   });
 
   describe('an archived task refuses every change with 409 task.archived', () => {
-    it('answers 409 task.archived with its key to a patch of its name, status, list or parent, an assignee, a label, a checklist item and a new subtask, and writes nothing', async () => {
+    it('answers 409 task.archived with its key to a patch of its name, status, list or parent, an assignee, a label, a checklist item added, ticked or removed and a new subtask, and writes nothing', async () => {
       const before = await readTask(oldPricing.key);
       const member = await readTask(exportShots.key);
       const subtasksBefore = await subtasksOf(oldPricing.key);
@@ -2254,6 +2254,7 @@ describe('the archives of lists and tasks', () => {
         ['post', `/internal/v1/tasks/${key}/labels/remove`, { name: 'Front' }],
         ['post', `/internal/v1/tasks/${key}/checklist-items`, { text: 'Relire' }],
         ['patch', `/internal/v1/tasks/${key}/checklist-items/${pricingItemId}`, { done: true }],
+        ['delete', `/internal/v1/tasks/${key}/checklist-items/${pricingItemId}`, undefined],
         ['post', `/internal/v1/tasks/${key}/subtasks`, { name: 'Nouvelle grille' }],
       ];
 
