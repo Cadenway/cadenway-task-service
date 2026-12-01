@@ -15,6 +15,12 @@ import type { ApplyMembershipChangeInput } from './apply-membership-change.input
  * together, or neither does and the event is redelivered. Two events of a new membership handled
  * at once both try to insert it; the second waits for the first to commit, then applies itself on
  * the stored copy.
+ *
+ * Every change first takes the ownership lock of the organization (`lockOwnership`), before any
+ * row lock: a join, a role change, a removal or a transfer can change who owns the organization
+ * or end a membership, and a handover of spaces to the owner holds the same lock from its read of
+ * the owner to its commit. A change therefore waits for a handover in progress, and a handover
+ * waits for a change in progress and then reads the owner after it.
  */
 export class ApplyMembershipChange {
   // #region Properties
@@ -61,6 +67,7 @@ export class ApplyMembershipChange {
    */
   public async execute(input: ApplyMembershipChangeInput): Promise<void> {
     await this.unitOfWork.run(async (memberships: MembershipRepository): Promise<void> => {
+      await memberships.lockOwnership(input.organizationId);
       const stored: Membership | null = await memberships.lock(
         input.organizationId,
         input.memberId,

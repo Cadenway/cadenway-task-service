@@ -1038,6 +1038,9 @@ Global lock order: one order for every writer of the service, whatever its modul
 access-requests modules follow it and point here), so that no two transactions wait on each other
 in a cycle:
 
+0. the ownership lock of the organization (`task-service:owner:<organization>`, organization-members),
+   taken only by writes of the copy of the memberships and by the handovers of spaces to the owner
+   (member-lifecycle, spaces), before any row lock;
 1. memberships `FOR SHARE`: the actor, then the people being assigned, mentioned or given access; an access
    request then takes its advisory lock and its attempts. Dependency writes take the organization
    graph advisory lock before the task rows;

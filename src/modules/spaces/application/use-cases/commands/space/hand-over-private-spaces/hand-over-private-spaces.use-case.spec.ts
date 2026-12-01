@@ -81,6 +81,16 @@ describe('HandOverPrivateSpaces: one batch gives the private spaces of a leaver 
     expect(spaces.spaces.get(DESIGN)).toEqual(designState({ ownerUserId: CAMILLE, version: 2 }));
   });
 
+  it('takes the ownership lock of the organization first, so no owner arrives or changes before the batch commits', async () => {
+    const spaces = new InMemorySpaces({ spaces: [designState()] });
+    const members = atelierNordMembers({ removed: [HUGO], ownerKnown: false });
+
+    await new HandOverPrivateSpaces(spaces, members).execute(input);
+
+    expect(members.journal[0]).toBe(`ownership ${ATELIER_NORD}`);
+    expect(spaces.spaces.get(DESIGN)).toEqual(designState({ awaitingOwner: true }));
+  });
+
   it('appends space.updated for ownerUserId, by the system actor', async () => {
     const spaces = new InMemorySpaces({ spaces: [designState()] });
 

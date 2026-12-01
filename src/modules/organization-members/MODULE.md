@@ -9,8 +9,9 @@ session, outside the repositories) reads: roles and members come from task-servi
 never from the `role` claim of the internal token. The modules of P3a ask this copy whether a user
 is a current member of the organization of a request and with which role, and who the owner is.
 
-It follows `member.joined.v1`, `member.role-changed.v1` and `member.removed.v1` and nothing else,
-through the member-lifecycle module, which consumes them. organization-service owns the
+It follows `member.joined.v1`, `member.role-changed.v1`, `member.removed.v1` and
+`organization.ownership-transferred.v1` (as two role changes) and nothing else, through the
+member-lifecycle module, which consumes them. organization-service owns the
 organizations, the members and the invitations. This module owns no route and emits no event; the
 consequences of a removal (handing its private spaces to the owner, unassigning the member)
 belong to the modules that own those data, which the clean-up job of member-lifecycle calls after
@@ -26,6 +27,7 @@ the removal committed.
 | `public/membership/find-organization-member-roles` | tasks                                                                                                                        |
 | `public/membership/find-organization-owner`        | spaces                                                                                                                       |
 | `public/membership/list-active-members`            | tasks                                                                                                                        |
+| `public/membership/lock-organization-ownership`    | spaces                                                                                                                       |
 | `public/membership/read-current-membership`        | access-requests, goals, spaces, tasks                                                                                        |
 | `public/membership/scan-membership-rebuild`        | member-lifecycle                                                                                                             |
 
@@ -36,7 +38,8 @@ the removal committed.
   for the event.
 - `FindOrganizationMember` (`{ organizationId, userId }` to `{ memberId, role }`, or `null` when
   the account is not a current member) and `FindOrganizationOwner` (`{ organizationId }` to
-  `{ memberId, userId }`, or `null` until the join of the owner arrives) serve the access rules of
+  `{ memberId, userId }`, or `null` until the join of the owner arrives, and while the copy holds
+  two active owners) serve the access rules of
   the spaces module (the role of the actor, and of the person given a grant); the tasks module
   reads `FindOrganizationMember` for the role of the actor and the eligibility of the people it
   assigns; the access-requests module reads it for the role of the requester or of the person who
@@ -48,6 +51,10 @@ the removal committed.
   account's least privileged active membership before applying the list reader audience.
 - `FindOrganizationMemberRoles` applies the same least-privileged rule in a single batch. The
   task module holds these memberships before locking placement for a list copy.
+- `LockOrganizationOwnership` (`{ organizationId }`) takes the ownership lock of the organization
+  in the caller's transaction (see Transactions); the spaces module calls it before it reads the
+  owner to hand spaces over or mark them awaiting one. Called outside a transaction, it would
+  release the lock at once.
 
 These operations join the tenant transaction of their caller or open one for the
 organization of the context; they must not be called from a system transaction (the kit refuses
@@ -94,7 +101,9 @@ and `member.removed.v1` (durable consumers `task-service__project-member-joined`
 `…-role-changed` and `…-removed`, redelivered for about 25 hours, see its `MODULE.md`) and
 applies each with `ApplyMembershipChange`, in the tenant transaction the deduplicator of the kit
 opened for the event: the copy, the other effects of the event and the processed id commit
-together.
+together. It also consumes `organization.ownership-transferred.v1`
+(`task-service__project-ownership-transferred`) and applies its two memberships as two
+`role-changed` calls of `ApplyMembershipChange` in that one transaction.
 
 - Whichever of the three arrives first for a membership creates its copy (a removal seen first
   creates it removed).
@@ -120,13 +129,15 @@ together.
   never meets it. The handler of member-lifecycle lower-cases the ids, which the contract accepts in either case.
 - The copy applies the roles organization-service sends: it does not check again that a role
   change never touches `owner`.
-- The owner of an organization is its active membership with the role `owner`. Under the v1 events
-  organization-service gives that role to the creator only, the role never becomes nor stops being
-  `owner` (`member.role-changed.v1`), and the owner never leaves (`member.removed.v1`): one owner
-  per organization. The public contracts announce a transfer of ownership for a later version
-  (`openapi/public/members.yaml`); it cannot travel on `member.role-changed.v1`, so this module
-  subscribes to its event when it is published, or `FindOrganizationOwner` keeps answering the
-  previous owner.
+- The owner of an organization is its active membership with the role `owner`. organization-service
+  gives that role to the creator, `member.role-changed.v1` never gives nor takes it, and the owner
+  never leaves (`member.removed.v1`). Only `organization.ownership-transferred.v1` moves it: the
+  member-lifecycle module applies it as two role changes of their `membershipVersion` (the new
+  owner `owner`, the previous one `admin`) in one transaction, so the copy never holds two owners
+  from one transfer. Two transfers delivered out of order (A to B, then B to C, the second first)
+  leave A and C owners until the first arrives: `FindOrganizationOwner` then answers `null`
+  (fail closed: no space is handed over, a private space of a former member waits for an owner,
+  a change of visibility that needs the owner is refused) rather than an owner that may be stale.
 - Should two active memberships of one account coexist (a removal still on its way while the
   person has joined again under a new `memberId`), `FindOrganizationMember` answers the least
   privileged of them (`leastPrivilegedMembership`): the copy cannot tell the current one from the
@@ -137,8 +148,18 @@ together.
 
 ## Transactions
 
+- The ownership lock: a transaction advisory lock,
+  `pg_advisory_xact_lock(hashtextextended('task-service:owner:<organization in lower case>', 0))`,
+  one per organization, held to the end of the transaction that takes it. `ApplyMembershipChange`
+  takes it before any row lock, for every kind of event (a join or a transfer can make an owner, a
+  removal ends a membership); `LockOrganizationOwnership` lets another module take it in its own
+  transaction. The spaces module takes it in every handover batch, before it reads the owner and
+  locks spaces, and in every clean-up batch of private spaces, so no write of the copy commits
+  between a batch's read of the owner and its commit. Order: ownership lock, then membership rows
+  or spaces; nothing waits for it while holding one of those.
 - `ApplyMembershipChange` runs in the tenant transaction the deduplicator of the kit opened for the
-  organization of the event (`TenantMembershipsUnitOfWork` joins it). It locks the row; two events
+  organization of the event (`TenantMembershipsUnitOfWork` joins it). It takes the ownership lock,
+  then locks the row; two events
   of a new membership handled at once both insert it with `on conflict do nothing`, the second
   then locks the stored row and applies itself.
 - Membership queries run in the tenant transaction of their

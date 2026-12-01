@@ -515,6 +515,20 @@ export class InMemoryMembers implements MemberDirectory {
     this.ownerCalls.push(organizationId);
     return Promise.resolve(this.owners.get(organizationId) ?? null);
   }
+
+  /**
+   * Method lockOwnership
+   *
+   * @description
+   * Records the ownership lock of an organization in the journal (`ownership <organization>`).
+   *
+   * @param {string} organizationId - The organization.
+   * @returns {Promise<void>} Resolves at once.
+   */
+  public lockOwnership(organizationId: string): Promise<void> {
+    this.journal.push(`ownership ${organizationId}`);
+    return Promise.resolve();
+  }
   // #endregion
 }
 
@@ -1477,14 +1491,16 @@ export class InMemorySpaces implements SpacesUnitOfWork {
             ).map((row: SpaceState): Space => Space.restore(row)),
           );
         },
-        lockAwaitingOwner: (organizationId: string): Promise<Space[]> =>
+        lockAwaitingOwner: (organizationId: string, limit: number): Promise<Space[]> =>
           Promise.resolve(
-            [...spaces.values()]
-              .filter(
+            InMemorySpaces.page(
+              [...spaces.values()].filter(
                 (row: SpaceState): boolean =>
                   row.organizationId === organizationId && row.awaitingOwner,
-              )
-              .map((row: SpaceState): Space => Space.restore(row)),
+              ),
+              null,
+              limit,
+            ).map((row: SpaceState): Space => Space.restore(row)),
           ),
         findIncludingDeleted: (organizationId: string, id: string): Promise<Space | null> => {
           this.reads.push('space');

@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { SpaceHandoverBatch } from '../../../../models/clean-up/space-handover-batch.model.js';
+import type { OwnerHandoverTrigger } from '../../../../models/clean-up/owner-handover-trigger.model.js';
 import type { MemberEventStore } from '../../../../models/transactions/member-event-store.model.js';
 import type { MembershipCopy } from '../../../../ports/outbound/members/membership/membership-copy.port.js';
-import type { PrivateSpaceHandover } from '../../../../ports/outbound/spaces/space/private-space-handover.port.js';
 import type { MemberEventUnitOfWork } from '../../../../ports/outbound/transactions/membership/member-event-unit-of-work.port.js';
 import type { ApplyMemberEventInput } from './apply-member-event.input.js';
 import { ApplyMemberEvent } from './apply-member-event.use-case.js';
@@ -18,7 +17,7 @@ const HUGO: string = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b32';
 const HUGO_MEMBERSHIP: string = '019a6b10-0000-7000-8000-000000000003';
 
 /** The ports and steps a spec wires the use case on. */
-type Step = 'apply' | 'handOverAwaiting' | 'enqueue';
+type Step = 'apply' | 'ownerHandover' | 'enqueue';
 
 /**
  * Builds a member event of Hugo Dubois in Atelier Nord.
@@ -56,7 +55,7 @@ interface Traced {
 }
 
 /**
- * Wires the use case on a unit of work, a copy, a handover and a queue that write to one list of
+ * Wires the use case on a unit of work, a copy and a queue that write to one list of
  * steps.
  *
  * @param failures - The calls that must throw, by name.
@@ -75,7 +74,14 @@ function traced(failures: Readonly<Partial<Record<Step, Error>>> = {}, enqueued 
         steps.push(`enqueue:${userId}:${memberId}:${String(membershipVersion)}`);
         return answer('enqueue', enqueued);
       },
-      enqueueOwnerHandover: () => Promise.resolve(),
+      enqueueOwnerHandover: (trigger: OwnerHandoverTrigger): Promise<void> => {
+        steps.push(
+          trigger.kind === 'membership'
+            ? `ownerHandover:${trigger.memberId}:${String(trigger.membershipVersion)}`
+            : `ownerHandover:${trigger.kind}`,
+        );
+        return answer('ownerHandover', undefined);
+      },
     },
   };
   const unitOfWork: MemberEventUnitOfWork = {
@@ -97,17 +103,7 @@ function traced(failures: Readonly<Partial<Record<Step, Error>>> = {}, enqueued 
       return answer('apply', undefined);
     },
   };
-  const spaces: PrivateSpaceHandover = {
-    handOverBatch: (): Promise<SpaceHandoverBatch> => {
-      steps.push('handOverBatch');
-      return Promise.resolve({ outcome: 'none-left' });
-    },
-    handOverAwaiting: (organizationId: string): Promise<void> => {
-      steps.push(`handOverAwaiting:${organizationId}`);
-      return answer('handOverAwaiting', undefined);
-    },
-  };
-  return { steps, useCase: new ApplyMemberEvent(unitOfWork, memberships, spaces) };
+  return { steps, useCase: new ApplyMemberEvent(unitOfWork, memberships) };
 }
 
 describe('ApplyMemberEvent: a removal commits the copy and the clean-up job, nothing else', () => {
@@ -125,12 +121,12 @@ describe('ApplyMemberEvent: a removal commits the copy and the clean-up job, not
     ]);
   });
 
-  it('hands no space over in the transaction of the removal, also when the former member was an owner', async () => {
+  it('enqueues no owner handover with the removal, also when the former member was an owner', async () => {
     const { steps, useCase } = traced();
 
     await useCase.execute(memberEvent('removed', 3, 'owner'));
 
-    expect(steps.some((step) => step.startsWith('handOver'))).toBe(false);
+    expect(steps.some((step) => step.startsWith('ownerHandover'))).toBe(false);
   });
 
   it('commits the same way when an earlier delivery already enqueued the job', async () => {
@@ -175,8 +171,8 @@ describe('ApplyMemberEvent: only a removal enqueues the clean-up of the member',
   });
 });
 
-describe('ApplyMemberEvent: an owner who arrives takes the private spaces that await one, inline', () => {
-  it('hands the awaiting spaces over after the copy learns the owner who joined', async () => {
+describe('ApplyMemberEvent: an owner who arrives gets the spaces awaiting one through a job', () => {
+  it('enqueues the owner handover of that membership and version after the copy learns the owner who joined', async () => {
     const { steps, useCase } = traced();
 
     await useCase.execute(memberEvent('joined', 1, 'owner'));
@@ -184,12 +180,12 @@ describe('ApplyMemberEvent: an owner who arrives takes the private spaces that a
     expect(steps).toEqual([
       'begin',
       'apply:joined:1',
-      `handOverAwaiting:${ATELIER_NORD}`,
+      `ownerHandover:${HUGO_MEMBERSHIP}:1`,
       'commit',
     ]);
   });
 
-  it('hands the awaiting spaces over when a member becomes the owner', async () => {
+  it('enqueues the owner handover when a member becomes the owner', async () => {
     const { steps, useCase } = traced();
 
     await useCase.execute(memberEvent('role-changed', 2, 'owner'));
@@ -197,13 +193,13 @@ describe('ApplyMemberEvent: an owner who arrives takes the private spaces that a
     expect(steps).toEqual([
       'begin',
       'apply:role-changed:2',
-      `handOverAwaiting:${ATELIER_NORD}`,
+      `ownerHandover:${HUGO_MEMBERSHIP}:2`,
       'commit',
     ]);
   });
 
   it.each(['admin', 'member', 'guest'] as const)(
-    'hands nothing over when the member joins as %s',
+    'enqueues nothing when the member joins as %s',
     async (role) => {
       const { steps, useCase } = traced();
 
@@ -213,15 +209,15 @@ describe('ApplyMemberEvent: an owner who arrives takes the private spaces that a
     },
   );
 
-  it('rolls the change of the copy back when the handover fails, so the event is redelivered', async () => {
-    const failure = new Error('lock timeout');
-    const { steps, useCase } = traced({ handOverAwaiting: failure });
+  it('rolls the change of the copy back when the job cannot be enqueued, so the event is redelivered', async () => {
+    const failure = new Error('The job table is unavailable.');
+    const { steps, useCase } = traced({ ownerHandover: failure });
 
     await expect(useCase.execute(memberEvent('joined', 1, 'owner'))).rejects.toThrow(failure);
     expect(steps).toEqual([
       'begin',
       'apply:joined:1',
-      `handOverAwaiting:${ATELIER_NORD}`,
+      `ownerHandover:${HUGO_MEMBERSHIP}:1`,
       'rollback',
     ]);
   });

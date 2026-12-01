@@ -87,8 +87,17 @@ its authorization until the caller's tenant transaction commits.
 - `HandOverPrivateSpaces` (`{ organizationId, formerOwnerUserId }` to `none-left`, `member-again`
   or `{ outcome: 'handed-over', handedOver, awaitingOwner }`): one batch of at most 100 private
   spaces of a member who left, in a transaction of its own; the clean-up job of member-lifecycle
-  calls it until `none-left` or `member-again`. `HandOverAwaitingSpaces` (`{ organizationId }`)
-  hands the spaces awaiting an owner over once the copy learns it, in the transaction of the event.
+  calls it until `none-left` or `member-again`. `HandOverAwaitingSpaces` (`{ organizationId }` to
+  `owner-unknown`, `none-left` or `{ outcome: 'handed-over', handedOver }`): one batch of at most
+  100 spaces awaiting an owner, oldest first, in a transaction of its own, handed to the owner the
+  copy holds when the batch runs, and only when it holds exactly one (`owner-unknown` while a space
+  awaits and it does not, `none-left` when none awaits); the owner-handover job of
+  member-lifecycle calls it until `none-left`, and retries on `owner-unknown`.
+- Both handovers take the ownership lock of the organization first (`MemberDirectory.lockOwnership`,
+  `LockOrganizationOwnership` of organization-members), then read the owner, then lock the spaces,
+  and hold the lock to their commit: no join, role change, removal or transfer of ownership commits
+  in between, so a space goes to the owner the copy holds when the batch commits, and spaces a
+  clean-up batch marks awaiting an owner are committed before an owner can arrive.
 - `RemoveMemberGrants` (`{ organizationId, userId, memberId? }`): one batch of at most 100
   obsolete grants of a member who left, in its own transaction. The clean-up job calls it until
   no grants remain attributable to the ended membership.
@@ -386,8 +395,9 @@ Appended to the outbox in the transaction of the change (`asyncapi/task-service.
 ## Events consumed
 
 None directly; member-lifecycle calls `HandOverPrivateSpaces` and `RemoveMemberGrants` batch after
-batch after a `member.removed.v1`, and `HandOverAwaitingSpaces` on the join or role change that
-gives an organization its owner.
+batch after a `member.removed.v1`, and `HandOverAwaitingSpaces` batch after batch in the
+owner-handover job that a join, a role change or a transfer of ownership giving the role `owner`
+enqueues.
 
 ## Invariants
 
@@ -482,7 +492,8 @@ rolls them back. The readings of the membership copy join that transaction. The 
 providers join the report's read-only tenant snapshot through the same tenant runner.
 
 Locks are always taken in the global lock order of the service ("Global lock order" in the
-Transactions of `src/modules/tasks/MODULE.md`): memberships `FOR SHARE`, then (for a caller of the tasks module)
+Transactions of `src/modules/tasks/MODULE.md`): the ownership lock of the organization (the two
+handovers only), then memberships `FOR SHARE`, then (for a caller of the tasks module)
 its trash entries and tasks, then spaces, then lists, with no exception. Several spaces are
 locked in `(created_at, id)` order (`SpaceRepository.lockInOrder` and the batches of the
 handover), several lists in ascending id in one statement (`lockMany`, `lockUndeletedOfSpace`),

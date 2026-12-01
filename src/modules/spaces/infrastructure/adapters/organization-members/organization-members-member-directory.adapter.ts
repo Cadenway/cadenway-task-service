@@ -7,6 +7,7 @@ import type {
   FindOrganizationOwner,
   FindOrganizationOwnerOutput,
 } from '../../../../organization-members/public/membership/find-organization-owner.js';
+import type { LockOrganizationOwnership } from '../../../../organization-members/public/membership/lock-organization-ownership.js';
 import type { MemberDirectory } from '../../../application/ports/outbound/members/membership/member-directory.port.js';
 import type { MemberRole } from '../../../domain/value-objects/member/member-role.value-object.js';
 
@@ -42,6 +43,17 @@ export class OrganizationMembersMemberDirectory implements MemberDirectory {
    * @readonly
    */
   private readonly findOwner: FindOrganizationOwner;
+
+  /**
+   * Property ownershipLock
+   *
+   * @description
+   * The ownership lock of an organization, taken in the caller's transaction.
+   *
+   * @type {LockOrganizationOwnership}
+   * @readonly
+   */
+  private readonly ownershipLock: LockOrganizationOwnership;
   // #endregion
 
   // #region Constructor
@@ -49,19 +61,38 @@ export class OrganizationMembersMemberDirectory implements MemberDirectory {
    * Constructor
    *
    * @description
-   * Takes the two public readings of the organization-members module.
+   * Takes the public operations of the organization-members module.
    *
    * @param {FindOrganizationMember} findMember - The reading of a membership.
    * @param {FindOrganizationOwner} findOwner - The reading of the owner.
+   * @param {LockOrganizationOwnership} ownershipLock - The ownership lock.
    * @constructor
    */
-  public constructor(findMember: FindOrganizationMember, findOwner: FindOrganizationOwner) {
+  public constructor(
+    findMember: FindOrganizationMember,
+    findOwner: FindOrganizationOwner,
+    ownershipLock: LockOrganizationOwnership,
+  ) {
     this.findMember = findMember;
     this.findOwner = findOwner;
+    this.ownershipLock = ownershipLock;
   }
   // #endregion
 
   // #region Methods
+  /**
+   * Method lockOwnership
+   *
+   * @description
+   * Runs `LockOrganizationOwnership` in the transaction of the calling use case.
+   *
+   * @param {string} organizationId - The organization of the transaction.
+   * @returns {Promise<void>} Resolves once the lock is held.
+   */
+  public async lockOwnership(organizationId: string): Promise<void> {
+    await this.ownershipLock.execute({ organizationId });
+  }
+
   /**
    * Finds the unique active membership for a new resource grant.
    *

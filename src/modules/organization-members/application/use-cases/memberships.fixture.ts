@@ -173,6 +173,18 @@ export class InMemoryMemberships implements MembershipsUnitOfWork {
   public readonly activeOwnerCalls: string[] = [];
 
   /**
+   * Property ownershipLocks
+   *
+   * @description
+   * The organizations `lockOwnership` was called with, in order with the row locks: each entry
+   * is also pushed to `locks` as `{ organizationId, id: 'ownership' }`.
+   *
+   * @type {string[]}
+   * @readonly
+   */
+  public readonly ownershipLocks: string[] = [];
+
+  /**
    * Property racingRow
    *
    * @description
@@ -227,6 +239,10 @@ export class InMemoryMemberships implements MembershipsUnitOfWork {
   ): Promise<TResult> {
     const rows: Map<string, MembershipState> = new Map<string, MembershipState>(this.rows);
     const repository: MembershipRepository = {
+      lockOwnership: (organizationId: string): Promise<void> => {
+        this.ownershipLocks.push(organizationId);
+        return Promise.resolve();
+      },
       lock: (organizationId: string, id: string): Promise<Membership | null> => {
         this.locks.push({ organizationId, id });
         const state: MembershipState | undefined = rows.get(id);
@@ -297,11 +313,14 @@ export class InMemoryMemberships implements MembershipsUnitOfWork {
       },
       findActiveOwner: (organizationId: string): Promise<Membership | null> => {
         this.activeOwnerCalls.push(organizationId);
-        const state: MembershipState | undefined = [...rows.values()].find(
+        const owners: MembershipState[] = [...rows.values()].filter(
           (row: MembershipState): boolean =>
             row.organizationId === organizationId && row.role === 'owner' && row.removedAt === null,
         );
-        return Promise.resolve(state === undefined ? null : Membership.restore(state));
+        const [state] = owners;
+        return Promise.resolve(
+          state === undefined || owners.length > 1 ? null : Membership.restore(state),
+        );
       },
       listActiveByUsers: (
         organizationId: string,

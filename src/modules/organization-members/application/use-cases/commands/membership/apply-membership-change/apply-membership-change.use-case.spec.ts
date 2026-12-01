@@ -30,6 +30,15 @@ describe('ApplyMembershipChange: the copy follows the version of the membership'
     expect(store.updates).toHaveLength(0);
   });
 
+  it.each(['joined', 'role-changed', 'removed'] as const)(
+    'takes the ownership lock of the organization on a %s event, before it locks the membership',
+    async (kind) => {
+      await apply.execute(membershipChange(kind, 2));
+
+      expect(store.ownershipLocks).toEqual([ATELIER_NORD]);
+    },
+  );
+
   it('inserts a removed copy when the removal is the first event seen', async () => {
     await apply.execute(membershipChange('removed', 3, { role: 'admin' }));
 

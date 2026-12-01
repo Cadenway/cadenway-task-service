@@ -42,5 +42,19 @@ export interface MemberDirectory {
    * @returns {Promise<string | null>} Its account, or `null` while the copy has not learnt it.
    */
   ownerOf(organizationId: string): Promise<string | null>;
+
+  /**
+   * Method lockOwnership
+   *
+   * @description
+   * Takes the ownership lock of the organization for the rest of the transaction
+   * (`LockOrganizationOwnership` of organization-members): no write of the copy of the memberships
+   * commits until it ends. A handover of spaces to the owner, or a marking of spaces as awaiting
+   * one, takes it before `ownerOf` and before it locks any space.
+   *
+   * @param {string} organizationId - The organization of the transaction.
+   * @returns {Promise<void>} Resolves once the lock is held.
+   */
+  lockOwnership(organizationId: string): Promise<void>;
   // #endregion
 }

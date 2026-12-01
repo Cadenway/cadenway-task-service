@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberLifecycleModule } from '../../../../member-lifecycle.module.js';
 import { MEMBER_EVENTS_REDELIVERY } from '../../../tokens/membership/member-events-redelivery.token.js';
 
-/** The schedule of the security projections (P2b security decision 3) for the three consumers. */
+/** The schedule of the security projections (P2b security decision 3) for the four consumers. */
 const productionSchedule: EventRedelivery = {
   delaysMs: [1_000, 5_000, 30_000, 120_000, 600_000, 1_800_000, 3_600_000],
   maxDeliveries: 32,
@@ -98,31 +98,41 @@ describe('MemberLifecycleModule composition of the member event consumers', () =
     expect(moduleRef.get(MEMBER_EVENTS_REDELIVERY)).toEqual(productionSchedule);
   });
 
-  it('subscribes the three consumers the NATS grants allow, with that schedule, from the whole history', () => {
+  it('subscribes the four consumers the NATS grants allow (three member events and the ownership transfer), with that schedule, from the whole history', () => {
     const registrations: readonly unknown[] = subscribe.mock.calls.map(
       ([registration]: [unknown]): unknown => registration,
     );
 
-    expect(registrations).toEqual([
-      expect.objectContaining({
-        handler: 'project-member-joined',
-        schemas: eventSchemas,
-        event: 'member.joined.v1',
-        redelivery: productionSchedule,
-      }),
-      expect.objectContaining({
-        handler: 'project-member-role-changed',
-        schemas: eventSchemas,
-        event: 'member.role-changed.v1',
-        redelivery: productionSchedule,
-      }),
-      expect.objectContaining({
-        handler: 'project-member-removed',
-        schemas: eventSchemas,
-        event: 'member.removed.v1',
-        redelivery: productionSchedule,
-      }),
-    ]);
+    // Two handlers bootstrap concurrently, so their registrations interleave.
+    expect(registrations).toHaveLength(4);
+    expect(registrations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          handler: 'project-member-joined',
+          schemas: eventSchemas,
+          event: 'member.joined.v1',
+          redelivery: productionSchedule,
+        }),
+        expect.objectContaining({
+          handler: 'project-member-role-changed',
+          schemas: eventSchemas,
+          event: 'member.role-changed.v1',
+          redelivery: productionSchedule,
+        }),
+        expect.objectContaining({
+          handler: 'project-member-removed',
+          schemas: eventSchemas,
+          event: 'member.removed.v1',
+          redelivery: productionSchedule,
+        }),
+        expect.objectContaining({
+          handler: 'project-ownership-transferred',
+          schemas: eventSchemas,
+          event: 'organization.ownership-transferred.v1',
+          redelivery: productionSchedule,
+        }),
+      ]),
+    );
     for (const registration of registrations) {
       expect(registration).not.toHaveProperty('deliverPolicy');
     }

@@ -73,16 +73,33 @@ export interface MembershipRepository {
   listActivePage(input: ListActiveMembersInput): Promise<readonly ListActiveMembersOutput[]>;
 
   /**
+   * Method lockOwnership
+   *
+   * @description
+   * Takes the ownership lock of an organization for the rest of the transaction: a transaction
+   * advisory lock on `task-service:owner:<organization in lower case>`. Every write of the copy
+   * takes it before its row lock, and every handover of spaces to the owner takes it before it
+   * reads the owner, so no write can change or remove the owner between that read and the
+   * handover's commit. Reentrant within one transaction.
+   *
+   * @param {string} organizationId - The organization, in either case.
+   * @returns {Promise<void>} Resolves once the lock is held.
+   * @throws {Error} When the lock timeout of the role elapses first.
+   */
+  lockOwnership(organizationId: string): Promise<void>;
+
+  /**
    * Method findActiveOwner
    *
    * @description
-   * The active membership with the role `owner` of an organization: organization-service gives it
-   * to the creator and never removes nor changes it, so there is one, the earliest stored should
-   * the copy ever hold two.
+   * The only active membership with the role `owner` of an organization. organization-service
+   * keeps one owner, but the copy can hold two for a while when transfers of ownership arrive out
+   * of order (A to B, then B to C, delivered in reverse): no answer then, rather than one that may
+   * be stale.
    *
    * @param {string} organizationId - The organization.
-   * @returns {Promise<Membership | null>} The membership of the owner, or `null` while its
-   * `member.joined.v1` has not reached the copy.
+   * @returns {Promise<Membership | null>} The membership of the owner, or `null` while the copy
+   * holds none (its `member.joined.v1` has not arrived) or more than one.
    */
   findActiveOwner(organizationId: string): Promise<Membership | null>;
   // #endregion

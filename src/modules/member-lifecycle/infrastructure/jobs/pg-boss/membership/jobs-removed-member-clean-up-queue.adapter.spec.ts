@@ -146,3 +146,47 @@ describe('JobsRemovedMemberCleanUpQueue: one job per removal, in the transaction
     });
   });
 });
+
+describe('JobsRemovedMemberCleanUpQueue: the occurrence of an owner-handover job follows its trigger', () => {
+  /** A transfer of ownership. */
+  const TRANSFER: string = '019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51';
+
+  it.each([
+    [
+      { kind: 'membership', memberId: HUGO_MEMBERSHIP, membershipVersion: 3 },
+      { occurrenceKey: `owner:${HUGO_MEMBERSHIP}:3` },
+    ],
+    [{ kind: 'transfer', transferId: TRANSFER }, { occurrenceKey: `owner-transfer:${TRANSFER}` }],
+    [{ kind: 'awaiting' }, {}],
+  ] as const)('enqueues %o with the options %o', async (trigger, options) => {
+    const { producer, enqueued } = recordingProducer(false);
+
+    await new JobsRemovedMemberCleanUpQueue(
+      transactionOf(ATELIER_NORD),
+      producer,
+    ).enqueueOwnerHandover(trigger);
+
+    expect(enqueued).toEqual([
+      expect.objectContaining({
+        queue: 'task.clean-up-removed-member',
+        payload: { kind: 'owner-handover' },
+        options,
+      }),
+    ]);
+  });
+
+  it('never gives a transfer the key of a membership version, so both can be enqueued', async () => {
+    const { producer, enqueued } = recordingProducer(false);
+    const queue = new JobsRemovedMemberCleanUpQueue(transactionOf(ATELIER_NORD), producer);
+
+    await queue.enqueueOwnerHandover({
+      kind: 'membership',
+      memberId: HUGO_MEMBERSHIP,
+      membershipVersion: 3,
+    });
+    await queue.enqueueOwnerHandover({ kind: 'transfer', transferId: TRANSFER });
+
+    const keys = enqueued.map((job) => job.options?.occurrenceKey);
+    expect(new Set(keys).size).toBe(2);
+  });
+});

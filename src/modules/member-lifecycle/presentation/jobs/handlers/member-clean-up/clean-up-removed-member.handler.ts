@@ -15,6 +15,8 @@ import { z } from 'zod';
 import { CleanUpStepError } from '../../../../application/models/clean-up/clean-up-step-error.model.js';
 import type { CleanUpRemovedMemberOutput } from '../../../../application/use-cases/commands/membership/clean-up-removed-member/clean-up-removed-member.output.js';
 import type { CleanUpRemovedMember } from '../../../../application/use-cases/commands/membership/clean-up-removed-member/clean-up-removed-member.use-case.js';
+import type { HandOverAwaitingSpacesToOwnerOutput } from '../../../../application/use-cases/commands/membership/hand-over-awaiting-spaces-to-owner/hand-over-awaiting-spaces-to-owner.output.js';
+import type { HandOverAwaitingSpacesToOwner } from '../../../../application/use-cases/commands/membership/hand-over-awaiting-spaces-to-owner/hand-over-awaiting-spaces-to-owner.use-case.js';
 
 /**
  * Constant ID_PATTERN
@@ -83,6 +85,10 @@ function parentContext(traceparent: string | undefined): Context {
  * before it (`CleanUpStepError`); the span records the exception and the attributes
  * `cleanup.step` and `cleanup.batches`. A finished job logs its outcome with the job id and the
  * counts, never the account, and warns once when it left private spaces awaiting an owner.
+ *
+ * The same queue carries the owner-handover jobs (`{ kind: 'owner-handover' }`), enqueued by the
+ * event that gave someone the role `owner`: `HandOverAwaitingSpacesToOwner` gives the spaces
+ * awaiting an owner to the owner the copy holds, batch after batch.
  */
 export class CleanUpRemovedMemberHandler implements OnApplicationBootstrap {
   // #region Properties
@@ -129,6 +135,18 @@ export class CleanUpRemovedMemberHandler implements OnApplicationBootstrap {
    * @readonly
    */
   private readonly queueName: string;
+
+  /**
+   * Property handOverAwaitingSpacesToOwner
+   *
+   * @description
+   * Use case of the owner-handover jobs, which the event that gave someone the role `owner`
+   * enqueues on the same queue.
+   *
+   * @type {HandOverAwaitingSpacesToOwner}
+   * @readonly
+   */
+  private readonly handOverAwaitingSpacesToOwner: HandOverAwaitingSpacesToOwner;
   // #endregion
 
   // #region Constructor
@@ -136,24 +154,25 @@ export class CleanUpRemovedMemberHandler implements OnApplicationBootstrap {
    * Constructor
    *
    * @description
-   * Takes the workers, the use case and the queue.
+   * Takes the workers, the two use cases and the queue.
    *
    * @param {JobWorkerRegistry} workers - The workers.
    * @param {CleanUpRemovedMember} cleanUpRemovedMember - Use case of the clean-up.
    * @param {string} queueName - Queue of the clean-up jobs.
-   * @param {(organizationId: string) => Promise<void>} handOverRecoveredOwner - Handover of
-   * private spaces waiting for an owner recovered offline.
+   * @param {HandOverAwaitingSpacesToOwner} handOverAwaitingSpacesToOwner - Use case of the
+   * owner-handover jobs.
    * @constructor
    */
   public constructor(
     workers: JobWorkerRegistry,
     cleanUpRemovedMember: CleanUpRemovedMember,
     queueName: string,
-    private readonly handOverRecoveredOwner: (organizationId: string) => Promise<void>,
+    handOverAwaitingSpacesToOwner: HandOverAwaitingSpacesToOwner,
   ) {
     this.workers = workers;
     this.cleanUpRemovedMember = cleanUpRemovedMember;
     this.queueName = queueName;
+    this.handOverAwaitingSpacesToOwner = handOverAwaitingSpacesToOwner;
   }
   // #endregion
 
@@ -174,14 +193,19 @@ export class CleanUpRemovedMemberHandler implements OnApplicationBootstrap {
    * Method handle
    *
    * @description
-   * Cleans up after the former member of a job, in the span of the job.
+   * Cleans up after the former member of a job, in the span of the job; for an owner-handover
+   * job, hands the spaces awaiting an owner over, batch after batch, and logs its outcome with the
+   * job id and the counts.
    *
    * @param {Job} job - The job.
    * @returns {Promise<void>} Resolves once nothing is left to hand over, remove, drop or unassign,
-   * or once the copy holds the account as a member again.
+   * or once the copy holds the account as a member again; for an owner handover, once no space
+   * awaits an owner. An owner handover whose spaces await an owner the copy cannot name rejects
+   * with `OwnerUnresolvedError`, which the queue retries.
    * @throws {z.ZodError} When the job is not a clean-up job: after the retries, a dead letter.
    * @throws {CleanUpStepError} When a batch fails: the queue retries the job.
-   * @throws {Error} When the attempt is aborted: the queue retries the job.
+   * @throws {Error} When the attempt is aborted, or a batch of an owner handover fails: the queue
+   * retries the job.
    */
   public async handle(job: Job): Promise<void> {
     const { organizationId, payload } = jobSchema.parse({
@@ -189,8 +213,21 @@ export class CleanUpRemovedMemberHandler implements OnApplicationBootstrap {
       payload: job.payload,
     });
     if (payload.kind === 'owner-handover') {
-      job.signal.throwIfAborted();
-      await this.handOverRecoveredOwner(organizationId.toLowerCase());
+      const result: HandOverAwaitingSpacesToOwnerOutput =
+        await this.handOverAwaitingSpacesToOwner.execute({
+          organizationId: organizationId.toLowerCase(),
+          signal: job.signal,
+        });
+      this.logger.log(
+        {
+          jobId: job.id,
+          attempt: job.attempt,
+          outcome: result.outcome,
+          spacesHandedOver: result.spacesHandedOver,
+          batches: result.batches,
+        },
+        'owner handover job handled',
+      );
       return;
     }
     const { userId, memberId, traceparent } = payload;

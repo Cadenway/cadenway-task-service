@@ -2493,14 +2493,19 @@ describe('spaces and lists', () => {
       });
     });
 
-    it('passes every space that awaits an owner to him in the transaction of the event that makes him the owner', async () => {
+    it('passes every space that awaits an owner to him in the owner-handover job the event that makes him the owner enqueues', async () => {
       await deliver(toPublishedEvent('joined', studioLumenId, anais, 'owner', 1));
 
-      expect(await storedSpaceOf(studioLumenId, brouillon.id)).toEqual({
-        owner: anais.userId,
-        version: 2,
-        awaiting: false,
-      });
+      await vi.waitFor(
+        async () => {
+          expect(await storedSpaceOf(studioLumenId, brouillon.id)).toEqual({
+            owner: anais.userId,
+            version: 2,
+            awaiting: false,
+          });
+        },
+        { timeout: 60_000, interval: 250 },
+      );
       const handed = await send('get', `/internal/v1/spaces/${brouillon.id}`, anais, {
         organizationId: studioLumenId,
       });
@@ -2570,11 +2575,16 @@ describe('spaces and lists', () => {
 
       await deliver(toPublishedEvent('role-changed', maisonVerteId, jeanne, 'owner', 2, 'admin'));
 
-      expect(await storedSpaceOf(maisonVerteId, atelier.id)).toEqual({
-        owner: jeanne.userId,
-        version: 2,
-        awaiting: false,
-      });
+      await vi.waitFor(
+        async () => {
+          expect(await storedSpaceOf(maisonVerteId, atelier.id)).toEqual({
+            owner: jeanne.userId,
+            version: 2,
+            awaiting: false,
+          });
+        },
+        { timeout: 60_000, interval: 250 },
+      );
       const handed = await send('get', `/internal/v1/spaces/${atelier.id}`, jeanne, {
         organizationId: maisonVerteId,
       });

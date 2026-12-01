@@ -96,6 +96,31 @@ describe('DrizzleMembershipRepository.listActiveByUsers', () => {
     expect(await repository.listActiveByUsers(OTHER, [CAMILLE], false)).toEqual([]);
   });
 
+  it('answers the owner only while exactly one active membership holds the role owner', async () => {
+    const repository = new DrizzleMembershipRepository(drizzle(pool));
+    await pool.query(
+      `insert into organization_members (organization_id,id,user_id,role,version,created_at)
+       values ($1,uuidv7(),$2,'owner',1,to_timestamp(1))`,
+      [ORG, CAMILLE],
+    );
+    expect((await repository.findActiveOwner(ORG))?.snapshot.userId).toBe(CAMILLE);
+
+    // A later transfer applied before the earlier one: two owners until the copy converges.
+    await pool.query(
+      `insert into organization_members (organization_id,id,user_id,role,version,created_at)
+       values ($1,uuidv7(),$2,'owner',2,to_timestamp(2))`,
+      [ORG, HUGO],
+    );
+    expect(await repository.findActiveOwner(ORG)).toBeNull();
+
+    await pool.query(
+      `update organization_members set role = 'admin', version = 2
+        where organization_id = $1 and user_id = $2`,
+      [ORG, CAMILLE],
+    );
+    expect((await repository.findActiveOwner(ORG))?.snapshot.userId).toBe(HUGO);
+  });
+
   it('holds the returned rows against a concurrent update until the transaction ends', async () => {
     const row = await pool.query<{ id: string }>(
       `insert into organization_members (organization_id,id,user_id,role,version)

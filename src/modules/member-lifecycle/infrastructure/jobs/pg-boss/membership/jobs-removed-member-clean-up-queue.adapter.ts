@@ -1,8 +1,9 @@
 import type { TransactionScope } from '@cadenway/nest-common/database';
-import type { JobEnqueueResult, JobProducer } from '@cadenway/nest-jobs/runtime';
+import type { JobEnqueueOptions, JobEnqueueResult, JobProducer } from '@cadenway/nest-jobs/runtime';
 import { context, propagation } from '@opentelemetry/api';
 
 import { CLEAN_UP_REMOVED_MEMBER_QUEUE } from '../../../../../../config/job-queues.js';
+import type { OwnerHandoverTrigger } from '../../../../application/models/clean-up/owner-handover-trigger.model.js';
 import type { RemovedMemberCleanUpQueue } from '../../../../application/ports/outbound/jobs/membership/removed-member-clean-up-queue.port.js';
 
 /**
@@ -40,6 +41,29 @@ function activeTraceparent(): string | undefined {
   const carrier: Record<string, string> = {};
   propagation.inject(context.active(), carrier);
   return carrier.traceparent;
+}
+
+/**
+ * Function ownerHandoverOptions
+ *
+ * @description
+ * The enqueue options of an owner-handover job: its occurrence key by trigger, none for a clean-up
+ * batch, which commits once with its own job.
+ *
+ * @param {OwnerHandoverTrigger} trigger - Why the job is enqueued.
+ * @returns {JobEnqueueOptions} The options.
+ */
+function ownerHandoverOptions(trigger: OwnerHandoverTrigger): JobEnqueueOptions {
+  switch (trigger.kind) {
+    case 'membership':
+      return {
+        occurrenceKey: `owner:${trigger.memberId}:${String(trigger.membershipVersion)}`,
+      };
+    case 'transfer':
+      return { occurrenceKey: `owner-transfer:${trigger.transferId}` };
+    case 'awaiting':
+      return {};
+  }
 }
 
 /**
@@ -127,13 +151,23 @@ export class JobsRemovedMemberCleanUpQueue implements RemovedMemberCleanUpQueue 
     return !result.duplicate;
   }
 
-  /** Records one post-restore handover per source owner membership version. */
-  public async enqueueOwnerHandover(memberId: string, membershipVersion: number): Promise<void> {
+  /**
+   * Method enqueueOwnerHandover
+   *
+   * @description
+   * Inserts `{ kind: 'owner-handover' }` with the occurrence key of its trigger:
+   * `owner:<memberId>:<version>` for a membership, `owner-transfer:<transferId>` for a transfer
+   * (the kit scopes both to the organization of the transaction), none for a clean-up batch.
+   *
+   * @param {OwnerHandoverTrigger} trigger - Why the job is enqueued.
+   * @returns {Promise<void>} Resolves once enqueued, or once found already enqueued.
+   */
+  public async enqueueOwnerHandover(trigger: OwnerHandoverTrigger): Promise<void> {
     await this.jobs.enqueue(
       this.transaction,
       CLEAN_UP_REMOVED_MEMBER_QUEUE,
       { kind: 'owner-handover' },
-      { occurrenceKey: `owner:${memberId}:${String(membershipVersion)}` },
+      ownerHandoverOptions(trigger),
     );
   }
   // #endregion
