@@ -1477,14 +1477,16 @@ export class InMemorySpaces implements SpacesUnitOfWork {
             ).map((row: SpaceState): Space => Space.restore(row)),
           );
         },
-        lockAwaitingOwner: (organizationId: string): Promise<Space[]> =>
+        lockAwaitingOwner: (organizationId: string, limit: number): Promise<Space[]> =>
           Promise.resolve(
-            [...spaces.values()]
-              .filter(
+            InMemorySpaces.page(
+              [...spaces.values()].filter(
                 (row: SpaceState): boolean =>
                   row.organizationId === organizationId && row.awaitingOwner,
-              )
-              .map((row: SpaceState): Space => Space.restore(row)),
+              ),
+              null,
+              limit,
+            ).map((row: SpaceState): Space => Space.restore(row)),
           ),
         findIncludingDeleted: (organizationId: string, id: string): Promise<Space | null> => {
           this.reads.push('space');

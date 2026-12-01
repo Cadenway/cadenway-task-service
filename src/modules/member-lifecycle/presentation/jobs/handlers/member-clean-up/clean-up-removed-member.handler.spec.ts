@@ -9,6 +9,9 @@ import { CleanUpStepError } from '../../../../application/models/clean-up/clean-
 import type { CleanUpRemovedMemberInput } from '../../../../application/use-cases/commands/membership/clean-up-removed-member/clean-up-removed-member.input.js';
 import type { CleanUpRemovedMemberOutput } from '../../../../application/use-cases/commands/membership/clean-up-removed-member/clean-up-removed-member.output.js';
 import type { CleanUpRemovedMember } from '../../../../application/use-cases/commands/membership/clean-up-removed-member/clean-up-removed-member.use-case.js';
+import type { HandOverAwaitingSpacesToOwnerInput } from '../../../../application/use-cases/commands/membership/hand-over-awaiting-spaces-to-owner/hand-over-awaiting-spaces-to-owner.input.js';
+import type { HandOverAwaitingSpacesToOwnerOutput } from '../../../../application/use-cases/commands/membership/hand-over-awaiting-spaces-to-owner/hand-over-awaiting-spaces-to-owner.output.js';
+import type { HandOverAwaitingSpacesToOwner } from '../../../../application/use-cases/commands/membership/hand-over-awaiting-spaces-to-owner/hand-over-awaiting-spaces-to-owner.use-case.js';
 import { CleanUpRemovedMemberHandler } from './clean-up-removed-member.handler.js';
 
 /** Organization "Atelier Nord". */
@@ -81,15 +84,20 @@ function handlerOn(output: CleanUpRemovedMemberOutput | Error): {
       return Promise.resolve();
     },
   };
+  const ownerHandover = {
+    execute: (
+      input: HandOverAwaitingSpacesToOwnerInput,
+    ): Promise<HandOverAwaitingSpacesToOwnerOutput> => {
+      recovered.push(input.organizationId);
+      return Promise.resolve({ outcome: 'completed', spacesHandedOver: 3, batches: 1 });
+    },
+  } as unknown as HandOverAwaitingSpacesToOwner;
   return {
     handler: new CleanUpRemovedMemberHandler(
       workers,
       useCase,
       'task.clean-up-removed-member',
-      (organizationId) => {
-        recovered.push(organizationId);
-        return Promise.resolve();
-      },
+      ownerHandover,
     ),
     inputs,
     recovered,
@@ -121,11 +129,25 @@ describe('CleanUpRemovedMemberHandler: each job cleans up after one former membe
     expect(registered.handler).not.toBeNull();
   });
 
-  it('assigns spaces awaiting a restored owner without cleaning up an account', async () => {
+  it('hands the spaces awaiting an owner over for the lower-cased organization of an owner-handover job, without cleaning up an account', async () => {
     const { handler, inputs, recovered } = handlerOn(COMPLETED);
-    await handler.handle(jobOf({ payload: { kind: 'owner-handover' } }));
+    await handler.handle(
+      jobOf({ organizationId: ATELIER_NORD.toUpperCase(), payload: { kind: 'owner-handover' } }),
+    );
     expect(recovered).toEqual([ATELIER_NORD]);
     expect(inputs).toEqual([]);
+  });
+
+  it('logs the outcome of an owner-handover job with the job id and the counts', async () => {
+    const { handler } = handlerOn(COMPLETED);
+    const job = jobOf({ payload: { kind: 'owner-handover' } });
+
+    await handler.handle(job);
+
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      { jobId: job.id, attempt: 1, outcome: 'completed', spacesHandedOver: 3, batches: 1 },
+      'owner handover job handled',
+    );
   });
 
   it('runs the use case for the organization and the account of the job, with the signal of the attempt', async () => {

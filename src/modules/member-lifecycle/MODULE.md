@@ -17,13 +17,15 @@ tenant transaction:
   removes the member from the assignees of every task, closed tasks included
   (`UnassignRemovedMember` of tasks), and clears their explicit watcher overrides
   (`RemoveMemberWatcherOverrides` of tasks), batch after batch (`CleanUpRemovedMember`);
-- for a join or a role change that gives the role `owner`, hands the spaces awaiting an owner to
-  that owner (`HandOverAwaitingSpaces` of spaces).
+- for a join or a role change that gives the role `owner`, enqueues an owner-handover job on the
+  same queue, which runs after the commit: it hands the spaces awaiting an owner to the owner the
+  copy holds, batch after batch (`HandOverAwaitingSpaces` of spaces through
+  `HandOverAwaitingSpacesToOwner`).
 
 It also consumes `organization.ownership-transferred.v1` and applies it as the two
 `member.role-changed.v1` it stands for (`ApplyOwnershipTransfer`): the new owner becomes `owner` and
-the previous owner `admin`, each at its `membershipVersion`, both in one tenant transaction, then
-hands the spaces awaiting an owner to the new owner.
+the previous owner `admin`, each at its `membershipVersion`, both in one tenant transaction with the
+owner-handover job of the new owner.
 
 It owns no data, no route and no event of its own, and one job queue,
 `task.clean-up-removed-member`, with its dead-letter queue (`src/config/job-queues.ts`). A module of its own rather than a part of
@@ -59,17 +61,18 @@ emits nothing. A deleted
 space or list (a tombstone) and a task in the trash still change (owner, grants, assignees, each
 with its next version) but emit nothing: a consumer dropped them at `space.deleted.v1`,
 `list.deleted.v1` or `task.trashed.v1`, and their restoration event carries the state after it.
-The handover of the awaiting spaces to an arriving owner appends `space.updated.v1` in the
-transaction of the event, a deleted space excepted.
+The owner-handover job appends `space.updated.v1` per space awaiting an owner it hands over, in
+the transaction of each of its batches, a deleted space excepted. The transaction of a member
+event or a transfer appends nothing.
 
 ## Events consumed
 
-| Event                                   | Durable consumer                              | Effect                                                                                       |
-| --------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `member.joined.v1`                      | `task-service__project-member-joined`         | Applies the join; an owner receives the spaces awaiting one                                  |
-| `member.role-changed.v1`                | `task-service__project-member-role-changed`   | Applies the role change; the same for the role `owner`                                       |
-| `member.removed.v1`                     | `task-service__project-member-removed`        | Applies the removal and enqueues its clean-up job                                            |
-| `organization.ownership-transferred.v1` | `task-service__project-ownership-transferred` | Applies both role changes in one transaction; the new owner receives the spaces awaiting one |
+| Event                                   | Durable consumer                              | Effect                                                                           |
+| --------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------- |
+| `member.joined.v1`                      | `task-service__project-member-joined`         | Applies the join; an owner gets an owner-handover job                            |
+| `member.role-changed.v1`                | `task-service__project-member-role-changed`   | Applies the role change; the same for the role `owner`                           |
+| `member.removed.v1`                     | `task-service__project-member-removed`        | Applies the removal and enqueues its clean-up job                                |
+| `organization.ownership-transferred.v1` | `task-service__project-ownership-transferred` | Applies both role changes in one transaction and enqueues the owner-handover job |
 
 - One durable pull consumer of `EVENTS` per event, filtered on its `evt.` subject, registered by
   `MemberEventsHandler` for the three member events and by `OwnershipTransferredHandler` for the
@@ -95,9 +98,13 @@ transaction of the event, a deleted space excepted.
   the same filter.
 - One unit: the deduplicator of `OutboxModule` runs each delivery in the tenant transaction of the
   organization of its envelope and records `(consumer, event id)` in `processed_events` there;
-  `ApplyMemberEvent` runs in its own `MemberEventUnitOfWork`, which joins that transaction, and the
-  copy, the clean-up job of a removal (or the handover of the awaiting spaces to an arriving owner,
-  with its outbox rows) and the processed id commit together. A transient failure (the database
+  `ApplyMemberEvent` and `ApplyOwnershipTransfer` run in their own `MemberEventUnitOfWork`, which
+  joins that transaction, and the copy, the clean-up job of a removal or the owner-handover job of
+  a new owner, and the processed id commit together; no outbox row and no space is written there.
+  The kit offers no hook to normalize the organization before it opens that transaction (it takes
+  the raw `organizationId` of the envelope, and its outbox writer compares spellings), so nothing
+  that appends an event runs in it: an organization spelt in upper case commits like any other, and
+  the jobs run lower-cased. A transient failure (the database
   unavailable, a lock timeout) rolls the whole unit back, the change of the copy and the job
   included, and the event is redelivered on the schedule below.
 - A removal always commits and touches no space, no grant, no access request and no task (decision
@@ -117,9 +124,10 @@ transaction of the event, a deleted space excepted.
   failure: the job leaves the private spaces of the former member awaiting an owner
   (`spaces.awaiting_owner`), seen by nobody, the former owner included, and logs once the warning
   "A removed member owned private spaces while the owner of the organization is unknown: they
-  await an owner." with the job id (no personal data). The `member.joined.v1` or
-  `member.role-changed.v1` that makes someone owner hands them over in its own transaction
-  (`space.updated.v1`, `changed: ['ownerUserId']`, actor `system`). Check:
+  await an owner." with the job id (no personal data). The `member.joined.v1`,
+  `member.role-changed.v1` or `organization.ownership-transferred.v1` that makes someone owner
+  enqueues the owner-handover job, which hands them over (`space.updated.v1`,
+  `changed: ['ownerUserId']`, actor `system`). Check:
   `organization_members` of that organization has no row with the role `owner` and no
   `removed_at`. Remedy: have organization-service requeue the `member.joined.v1` of the owner
   (`requeueOutboxEvents`).
@@ -129,8 +137,11 @@ transaction of the event, a deleted space excepted.
   membership stays removed, and a membership the copy has not seen yet is created with the role of
   the transfer. `ApplyOwnershipTransfer` applies the two in the order of their `memberId`, so two
   transfers of one organization handled at once take the row locks in the same order. Both changes,
-  the handover of the awaiting spaces and the processed id commit together: a refused or failed
-  change rolls the other back and the event is redelivered. A re-join protects the account's current resources. The
+  the owner-handover job and the processed id commit together: a refused or failed change rolls
+  the other back and the event is redelivered. Two transfers delivered out of order (A to B, then
+  B to C, the second first) leave A and C owners until the first arrives; `FindOrganizationOwner`
+  then answers no owner, so the job of the second hands nothing over and the spaces keep
+  awaiting, and the job of the first, which settles the copy on C, hands them to C. A re-join protects the account's current resources. The
   grant step can still remove a proven obsolete grant of an ended membership after its locks.
   A resource already cleaned up leaves what the next batch reads.
 - Redelivery schedule, shared by the four consumers (decision 3 of the P2b security follow-ups,
@@ -200,20 +211,37 @@ cutover discards the candidate; a repeat import into the same candidate is idemp
   access requests, then removes their task assignments and watcher overrides after the commit,
   unless the copy holds them as a member again when a batch runs. Grant removal also runs after
   rejoining, and only removes grants attributable to an ended membership. A join or a role
-  change enqueues nothing, so a role change retains the grants of the same membership.
+  change enqueues no clean-up, so a role change retains the grants of the same membership.
 - A private space of a former member is seen by nobody until the job hands it over.
-- A transfer of ownership applies both of its role changes or neither; it enqueues nothing and
+- A transfer of ownership applies both of its role changes or neither; it enqueues no clean-up and
   removes nobody, so the previous owner keeps their private spaces, grants and tasks as an admin.
+- A join, a role change or a transfer that gives the role `owner` enqueues exactly one
+  owner-handover job per membership and version of that owner, in its transaction; the handover
+  never runs in that transaction, so its cost or a lock it meets never rolls the role change back.
+- The owner-handover job hands a space only to the owner the copy holds when its batch runs, and
+  only while the copy holds exactly one; otherwise it hands nothing and the space keeps awaiting.
 
 ## Transactions
 
 `ApplyMemberEvent` runs in its `MemberEventUnitOfWork`, which joins the tenant transaction the
-deduplicator of the kit opened for the organization of the event; `ApplyMembershipChange` and
-`HandOverAwaitingSpaces` join it too through their tenant runners, and the clean-up job is
-inserted through the connection of that transaction. Nothing is committed unless all of them
-resolve; an owner unknown to the copy is not a failure. `ApplyOwnershipTransfer` runs the same
-way: its two `ApplyMembershipChange` calls and `HandOverAwaitingSpaces` share that one
-transaction with the processed id.
+deduplicator of the kit opened for the organization of the event; `ApplyMembershipChange` joins it
+too through its tenant runner, and the clean-up or owner-handover job is inserted through the
+connection of that transaction. Nothing is committed unless all of them resolve.
+`ApplyOwnershipTransfer` runs the same way: its two `ApplyMembershipChange` calls and the
+owner-handover job share that one transaction with the processed id.
+
+**The owner-handover job.** A row `{ kind: 'owner-handover' }` of `task.clean-up-removed-member`
+with the occurrence key `owner:<memberId>:<membership version>` of the new owner, so a redelivered
+or requeued event enqueues nothing while the row is kept. `CleanUpRemovedMemberHandler` runs it in
+the organization of its envelope, lower-cased, through `HandOverAwaitingSpacesToOwner`: batches of
+at most 100 spaces awaiting an owner, each in its own tenant transaction (`HandOverAwaitingSpaces`),
+until `none-left` or `owner-unknown`, checking the signal of the attempt before each batch. A
+failed batch (a lock or statement timeout) keeps the batches before it and fails the attempt;
+pg-boss retries it on the schedule of the queue below, then keeps a dead letter, which leaves the
+spaces awaiting (seen by nobody) and never touches the copy. A finished job logs
+`owner handover job handled` with the job id, the attempt, the outcome (`completed` or
+`owner-unknown`), `spacesHandedOver` and `batches`. Remedy for a dead letter: the replay SQL
+below, with the job name of the dead letter.
 
 **The clean-up job.** `ApplyMemberEvent` inserts one row of `task.clean-up-removed-member`
 (`JobsRemovedMemberCleanUpQueue`), so the job exists if and only if the copy and the processed id
@@ -376,12 +404,14 @@ procedure above is the only remedy.
 
 **An organization id in upper case.** The contract accepts a UUID in either case, and the kit
 builds the context of an event, its deduplicator transaction and the envelope of a job from the raw
-envelope value. A removal in upper case commits on its first delivery: it appends no event, and the
-job runs lower-cased. A `member.joined.v1` or `member.role-changed.v1` in upper case that makes
-someone owner, or an `organization.ownership-transferred.v1` in upper case, while spaces await
-one still fails at each delivery: its handover appends
-`space.updated.v1` with the lower-case organization in a transaction that carries the raw
-spelling, which the outbox writer refuses. A gap of the kit, not fixed here.
+envelope value, with no hook to normalize it first, and its outbox writer refuses an event whose
+organization is spelt otherwise than the transaction. No member event and no transfer appends an
+event in that transaction: each writes the copy and enqueues a job, and the job runs lower-cased
+(`runJobInOrganization`) and appends its events there. So a removal, a join, a role change or a
+transfer in upper case commits on its first delivery, whatever the spaces awaiting an owner
+(`tests/organization-members.int-spec.ts`). Before the owner handover moved to the job, a join, a
+role change or a transfer in upper case that made someone owner while spaces awaited one failed
+at every delivery.
 
 ## Decisions
 
@@ -432,10 +462,24 @@ spelling, which the outbox writer refuses. A gap of the kit, not fixed here.
   shares the member consumers' schedule: a transfer given up would leave the previous owner with
   the rights of an owner. It was added before organization-service enables transfers (rollout of
   the contract), so no copy of the roles misses one.
+- The handover of the spaces awaiting an owner moved out of the transaction of the event into the
+  owner-handover job (review of PR #69), for joins, role changes and transfers alike: inline, it
+  locked and updated every awaiting space in the transaction of the role change, so a large or
+  contended handover could exceed the 25 s handler budget, retry the event and end as a dead
+  letter that left the copy with the previous owner; and its outbox rows failed every delivery of
+  an event that spelt the organization in upper case. The job existed for the offline rebuild
+  already; it now runs in bounded batches.
+- With two active owners in the copy, the safe answer is none: `FindOrganizationOwner` answers
+  `null` rather than the earliest or the highest version, so a space is never handed to a stale
+  owner for good. The event that settles the copy enqueues the handover that finds one owner; the
+  last transfer of a chain always arrives, since it is the one that demotes the stale owner.
 - `tests/organization-members.int-spec.ts` proves the copy and the broker grants on real
   PostgreSQL and NATS, and the transfer: applied once, a redelivery that changes nothing, an older
-  version skipped, a removed previous owner kept removed, unseen memberships created, and a
-  refused membership that rolls back the other change; `tests/spaces.int-spec.ts` proves that the removal commits with the copy and
+  version skipped, a removed previous owner kept removed, unseen memberships created, a refused
+  membership that rolls back the other change, a transfer and an owner join spelt in upper case
+  that commit on their first delivery and hand the awaiting space over, two transfers in reverse
+  order whose space goes to the last owner only, and a lock on the awaiting space that retries the
+  job and leaves the transfer committed; `tests/spaces.int-spec.ts` proves that the removal commits with the copy and
   the job only, that the private spaces are seen by nobody, the owner and the admin included,
   while the job is held, then pass to the owner with `space.updated.v1` by the system, that they
   await an owner the copy does not hold and pass to the later owner, that a re-join keeps them, and
@@ -450,4 +494,5 @@ spelling, which the outbox writer refuses. A gap of the kit, not fixed here.
   and not the removal, and that a re-join cannot reuse grants of the ended membership. The
   order of the steps, the stops and the
   `CleanUpStepError` of a failed batch are proven by the unit specs of `CleanUpRemovedMember` and
-  of its handler.
+  of its handler; the batches and stops of the owner handover by the unit spec of
+  `HandOverAwaitingSpacesToOwner`.

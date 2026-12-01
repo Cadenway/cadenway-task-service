@@ -121,7 +121,7 @@ describe('DrizzleSpaceRepository: a tombstone answers as an unknown space, but t
 
     await spaces.lockInOrder(ORGANIZATION, [{ id: PRODUIT, mode: 'update' }]);
     await spaces.lockPrivateOwnedBy(ORGANIZATION, LEA, 100);
-    await spaces.lockAwaitingOwner(ORGANIZATION);
+    await spaces.lockAwaitingOwner(ORGANIZATION, 100);
 
     for (const { text } of statements) {
       expect(text).not.toContain('deleted_at" is');

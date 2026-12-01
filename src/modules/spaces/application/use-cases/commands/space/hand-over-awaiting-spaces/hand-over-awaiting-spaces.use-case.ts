@@ -7,6 +7,17 @@ import type { MemberDirectory } from '../../../../ports/outbound/members/members
 import type { SpacesUnitOfWork } from '../../../../ports/outbound/transactions/space/spaces-unit-of-work.port.js';
 import { OwnerGrantsRemover } from '../../../../services/access/owner-grants-remover.service.js';
 import type { HandOverAwaitingSpacesInput } from './hand-over-awaiting-spaces.input.js';
+import type { HandOverAwaitingSpacesOutput } from './hand-over-awaiting-spaces.output.js';
+
+/**
+ * Constant HAND_OVER_BATCH_SIZE
+ *
+ * @description
+ * Most spaces one batch locks and hands over, the size of a batch of `HandOverPrivateSpaces`.
+ *
+ * @type {number}
+ */
+const HAND_OVER_BATCH_SIZE: number = 100;
 
 /**
  * Constant SYSTEM_ACTOR
@@ -26,8 +37,10 @@ const SYSTEM_ACTOR: EventActor = Object.freeze({ type: 'system', id: 'task-servi
  * Gives the owner of the organization the private spaces that await an owner: their owner left the
  * organization while the copy of the memberships did not hold the owner yet, so the removal
  * committed and the spaces were left seen by nobody (decision of the coordinating session for P3a).
- * Called in the transaction of the member event that made the copy learn the owner, which `run`
- * joins; each space passes with `space.updated.v1` (`changed: ['ownerUserId']`, actor
+ * One bounded batch per call, in its own tenant transaction: the owner-handover job of
+ * member-lifecycle, enqueued by the event that gave someone the role `owner`, calls it until
+ * `none-left` or `owner-unknown`. The owner is the one the copy holds when the batch runs, and only
+ * when it holds exactly one (`FindOrganizationOwner`). Each space passes with `space.updated.v1` (`changed: ['ownerUserId']`, actor
  * `{ type: 'system', id: 'task-service' }`); a grant the owner held on such a space or on one of
  * its lists is removed with its access event, since an owner holds none (`OwnerGrantsRemover`). A
  * deleted space (a tombstone) passes all the same, without `space.updated.v1` until it comes back
@@ -40,7 +53,7 @@ export class HandOverAwaitingSpaces {
    * Property unitOfWork
    *
    * @description
-   * The tenant transaction of the event.
+   * The tenant transaction of the batch.
    *
    * @type {SpacesUnitOfWork}
    * @readonly
@@ -77,7 +90,7 @@ export class HandOverAwaitingSpaces {
    * @description
    * Takes the unit of work and the copy of the memberships.
    *
-   * @param {SpacesUnitOfWork} unitOfWork - The tenant transaction of the event.
+   * @param {SpacesUnitOfWork} unitOfWork - The tenant transaction of the batch.
    * @param {MemberDirectory} members - The copy of the memberships.
    * @constructor
    */
@@ -93,33 +106,42 @@ export class HandOverAwaitingSpaces {
    * Method execute
    *
    * @description
-   * Hands every space awaiting an owner over to the owner of the organization.
+   * Hands at most 100 spaces awaiting an owner over to the owner of the organization, the oldest
+   * first.
    *
    * @param {HandOverAwaitingSpacesInput} input - The organization.
-   * @returns {Promise<void>} Resolves once handed over, or at once when the copy holds no owner yet
-   * or no space awaits one.
+   * @returns {Promise<HandOverAwaitingSpacesOutput>} What the batch did.
    */
-  public async execute(input: HandOverAwaitingSpacesInput): Promise<void> {
-    await this.unitOfWork.run(async (store: SpacesStore): Promise<void> => {
-      const ownerUserId: string | null = await this.members.ownerOf(input.organizationId);
-      if (ownerUserId === null) {
-        return;
-      }
-      const spaces: Space[] = await store.spaces.lockAwaitingOwner(input.organizationId);
-      const handed: { readonly space: Space; readonly formerOwnerUserId: string }[] = [];
-      for (const stored of spaces) {
-        const { space, changed }: SpaceUpdate = stored.handOver(ownerUserId);
-        await store.spaces.update(space);
-        if (changed.length > 0) {
-          // A tombstone changes owner all the same, without its content event until it comes back.
-          if (announcesChanges('content', space.snapshot)) {
-            await store.events.spaceUpdated(space, changed, SYSTEM_ACTOR);
-          }
-          handed.push({ space, formerOwnerUserId: stored.snapshot.ownerUserId });
+  public async execute(input: HandOverAwaitingSpacesInput): Promise<HandOverAwaitingSpacesOutput> {
+    return this.unitOfWork.run(
+      async (store: SpacesStore): Promise<HandOverAwaitingSpacesOutput> => {
+        const ownerUserId: string | null = await this.members.ownerOf(input.organizationId);
+        if (ownerUserId === null) {
+          return { outcome: 'owner-unknown' };
         }
-      }
-      await this.ownerGrants.remove(store, ownerUserId, handed, SYSTEM_ACTOR);
-    });
+        const spaces: Space[] = await store.spaces.lockAwaitingOwner(
+          input.organizationId,
+          HAND_OVER_BATCH_SIZE,
+        );
+        if (spaces.length === 0) {
+          return { outcome: 'none-left' };
+        }
+        const handed: { readonly space: Space; readonly formerOwnerUserId: string }[] = [];
+        for (const stored of spaces) {
+          const { space, changed }: SpaceUpdate = stored.handOver(ownerUserId);
+          await store.spaces.update(space);
+          if (changed.length > 0) {
+            // A tombstone changes owner all the same, without its content event until it comes back.
+            if (announcesChanges('content', space.snapshot)) {
+              await store.events.spaceUpdated(space, changed, SYSTEM_ACTOR);
+            }
+            handed.push({ space, formerOwnerUserId: stored.snapshot.ownerUserId });
+          }
+        }
+        await this.ownerGrants.remove(store, ownerUserId, handed, SYSTEM_ACTOR);
+        return { outcome: 'handed-over', handedOver: spaces.length };
+      },
+    );
   }
   // #endregion
 }

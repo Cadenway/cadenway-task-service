@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { SpaceHandoverBatch } from '../../../../models/clean-up/space-handover-batch.model.js';
 import type { MemberEventStore } from '../../../../models/transactions/member-event-store.model.js';
 import type { MembershipCopy } from '../../../../ports/outbound/members/membership/membership-copy.port.js';
-import type { PrivateSpaceHandover } from '../../../../ports/outbound/spaces/space/private-space-handover.port.js';
 import type { MemberEventUnitOfWork } from '../../../../ports/outbound/transactions/membership/member-event-unit-of-work.port.js';
 import type { ApplyMemberEventInput } from '../apply-member-event/apply-member-event.input.js';
 import type { ApplyOwnershipTransferInput } from './apply-ownership-transfer.input.js';
@@ -61,7 +59,7 @@ interface Traced {
 }
 
 /**
- * Wires the use case on a unit of work, a copy and a handover that write to one list of steps.
+ * Wires the use case on a unit of work, a copy and a queue that write to one list of steps.
  *
  * @param failingMemberId - A membership whose change the copy refuses, if any.
  * @returns The steps, the changes and the use case.
@@ -75,8 +73,8 @@ function traced(failingMemberId?: string): Traced {
         steps.push('enqueue');
         return Promise.resolve(true);
       },
-      enqueueOwnerHandover: (): Promise<void> => {
-        steps.push('enqueueOwnerHandover');
+      enqueueOwnerHandover: (memberId: string, membershipVersion: number): Promise<void> => {
+        steps.push(`ownerHandover:${memberId}:${String(membershipVersion)}`);
         return Promise.resolve();
       },
     },
@@ -104,21 +102,7 @@ function traced(failingMemberId?: string): Traced {
       return Promise.resolve();
     },
   };
-  const spaces: PrivateSpaceHandover = {
-    handOverBatch: (): Promise<SpaceHandoverBatch> => {
-      steps.push('handOverBatch');
-      return Promise.resolve({ outcome: 'none-left' });
-    },
-    handOverAwaiting: (organizationId: string): Promise<void> => {
-      steps.push(`handOverAwaiting:${organizationId}`);
-      return Promise.resolve();
-    },
-  };
-  return {
-    steps,
-    changes,
-    useCase: new ApplyOwnershipTransfer(unitOfWork, memberships, spaces),
-  };
+  return { steps, changes, useCase: new ApplyOwnershipTransfer(unitOfWork, memberships) };
 }
 
 describe('ApplyOwnershipTransfer: both role changes in one transaction', () => {
@@ -149,7 +133,7 @@ describe('ApplyOwnershipTransfer: both role changes in one transaction', () => {
     ]);
   });
 
-  it('applies both changes, then hands the awaiting spaces to the new owner, inside one unit of work', async () => {
+  it('applies both changes, then enqueues the owner handover of the new owner at its version, inside one unit of work and touching no space', async () => {
     const { steps, useCase } = traced();
 
     await useCase.execute(transfer(CAMILLE, INES));
@@ -158,7 +142,7 @@ describe('ApplyOwnershipTransfer: both role changes in one transaction', () => {
       'begin',
       `apply:${CAMILLE.memberId}:admin`,
       `apply:${INES.memberId}:owner`,
-      `handOverAwaiting:${ATELIER_NORD}`,
+      `ownerHandover:${INES.memberId}:3`,
       'commit',
     ]);
   });

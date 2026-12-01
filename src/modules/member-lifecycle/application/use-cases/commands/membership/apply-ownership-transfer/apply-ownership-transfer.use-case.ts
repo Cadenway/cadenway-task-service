@@ -1,6 +1,6 @@
 import type { OwnershipTransferMembership } from '../../../../models/membership/ownership-transfer-membership.model.js';
+import type { MemberEventStore } from '../../../../models/transactions/member-event-store.model.js';
 import type { MembershipCopy } from '../../../../ports/outbound/members/membership/membership-copy.port.js';
-import type { PrivateSpaceHandover } from '../../../../ports/outbound/spaces/space/private-space-handover.port.js';
 import type { MemberEventUnitOfWork } from '../../../../ports/outbound/transactions/membership/member-event-unit-of-work.port.js';
 import type { ApplyMemberEventInput } from '../apply-member-event/apply-member-event.input.js';
 import type { ApplyOwnershipTransferInput } from './apply-ownership-transfer.input.js';
@@ -45,9 +45,12 @@ function roleChange(
  *
  * It owns its tenant transaction through `MemberEventUnitOfWork`, which joins the one the
  * deduplicator of the kit opened for the organization of the event: both role changes, the
- * handover of the spaces awaiting an owner and the processed event id commit together, or none
- * does and the kit redelivers the event. Every effect is idempotent, so a redelivery the
- * deduplicator did not catch is harmless.
+ * owner-handover job and the processed event id commit together, or none does and the kit
+ * redelivers the event. The transaction touches no space and appends no outbox row: the job hands
+ * the spaces awaiting an owner over after the commit, in bounded batches, so neither a large nor a
+ * contended handover, nor an organization id spelt in upper case by the envelope, can roll the
+ * transfer back. Every effect is idempotent, so a redelivery the deduplicator did not catch is
+ * harmless.
  */
 export class ApplyOwnershipTransfer {
   // #region Properties
@@ -72,17 +75,6 @@ export class ApplyOwnershipTransfer {
    * @readonly
    */
   private readonly memberships: MembershipCopy;
-
-  /**
-   * Property spaces
-   *
-   * @description
-   * The handover of the spaces awaiting an owner.
-   *
-   * @type {PrivateSpaceHandover}
-   * @readonly
-   */
-  private readonly spaces: PrivateSpaceHandover;
   // #endregion
 
   // #region Constructor
@@ -90,21 +82,15 @@ export class ApplyOwnershipTransfer {
    * Constructor
    *
    * @description
-   * Takes the unit of work and the two outbound ports.
+   * Takes the unit of work and the copy of the memberships.
    *
    * @param {MemberEventUnitOfWork} unitOfWork - The tenant transaction of the event.
    * @param {MembershipCopy} memberships - The copy of the memberships.
-   * @param {PrivateSpaceHandover} spaces - The handover of the spaces awaiting an owner.
    * @constructor
    */
-  public constructor(
-    unitOfWork: MemberEventUnitOfWork,
-    memberships: MembershipCopy,
-    spaces: PrivateSpaceHandover,
-  ) {
+  public constructor(unitOfWork: MemberEventUnitOfWork, memberships: MembershipCopy) {
     this.unitOfWork = unitOfWork;
     this.memberships = memberships;
-    this.spaces = spaces;
   }
   // #endregion
 
@@ -115,11 +101,13 @@ export class ApplyOwnershipTransfer {
    * @description
    * Applies both role changes to the copy, in the order of their `memberId`, so that two transfers
    * of the same organization handled at once lock the two rows in the same order and never wait on
-   * each other in a cycle. Then hands the spaces awaiting an owner to the owner the copy now holds,
-   * as a role change that gives the role `owner` does.
+   * each other in a cycle. Then enqueues the owner-handover job, once per membership and version of
+   * the new owner, as a role change that gives the role `owner` does. The job is enqueued even when
+   * the copy skipped an older change: it resolves the owner when it runs, and hands over only while
+   * the copy holds exactly one.
    *
    * @param {ApplyOwnershipTransferInput} input - The transfer.
-   * @returns {Promise<void>} Resolves once both changes are applied.
+   * @returns {Promise<void>} Resolves once both changes are applied and the job enqueued.
    * @throws {Error} When the copy refuses a change (a membership that names another account than
    * the stored one) or the database fails: the transaction rolls back, neither change stays, and
    * the kit redelivers the event on the schedule of the module.
@@ -131,11 +119,14 @@ export class ApplyOwnershipTransfer {
     ].sort((left: ApplyMemberEventInput, right: ApplyMemberEventInput): number =>
       left.memberId < right.memberId ? -1 : left.memberId > right.memberId ? 1 : 0,
     );
-    await this.unitOfWork.run(async (): Promise<void> => {
+    await this.unitOfWork.run(async (store: MemberEventStore): Promise<void> => {
       for (const change of changes) {
         await this.memberships.apply(change);
       }
-      await this.spaces.handOverAwaiting(input.organizationId);
+      await store.cleanUps.enqueueOwnerHandover(
+        input.newOwner.memberId,
+        input.newOwner.membershipVersion,
+      );
     });
   }
   // #endregion

@@ -15,8 +15,6 @@ import { ScanMembershipRebuild } from '../organization-members/public/membership
 import { SpacesModule } from '../spaces/spaces.module.js';
 import { TasksModule } from '../tasks/tasks.module.js';
 import { ApplyMemberEvent } from './application/use-cases/commands/membership/apply-member-event/apply-member-event.use-case.js';
-import type { MembershipCopy } from './application/ports/outbound/members/membership/membership-copy.port.js';
-import type { MemberEventUnitOfWork } from './application/ports/outbound/transactions/membership/member-event-unit-of-work.port.js';
 import { RebuildMemberships } from './application/use-cases/commands/membership/rebuild-memberships/rebuild-memberships.use-case.js';
 import { memberGrantsProvider } from './composition/providers/adapters/access/member-grants.provider.js';
 import { memberAccessRequestsProvider } from './composition/providers/adapters/access-request/member-access-requests.provider.js';
@@ -32,8 +30,7 @@ import { privateSpaceHandoverProvider } from './composition/providers/adapters/s
 import { applyMemberEventProvider } from './composition/providers/use-cases/membership/apply-member-event.provider.js';
 import { applyOwnershipTransferProvider } from './composition/providers/use-cases/membership/apply-ownership-transfer.provider.js';
 import { cleanUpRemovedMemberProvider } from './composition/providers/use-cases/membership/clean-up-removed-member.provider.js';
-import { MEMBER_EVENT_UNIT_OF_WORK } from './composition/tokens/membership/member-event-unit-of-work.token.js';
-import { MEMBERSHIP_COPY } from './composition/tokens/membership/membership-copy.token.js';
+import { handOverAwaitingSpacesToOwnerProvider } from './composition/providers/use-cases/membership/hand-over-awaiting-spaces-to-owner.provider.js';
 import { readMembershipSnapshot } from './infrastructure/adapters/membership-snapshot/read-membership-snapshot.js';
 
 /**
@@ -75,6 +72,7 @@ import { readMembershipSnapshot } from './infrastructure/adapters/membership-sna
     applyMemberEventProvider,
     applyOwnershipTransferProvider,
     cleanUpRemovedMemberProvider,
+    handOverAwaitingSpacesToOwnerProvider,
     cleanUpRemovedMemberHandlerProvider,
     memberEventsRedeliveryProvider,
     memberEventsHandlerProvider,
@@ -86,18 +84,7 @@ export class MemberLifecycleModule {}
 /** Reconstitutes the membership lifecycle with a transactional job writer and no workers. */
 @Module({
   imports: [OrganizationMembersModule],
-  providers: [
-    memberEventUnitOfWorkProvider,
-    membershipCopyProvider,
-    {
-      provide: ApplyMemberEvent,
-      inject: [MEMBER_EVENT_UNIT_OF_WORK, MEMBERSHIP_COPY],
-      useFactory: (
-        unitOfWork: MemberEventUnitOfWork,
-        memberships: MembershipCopy,
-      ): ApplyMemberEvent => new ApplyMemberEvent(unitOfWork, memberships, null),
-    },
-  ],
+  providers: [memberEventUnitOfWorkProvider, membershipCopyProvider, applyMemberEventProvider],
 })
 export class MembershipRebuildModule {
   // #region Methods

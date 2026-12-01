@@ -1,3 +1,4 @@
+import type { AwaitingSpaceHandoverBatch } from '../../../../models/clean-up/awaiting-space-handover-batch.model.js';
 import type { SpaceHandoverBatch } from '../../../../models/clean-up/space-handover-batch.model.js';
 
 /**
@@ -29,12 +30,15 @@ export interface PrivateSpaceHandover {
    * Method handOverAwaiting
    *
    * @description
-   * Gives the owner of the organization, now in the copy, every space that awaits an owner, in the
-   * tenant transaction of the event, which it joins.
+   * Gives one batch of the spaces that await an owner to the owner of the organization, when the
+   * copy holds exactly one, in its own tenant transaction of the organization of the context. A
+   * space handed over is not taken again, so the owner-handover job asks again until `none-left`
+   * or `owner-unknown`.
    *
-   * @param {string} organizationId - The organization of the event.
-   * @returns {Promise<void>} Resolves once handed over, or at once when nothing awaits.
+   * @param {string} organizationId - The organization of the context, in lower case.
+   * @returns {Promise<AwaitingSpaceHandoverBatch>} What the batch did.
+   * @throws {Error} When the batch fails: it rolls back alone.
    */
-  handOverAwaiting(organizationId: string): Promise<void>;
+  handOverAwaiting(organizationId: string): Promise<AwaitingSpaceHandoverBatch>;
   // #endregion
 }

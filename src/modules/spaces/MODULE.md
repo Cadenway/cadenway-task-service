@@ -87,8 +87,11 @@ its authorization until the caller's tenant transaction commits.
 - `HandOverPrivateSpaces` (`{ organizationId, formerOwnerUserId }` to `none-left`, `member-again`
   or `{ outcome: 'handed-over', handedOver, awaitingOwner }`): one batch of at most 100 private
   spaces of a member who left, in a transaction of its own; the clean-up job of member-lifecycle
-  calls it until `none-left` or `member-again`. `HandOverAwaitingSpaces` (`{ organizationId }`)
-  hands the spaces awaiting an owner over once the copy learns it, in the transaction of the event.
+  calls it until `none-left` or `member-again`. `HandOverAwaitingSpaces` (`{ organizationId }` to
+  `owner-unknown`, `none-left` or `{ outcome: 'handed-over', handedOver }`): one batch of at most
+  100 spaces awaiting an owner, oldest first, in a transaction of its own, handed to the owner the
+  copy holds when the batch runs, and only when it holds exactly one; the owner-handover job of
+  member-lifecycle calls it until `none-left` or `owner-unknown`.
 - `RemoveMemberGrants` (`{ organizationId, userId, memberId? }`): one batch of at most 100
   obsolete grants of a member who left, in its own transaction. The clean-up job calls it until
   no grants remain attributable to the ended membership.
@@ -386,8 +389,9 @@ Appended to the outbox in the transaction of the change (`asyncapi/task-service.
 ## Events consumed
 
 None directly; member-lifecycle calls `HandOverPrivateSpaces` and `RemoveMemberGrants` batch after
-batch after a `member.removed.v1`, and `HandOverAwaitingSpaces` on the join or role change that
-gives an organization its owner.
+batch after a `member.removed.v1`, and `HandOverAwaitingSpaces` batch after batch in the
+owner-handover job that a join, a role change or a transfer of ownership giving the role `owner`
+enqueues.
 
 ## Invariants
 

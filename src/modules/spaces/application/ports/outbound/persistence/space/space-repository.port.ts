@@ -183,13 +183,15 @@ export interface SpaceRepository {
    * Method lockAwaitingOwner
    *
    * @description
-   * Loads and locks the spaces of the organization that await an owner (`awaitingOwner`), in the
-   * order of their creation, deleted ones included.
+   * Loads and locks the first spaces of the organization that await an owner (`awaitingOwner`), in
+   * the order of their creation, at most `limit`, deleted ones included. A space handed over leaves
+   * this filter, so asking again after the commit returns the next ones.
    *
    * @param {string} organizationId - The organization of the transaction.
-   * @returns {Promise<Space[]>} The spaces awaiting an owner.
+   * @param {number} limit - Most spaces to lock.
+   * @returns {Promise<Space[]>} The spaces awaiting an owner, at most `limit`.
    */
-  lockAwaitingOwner(organizationId: string): Promise<Space[]>;
+  lockAwaitingOwner(organizationId: string, limit: number): Promise<Space[]>;
 
   /**
    * Method findIncludingDeleted

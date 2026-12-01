@@ -1,8 +1,12 @@
-import type { HandOverAwaitingSpaces } from '../../../../spaces/public/space/hand-over-awaiting-spaces.js';
+import type {
+  HandOverAwaitingSpaces,
+  HandOverAwaitingSpacesOutput,
+} from '../../../../spaces/public/space/hand-over-awaiting-spaces.js';
 import type {
   HandOverPrivateSpaces,
   HandOverPrivateSpacesOutput,
 } from '../../../../spaces/public/space/hand-over-private-spaces.js';
+import type { AwaitingSpaceHandoverBatch } from '../../../application/models/clean-up/awaiting-space-handover-batch.model.js';
 import type { SpaceHandoverBatch } from '../../../application/models/clean-up/space-handover-batch.model.js';
 import type { PrivateSpaceHandover } from '../../../application/ports/outbound/spaces/space/private-space-handover.port.js';
 
@@ -12,7 +16,8 @@ import type { PrivateSpaceHandover } from '../../../application/ports/outbound/s
  * @description
  * `PrivateSpaceHandover` on the public operations `HandOverPrivateSpaces` and
  * `HandOverAwaitingSpaces` of the spaces module: the first opens one tenant transaction per batch
- * in the organization context of the clean-up job, the second joins the transaction of the event.
+ * in the organization context of the clean-up job, the second one per batch in the organization
+ * context of the owner-handover job.
  */
 export class SpacesPrivateSpaceHandover implements PrivateSpaceHandover {
   // #region Properties
@@ -85,13 +90,16 @@ export class SpacesPrivateSpaceHandover implements PrivateSpaceHandover {
    * Method handOverAwaiting
    *
    * @description
-   * Runs `HandOverAwaitingSpaces` for the organization.
+   * Runs one batch of `HandOverAwaitingSpaces` for the organization.
    *
-   * @param {string} organizationId - The organization of the event.
-   * @returns {Promise<void>} Resolves once handed over.
+   * @param {string} organizationId - The organization of the context, in lower case.
+   * @returns {Promise<AwaitingSpaceHandoverBatch>} What the batch did.
    */
-  public async handOverAwaiting(organizationId: string): Promise<void> {
-    await this.handOverAwaitingSpaces.execute({ organizationId });
+  public async handOverAwaiting(organizationId: string): Promise<AwaitingSpaceHandoverBatch> {
+    const outcome: HandOverAwaitingSpacesOutput = await this.handOverAwaitingSpaces.execute({
+      organizationId,
+    });
+    return outcome;
   }
   // #endregion
 }

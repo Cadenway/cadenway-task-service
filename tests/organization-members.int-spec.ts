@@ -21,6 +21,7 @@ import { ApplyMembershipChange } from '../src/modules/organization-members/appli
 import { FindOrganizationMember } from '../src/modules/organization-members/application/use-cases/queries/membership/find-organization-member/find-organization-member.use-case.js';
 import { FindOrganizationOwner } from '../src/modules/organization-members/application/use-cases/queries/membership/find-organization-owner/find-organization-owner.use-case.js';
 import { appConfigSchema } from '../src/config/app-config.js';
+import { DEFAULT_SPACE_STATUSES } from '../src/modules/spaces/domain/value-objects/status/space-statuses.value-object.js';
 
 // The copy of the memberships of organization-service, on a disposable PostgreSQL and NATS: the
 // service as main.ts assembles it (the `task_app` role, the `task` NATS user), started from
@@ -133,6 +134,37 @@ const unseenMembers = {
   camille: { userId: camilleMartin.userId, memberId: '01938f6e-9000-7000-8000-0000000000d5' },
   ines: { userId: inesRobert.userId, memberId: '01938f6e-9000-7000-8000-0000000000d6' },
 } as const;
+
+/**
+ * Organizations of the owner handover after a transfer: one whose events spell the organization in
+ * upper case, one whose two transfers arrive in reverse order, one whose handover meets a lock,
+ * and one whose owner joins with an upper-case organization.
+ */
+const handoverOrganizations = {
+  upperCaseTransfer: '01938f6e-0000-7000-8000-000000000006',
+  reversedTransfers: '01938f6e-0000-7000-8000-000000000007',
+  lockedHandover: '01938f6e-0000-7000-8000-000000000008',
+  upperCaseJoin: '01938f6e-0000-7000-8000-000000000009',
+} as const;
+
+/** The memberships of the handover organizations, one per account and organization. */
+const handoverMembers = {
+  camille: (organization: string) => ({
+    userId: camilleMartin.userId,
+    memberId: `01938f6e-9100-7000-8000-${organization.slice(-4)}000000c1`,
+  }),
+  ines: (organization: string) => ({
+    userId: inesRobert.userId,
+    memberId: `01938f6e-9100-7000-8000-${organization.slice(-4)}000000c2`,
+  }),
+  hugo: (organization: string) => ({
+    userId: hugoDubois.userId,
+    memberId: `01938f6e-9100-7000-8000-${organization.slice(-4)}000000c3`,
+  }),
+} as const;
+
+/** The account of a member who left while the owner was unknown: their private space awaits one. */
+const formerMemberUserId = '01938f6e-8a42-7d5b-b2c9-5e1f3a6d9c2f';
 
 /** The four durable consumers, by handler, with the event each filters. */
 const consumers = [
@@ -1295,6 +1327,297 @@ describe('organization members copy', () => {
         memberId: camille.memberId,
         role: 'admin',
       });
+    });
+  });
+
+  describe('the owner handover job after the copy learns an owner', () => {
+    /** The state of a job of the queue, as pg-boss stores it. */
+    type JobState = 'created' | 'retry' | 'active' | 'completed' | 'cancelled' | 'failed';
+
+    /**
+     * Inserts, as the migrator role, a private space of a member who left while the owner of the
+     * organization was unknown: it awaits an owner.
+     *
+     * @param organizationId - Organization of the space.
+     * @returns The id of the space.
+     */
+    async function seedAwaitingSpace(organizationId: string): Promise<string> {
+      const client = await migrator.connect();
+      try {
+        await client.query('begin');
+        await client.query(`select set_config('app.system_access', 'on', true)`);
+        const result = await client.query<{ id: string }>(
+          `insert into spaces (organization_id, name, prefix, color, visibility, owner_user_id, statuses, awaiting_owner)
+           values ($1, 'Carnet', 'CRN', 'violet', 'private', $2, $3, true)
+           returning id::text as id`,
+          [organizationId, formerMemberUserId, JSON.stringify(DEFAULT_SPACE_STATUSES)],
+        );
+        await client.query('commit');
+        const id = result.rows[0]?.id;
+        if (id === undefined) {
+          throw new Error('The space was not inserted.');
+        }
+        return id;
+      } catch (error) {
+        await client.query('rollback');
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+
+    /**
+     * Reads who owns a space and whether it awaits an owner, as the migrator role.
+     *
+     * @param organizationId - Organization of the space.
+     * @param spaceId - The space.
+     * @returns The owner and the awaiting flag.
+     */
+    async function storedSpace(
+      organizationId: string,
+      spaceId: string,
+    ): Promise<{ readonly owner: string; readonly awaiting: boolean } | null> {
+      const client = await migrator.connect();
+      try {
+        await client.query('begin');
+        await client.query(`select set_config('app.system_access', 'on', true)`);
+        const result = await client.query<{ owner: string; awaiting: boolean }>(
+          `select owner_user_id::text as owner, awaiting_owner as awaiting
+             from spaces where organization_id = $1 and id = $2`,
+          [organizationId, spaceId],
+        );
+        await client.query('commit');
+        return result.rows[0] ?? null;
+      } finally {
+        client.release();
+      }
+    }
+
+    /**
+     * Reads the states of the owner-handover jobs of an organization, whatever its spelling in
+     * the envelope of the job.
+     *
+     * @param organizationId - The organization.
+     * @returns The states, oldest job first.
+     */
+    async function ownerHandoverStates(organizationId: string): Promise<JobState[]> {
+      const result = await migrator.query<{ state: JobState }>(
+        `select state from pgboss.job
+          where name = 'task.clean-up-removed-member'
+            and data -> 'payload' ->> 'kind' = 'owner-handover'
+            and lower(data ->> 'organizationId') = $1
+          order by created_on, id`,
+        [organizationId],
+      );
+      return result.rows.map((row) => row.state);
+    }
+
+    /**
+     * Waits until an organization has `count` owner-handover jobs, all completed.
+     *
+     * @param organizationId - The organization.
+     * @param count - How many jobs it must have.
+     */
+    async function ownerHandoversCompleted(organizationId: string, count: number): Promise<void> {
+      await vi.waitFor(
+        async () => {
+          expect(await ownerHandoverStates(organizationId)).toEqual(
+            Array.from({ length: count }, () => 'completed'),
+          );
+        },
+        { timeout: 60_000, interval: 250 },
+      );
+    }
+
+    /**
+     * Seeds an organization owned by Camille Martin, with Inès Robert as `role` and Hugo Dubois as a
+     * member, then a space awaiting an owner, once the handover of Camille Martin's join completed.
+     *
+     * @param organizationId - The organization.
+     * @param inesRole - The role of Inès Robert.
+     * @returns The id of the space awaiting an owner.
+     */
+    async function seedOrganization(organizationId: string, inesRole: MemberRole): Promise<string> {
+      await emit({
+        kind: 'joined',
+        organizationId,
+        person: handoverMembers.camille(organizationId),
+        role: 'owner',
+        version: 1,
+      });
+      await emit({
+        kind: 'joined',
+        organizationId,
+        person: handoverMembers.ines(organizationId),
+        role: inesRole,
+        version: 1,
+      });
+      await emit({
+        kind: 'joined',
+        organizationId,
+        person: handoverMembers.hugo(organizationId),
+        role: 'member',
+        version: 1,
+      });
+      await ownerHandoversCompleted(organizationId, 1);
+      return seedAwaitingSpace(organizationId);
+    }
+
+    it('commits a transfer whose envelope spells the organization in upper case on its first delivery, then hands the awaiting space to the new owner', async () => {
+      const organizationId = handoverOrganizations.upperCaseTransfer;
+      const camille = handoverMembers.camille(organizationId);
+      const ines = handoverMembers.ines(organizationId);
+      const spaceId = await seedOrganization(organizationId, 'admin');
+      const redelivered = consumerInfo(transferHandler).num_redelivered;
+
+      const published = await emitTransfer({
+        organizationId: organizationId.toUpperCase(),
+        newOwner: { person: ines, membershipVersion: 2 },
+        previousOwner: { person: camille, membershipVersion: 2 },
+      });
+
+      expect(consumerInfo(transferHandler).num_redelivered).toBe(redelivered);
+      const processed = await migrator.query<{ rows: number }>(
+        `select count(*)::int as rows from processed_events
+          where consumer = 'task-service__project-ownership-transferred' and event_id = $1`,
+        [published.id],
+      );
+      expect(processed.rows).toEqual([{ rows: 1 }]);
+      expect(await findOwner(organizationId)).toEqual(ines);
+      await ownerHandoversCompleted(organizationId, 2);
+      expect(await storedSpace(organizationId, spaceId)).toEqual({
+        owner: ines.userId,
+        awaiting: false,
+      });
+      const client = await migrator.connect();
+      try {
+        await client.query('begin');
+        await client.query(`select set_config('app.system_access', 'on', true)`);
+        const outbox = await client.query<{ organization_id: string }>(
+          `select organization_id::text as organization_id from outbox_events
+            where event_name = 'space.updated.v1' and payload ->> 'spaceId' = $1`,
+          [spaceId],
+        );
+        await client.query('commit');
+        expect(outbox.rows).toEqual([{ organization_id: organizationId }]);
+      } finally {
+        client.release();
+      }
+    });
+
+    it('commits a join that makes someone owner with an upper-case organization on its first delivery, then hands the awaiting space over', async () => {
+      const organizationId = handoverOrganizations.upperCaseJoin;
+      const hugo = handoverMembers.hugo(organizationId);
+      const camille = handoverMembers.camille(organizationId);
+      await emit({ kind: 'joined', organizationId, person: hugo, role: 'member', version: 1 });
+      const spaceId = await seedAwaitingSpace(organizationId);
+      const redelivered = consumerInfo('project-member-joined').num_redelivered;
+
+      await emit({
+        kind: 'joined',
+        organizationId: organizationId.toUpperCase(),
+        person: camille,
+        role: 'owner',
+        version: 1,
+      });
+
+      expect(consumerInfo('project-member-joined').num_redelivered).toBe(redelivered);
+      await ownerHandoversCompleted(organizationId, 1);
+      expect(await storedSpace(organizationId, spaceId)).toEqual({
+        owner: camille.userId,
+        awaiting: false,
+      });
+    });
+
+    it('hands the awaiting space to the last owner, never the stale one, when two transfers arrive in reverse order', async () => {
+      const organizationId = handoverOrganizations.reversedTransfers;
+      const camille = handoverMembers.camille(organizationId);
+      const ines = handoverMembers.ines(organizationId);
+      const hugo = handoverMembers.hugo(organizationId);
+      const spaceId = await seedOrganization(organizationId, 'member');
+
+      // Camille Martin to Inès Robert (versions 2 and 2), then Inès Robert to Hugo Dubois
+      // (versions 3 and 2), delivered second first: the copy holds Camille Martin and Hugo Dubois
+      // as owners until the first transfer arrives.
+      await emitTransfer({
+        organizationId,
+        newOwner: { person: hugo, membershipVersion: 2 },
+        previousOwner: { person: ines, membershipVersion: 3 },
+      });
+      await ownerHandoversCompleted(organizationId, 2);
+
+      expect(await findOwner(organizationId)).toBeNull();
+      expect(await storedSpace(organizationId, spaceId)).toEqual({
+        owner: formerMemberUserId,
+        awaiting: true,
+      });
+
+      await emitTransfer({
+        organizationId,
+        newOwner: { person: ines, membershipVersion: 2 },
+        previousOwner: { person: camille, membershipVersion: 2 },
+      });
+      await ownerHandoversCompleted(organizationId, 3);
+
+      expect(await findOwner(organizationId)).toEqual(hugo);
+      expect(await storedMember(organizationId, ines.memberId)).toMatchObject({
+        role: 'admin',
+        version: 3,
+      });
+      expect(await storedSpace(organizationId, spaceId)).toEqual({
+        owner: hugo.userId,
+        awaiting: false,
+      });
+    });
+
+    it('commits the transfer while a lock holds the awaiting space, and only the handover job is retried', async () => {
+      const organizationId = handoverOrganizations.lockedHandover;
+      const camille = handoverMembers.camille(organizationId);
+      const ines = handoverMembers.ines(organizationId);
+      const spaceId = await seedOrganization(organizationId, 'admin');
+      const redelivered = consumerInfo(transferHandler).num_redelivered;
+      const blocker = await migrator.connect();
+      try {
+        await blocker.query('begin');
+        await blocker.query(`select set_config('app.system_access', 'on', true)`);
+        await blocker.query(
+          `select 1 from spaces where organization_id = $1 and id = $2 for update`,
+          [organizationId, spaceId],
+        );
+
+        await emitTransfer({
+          organizationId,
+          newOwner: { person: ines, membershipVersion: 2 },
+          previousOwner: { person: camille, membershipVersion: 2 },
+        });
+
+        expect(consumerInfo(transferHandler).num_redelivered).toBe(redelivered);
+        expect(await findOwner(organizationId)).toEqual(ines);
+        expect(await findMember(organizationId, camille.userId)).toEqual({
+          memberId: camille.memberId,
+          role: 'admin',
+        });
+        await vi.waitFor(
+          async () => {
+            expect(await ownerHandoverStates(organizationId)).toEqual(['completed', 'retry']);
+          },
+          { timeout: 60_000, interval: 250 },
+        );
+        expect(await storedSpace(organizationId, spaceId)).toEqual({
+          owner: formerMemberUserId,
+          awaiting: true,
+        });
+      } finally {
+        await blocker.query('rollback');
+        blocker.release();
+      }
+
+      await ownerHandoversCompleted(organizationId, 2);
+      expect(await storedSpace(organizationId, spaceId)).toEqual({
+        owner: ines.userId,
+        awaiting: false,
+      });
+      expect(await findOwner(organizationId)).toEqual(ines);
     });
   });
 

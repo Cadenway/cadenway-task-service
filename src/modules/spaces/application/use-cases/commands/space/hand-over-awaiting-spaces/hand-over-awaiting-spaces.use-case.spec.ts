@@ -111,7 +111,7 @@ describe('HandOverAwaitingSpaces: nothing happens while the owner is unknown', (
     expect(spaces.events).toEqual([]);
   });
 
-  it('does not fail, so the member event that triggered it still commits', async () => {
+  it('does not fail and answers owner-unknown, so the job stops without a retry', async () => {
     const spaces = new InMemorySpaces({ spaces: [awaitingDesign()] });
 
     await expect(
@@ -119,7 +119,36 @@ describe('HandOverAwaitingSpaces: nothing happens while the owner is unknown', (
         spaces,
         atelierNordMembers({ removed: [HUGO], ownerKnown: false }),
       ).execute({ organizationId: ATELIER_NORD }),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ outcome: 'owner-unknown' });
+  });
+});
+
+describe('HandOverAwaitingSpaces: one bounded batch per call', () => {
+  it('hands over at most 100 spaces, the oldest first, and the next call takes the rest', async () => {
+    const awaiting = Array.from({ length: 101 }, (_: unknown, index: number) =>
+      designState({
+        id: `019a7000-0000-7000-8000-${String(100_000_000_000 + index)}`,
+        createdAt: new Date(Date.UTC(2026, 10, 1, 8, 0, index)),
+        awaitingOwner: true,
+      }),
+    );
+    const spaces = new InMemorySpaces({ spaces: awaiting });
+    const handOver = new HandOverAwaitingSpaces(spaces, atelierNordMembers({ removed: [HUGO] }));
+
+    expect(await handOver.execute({ organizationId: ATELIER_NORD })).toEqual({
+      outcome: 'handed-over',
+      handedOver: 100,
+    });
+    expect(
+      [...spaces.spaces.values()].filter((space) => space.awaitingOwner).map((space) => space.id),
+    ).toEqual([awaiting[100]?.id]);
+    expect(await handOver.execute({ organizationId: ATELIER_NORD })).toEqual({
+      outcome: 'handed-over',
+      handedOver: 1,
+    });
+    expect(await handOver.execute({ organizationId: ATELIER_NORD })).toEqual({
+      outcome: 'none-left',
+    });
   });
 });
 

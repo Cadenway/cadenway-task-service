@@ -415,14 +415,16 @@ export class DrizzleSpaceRepository implements SpaceRepository {
    * bounds it.
    *
    * @param {string} organizationId - The organization of the transaction.
-   * @returns {Promise<Space[]>} The spaces awaiting an owner.
+   * @param {number} limit - Most spaces to lock.
+   * @returns {Promise<Space[]>} The spaces awaiting an owner, at most `limit`.
    */
-  public async lockAwaitingOwner(organizationId: string): Promise<Space[]> {
+  public async lockAwaitingOwner(organizationId: string, limit: number): Promise<Space[]> {
     const rows: SpaceRow[] = await this.db
       .select()
       .from(spaces)
       .where(and(eq(spaces.organizationId, organizationId), eq(spaces.awaitingOwner, true)))
       .orderBy(asc(spaces.createdAt), asc(spaces.id))
+      .limit(limit)
       .for('no key update');
     return rows.map(toSpace);
   }
