@@ -173,6 +173,18 @@ export class InMemoryMemberships implements MembershipsUnitOfWork {
   public readonly activeOwnerCalls: string[] = [];
 
   /**
+   * Property ownershipLocks
+   *
+   * @description
+   * The organizations `lockOwnership` was called with, in order with the row locks: each entry
+   * is also pushed to `locks` as `{ organizationId, id: 'ownership' }`.
+   *
+   * @type {string[]}
+   * @readonly
+   */
+  public readonly ownershipLocks: string[] = [];
+
+  /**
    * Property racingRow
    *
    * @description
@@ -227,6 +239,10 @@ export class InMemoryMemberships implements MembershipsUnitOfWork {
   ): Promise<TResult> {
     const rows: Map<string, MembershipState> = new Map<string, MembershipState>(this.rows);
     const repository: MembershipRepository = {
+      lockOwnership: (organizationId: string): Promise<void> => {
+        this.ownershipLocks.push(organizationId);
+        return Promise.resolve();
+      },
       lock: (organizationId: string, id: string): Promise<Membership | null> => {
         this.locks.push({ organizationId, id });
         const state: MembershipState | undefined = rows.get(id);

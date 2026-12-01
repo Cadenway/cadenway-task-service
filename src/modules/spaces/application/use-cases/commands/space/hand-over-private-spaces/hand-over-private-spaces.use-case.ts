@@ -42,8 +42,12 @@ const SYSTEM_ACTOR: EventActor = { type: 'system', id: 'task-service' };
  * once the member left it ("Members" of `openapi/internal/task-service.yaml`: reaction to
  * `member.removed.v1`). The clean-up job of member-lifecycle calls it in the organization context
  * of the job, after the removal committed, until it answers `none-left` or `member-again`; each
- * call runs in one tenant transaction, which `run` opens:
+ * call runs in one tenant transaction, which `run` opens or joins (the clean-up job opens it, to
+ * enqueue an owner-handover job with a batch that marks spaces awaiting an owner):
  *
+ * 0. it takes the ownership lock of the organization (`lockOwnership`), before any space lock, the
+ *    order every handover and every write of the copy of the memberships follows, so the owner it
+ *    reads below cannot change, and no owner can arrive, before the batch commits;
  * 1. it locks up to 100 private spaces still owned by the former member and not awaiting an owner,
  *    in the order of their creation, `FOR NO KEY UPDATE`;
  * 2. then it reads the copy of the memberships: when the copy holds the account as a member again,
@@ -134,6 +138,7 @@ export class HandOverPrivateSpaces {
    */
   public async execute(input: HandOverPrivateSpacesInput): Promise<HandOverPrivateSpacesOutput> {
     return this.unitOfWork.run(async (store: SpacesStore): Promise<HandOverPrivateSpacesOutput> => {
+      await this.members.lockOwnership(input.organizationId);
       const spaces: Space[] = await store.spaces.lockPrivateOwnedBy(
         input.organizationId,
         input.formerOwnerUserId,

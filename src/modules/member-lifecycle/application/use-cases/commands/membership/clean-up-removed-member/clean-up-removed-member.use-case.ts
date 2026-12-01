@@ -5,11 +5,13 @@ import type { RequestDropBatch } from '../../../../models/clean-up/request-drop-
 import type { SpaceHandoverBatch } from '../../../../models/clean-up/space-handover-batch.model.js';
 import type { TaskUnassignmentBatch } from '../../../../models/clean-up/task-unassignment-batch.model.js';
 import type { WatcherOverrideRemovalBatch } from '../../../../models/clean-up/watcher-override-removal-batch.model.js';
+import type { MemberEventStore } from '../../../../models/transactions/member-event-store.model.js';
 import type { MemberAccessRequests } from '../../../../ports/outbound/access-requests/access-request/member-access-requests.port.js';
 import type { MemberFavorites } from '../../../../ports/outbound/favorites/member/member-favorites.port.js';
 import type { MemberGrants } from '../../../../ports/outbound/spaces/access/member-grants.port.js';
 import type { PrivateSpaceHandover } from '../../../../ports/outbound/spaces/space/private-space-handover.port.js';
 import type { TaskAssignments } from '../../../../ports/outbound/tasks/assignee/task-assignments.port.js';
+import type { MemberEventUnitOfWork } from '../../../../ports/outbound/transactions/membership/member-event-unit-of-work.port.js';
 import type { CleanUpRemovedMemberInput } from './clean-up-removed-member.input.js';
 import type { CleanUpRemovedMemberOutput } from './clean-up-removed-member.output.js';
 
@@ -50,7 +52,10 @@ interface Progress {
  *
  * 1. the private spaces of the former member, in batches of 100 (`HandOverPrivateSpaces` of
  *    spaces), until a batch finds none left: each passes to the owner of the organization
- *    (`space.updated.v1`, system actor), or awaits one while the copy does not hold that owner;
+ *    (`space.updated.v1`, system actor), or awaits one while the copy does not hold that owner; a
+ *    batch runs in a tenant transaction this use case opens and the spaces batch joins, so a batch
+ *    that marks spaces awaiting an owner commits with an owner-handover job of its own, which
+ *    hands them over once the copy names the owner;
  * 2. then their private favorites, after a locked membership recheck (`PurgeMemberFavorites`);
  * 3. then their grants of spaces and lists, in batches of 100 (`RemoveMemberGrants` of spaces),
  *    until a batch finds none left (`space.access-changed.v1` or `list.access-changed.v1`, system
@@ -76,6 +81,12 @@ interface Progress {
  */
 export class CleanUpRemovedMember {
   // #region Properties
+  /**
+   * The tenant transaction of a spaces batch, which the batch of the spaces module joins, with the
+   * queue of the owner-handover job.
+   */
+  private readonly unitOfWork: MemberEventUnitOfWork;
+
   /** The handover of the private spaces, one batch per call. */
   private readonly spaces: PrivateSpaceHandover;
 
@@ -97,8 +108,9 @@ export class CleanUpRemovedMember {
    * Constructor
    *
    * @description
-   * Takes the five outbound ports.
+   * Takes the unit of work and the five outbound ports.
    *
+   * @param {MemberEventUnitOfWork} unitOfWork - The tenant transaction of a spaces batch.
    * @param {PrivateSpaceHandover} spaces - The handover of the private spaces.
    * @param {MemberGrants} grants - The removal of the grants.
    * @param {MemberAccessRequests} requests - The dropping of the access requests.
@@ -107,12 +119,14 @@ export class CleanUpRemovedMember {
    * @constructor
    */
   public constructor(
+    unitOfWork: MemberEventUnitOfWork,
     spaces: PrivateSpaceHandover,
     grants: MemberGrants,
     requests: MemberAccessRequests,
     assignments: TaskAssignments,
     favorites: MemberFavorites,
   ) {
+    this.unitOfWork = unitOfWork;
     this.spaces = spaces;
     this.grants = grants;
     this.requests = requests;
@@ -153,7 +167,16 @@ export class CleanUpRemovedMember {
     for (;;) {
       input.signal?.throwIfAborted();
       const batch: SpaceHandoverBatch = await this.batch('spaces', progress, () =>
-        this.spaces.handOverBatch(input.organizationId, input.userId),
+        this.unitOfWork.run(async (store: MemberEventStore): Promise<SpaceHandoverBatch> => {
+          const handover: SpaceHandoverBatch = await this.spaces.handOverBatch(
+            input.organizationId,
+            input.userId,
+          );
+          if (handover.outcome === 'handed-over' && handover.awaitingOwner > 0) {
+            await store.cleanUps.enqueueOwnerHandover({ kind: 'awaiting' });
+          }
+          return handover;
+        }),
       );
       if (batch.outcome === 'member-again') {
         memberAgain = true;

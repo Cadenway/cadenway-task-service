@@ -1,3 +1,5 @@
+import type { OwnerHandoverTrigger } from '../../../../models/clean-up/owner-handover-trigger.model.js';
+
 /**
  * Interface RemovedMemberCleanUpQueue
  *
@@ -24,7 +26,18 @@ export interface RemovedMemberCleanUpQueue {
    */
   enqueue(userId: string, memberId: string, membershipVersion: number): Promise<boolean>;
 
-  /** Defers checking spaces awaiting a recovered owner until the Task runtime starts. */
-  enqueueOwnerHandover(memberId: string, membershipVersion: number): Promise<void>;
+  /**
+   * Method enqueueOwnerHandover
+   *
+   * @description
+   * Enqueues an owner-handover job on the same queue, in the organization of the transaction: the
+   * job hands the spaces awaiting an owner to the owner after the commit, batch after batch. Its
+   * occurrence follows the trigger (`OwnerHandoverTrigger`).
+   *
+   * @param {OwnerHandoverTrigger} trigger - Why the job is enqueued.
+   * @returns {Promise<void>} Resolves once enqueued, or once found already enqueued.
+   * @throws {Error} When the insert fails: the transaction rolls back.
+   */
+  enqueueOwnerHandover(trigger: OwnerHandoverTrigger): Promise<void>;
   // #endregion
 }

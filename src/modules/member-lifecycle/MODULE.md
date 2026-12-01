@@ -140,8 +140,9 @@ event or a transfer appends nothing.
   the owner-handover job and the processed id commit together: a refused or failed change rolls
   the other back and the event is redelivered. Two transfers delivered out of order (A to B, then
   B to C, the second first) leave A and C owners until the first arrives; `FindOrganizationOwner`
-  then answers no owner, so the job of the second hands nothing over and the spaces keep
-  awaiting, and the job of the first, which settles the copy on C, hands them to C. A re-join protects the account's current resources. The
+  then answers no owner, so the job of the second fails its attempt and is retried while the
+  spaces keep awaiting, and the job of the first, which settles the copy on C, hands them to C;
+  the retried job then finds none left. A re-join protects the account's current resources. The
   grant step can still remove a proven obsolete grant of an ended membership after its locks.
   A resource already cleaned up leaves what the next batch reads.
 - Redelivery schedule, shared by the four consumers (decision 3 of the P2b security follow-ups,
@@ -215,33 +216,59 @@ cutover discards the candidate; a repeat import into the same candidate is idemp
 - A private space of a former member is seen by nobody until the job hands it over.
 - A transfer of ownership applies both of its role changes or neither; it enqueues no clean-up and
   removes nobody, so the previous owner keeps their private spaces, grants and tasks as an admin.
-- A join, a role change or a transfer that gives the role `owner` enqueues exactly one
-  owner-handover job per membership and version of that owner, in its transaction; the handover
-  never runs in that transaction, so its cost or a lock it meets never rolls the role change back.
+- A join or a role change that gives the role `owner` enqueues exactly one owner-handover job per
+  membership and version, a transfer exactly one per transfer, and a clean-up batch that marks
+  spaces awaiting an owner one per committed batch, each in its own transaction; the handover never
+  runs in the transaction of an event, so its cost or a lock it meets never rolls the role change
+  back.
 - The owner-handover job hands a space only to the owner the copy holds when its batch runs, and
-  only while the copy holds exactly one; otherwise it hands nothing and the space keeps awaiting.
+  only while the copy holds exactly one; otherwise, while a space awaits, the attempt fails and is
+  retried.
+- The ownership lock: every write of the copy, every handover batch and every clean-up batch of
+  private spaces takes the ownership lock of the organization (a transaction advisory lock on
+  `task-service:owner:<organization in lower case>`, owned by organization-members) before any row
+  lock, and holds it to its commit. A batch reads the owner after the lock and locks the spaces
+  after that read, so no join, role change, removal or transfer commits between the read and the
+  batch's commit, and the spaces a clean-up batch marks awaiting are committed, with their job,
+  before an owner can arrive.
 
 ## Transactions
 
 `ApplyMemberEvent` runs in its `MemberEventUnitOfWork`, which joins the tenant transaction the
 deduplicator of the kit opened for the organization of the event; `ApplyMembershipChange` joins it
-too through its tenant runner, and the clean-up or owner-handover job is inserted through the
-connection of that transaction. Nothing is committed unless all of them resolve.
-`ApplyOwnershipTransfer` runs the same way: its two `ApplyMembershipChange` calls and the
-owner-handover job share that one transaction with the processed id.
+too through its tenant runner (it takes the ownership lock first), and the clean-up or
+owner-handover job is inserted through the connection of that transaction. Nothing is committed
+unless all of them resolve. `ApplyOwnershipTransfer` runs the same way: its two
+`ApplyMembershipChange` calls and the owner-handover job share that one transaction with the
+processed id. Each spaces batch of `CleanUpRemovedMember` runs in a `MemberEventUnitOfWork` too,
+which `HandOverPrivateSpaces` joins, so a batch that marks spaces awaiting an owner commits with
+its owner-handover job.
+
+**Lock order.** Ownership lock, then membership rows (a write of the copy) or spaces (a batch).
+No path takes a space or a membership row lock before the ownership lock and then waits for it:
+a write of the copy takes the ownership lock before its row lock, a batch before it reads the owner
+and before its space locks. A transfer of ownership that arrives while a batch runs waits for the
+batch (at most the 5 s `lock_timeout` of `task_app`, then the event is redelivered); a batch that
+starts while a transfer is applied waits for its commit and then reads the new owner.
 
 **The owner-handover job.** A row `{ kind: 'owner-handover' }` of `task.clean-up-removed-member`
-with the occurrence key `owner:<memberId>:<membership version>` of the new owner, so a redelivered
-or requeued event enqueues nothing while the row is kept. `CleanUpRemovedMemberHandler` runs it in
-the organization of its envelope, lower-cased, through `HandOverAwaitingSpacesToOwner`: batches of
-at most 100 spaces awaiting an owner, each in its own tenant transaction (`HandOverAwaitingSpaces`),
-until `none-left` or `owner-unknown`, checking the signal of the attempt before each batch. A
-failed batch (a lock or statement timeout) keeps the batches before it and fails the attempt;
-pg-boss retries it on the schedule of the queue below, then keeps a dead letter, which leaves the
-spaces awaiting (seen by nobody) and never touches the copy. A finished job logs
-`owner handover job handled` with the job id, the attempt, the outcome (`completed` or
-`owner-unknown`), `spacesHandedOver` and `batches`. Remedy for a dead letter: the replay SQL
-below, with the job name of the dead letter.
+with an occurrence key that depends on what enqueued it (`OwnerHandoverTrigger`):
+`owner:<memberId>:<membership version>` for a join or a role change (the offline rebuild imported
+again enqueues nothing new), `owner-transfer:<transferId>` for a transfer (it never shares a key
+with a membership version, so the transfer that settles the owner always schedules a job of its
+own), and none for a clean-up batch (one job per committed batch). The kit scopes the keys to the
+organization. `CleanUpRemovedMemberHandler` runs it in the organization of its envelope,
+lower-cased, through `HandOverAwaitingSpacesToOwner`: batches of at most 100 spaces awaiting an
+owner, each in its own tenant transaction (`HandOverAwaitingSpaces`), until `none-left`, checking
+the signal of the attempt before each batch. A batch that finds spaces awaiting while the copy
+holds no single owner (`owner-unknown`) fails the attempt with `OwnerUnresolvedError`; a failed
+batch (a lock or statement timeout) fails it with its error. Either keeps the batches before it,
+and pg-boss retries the job on the schedule of the queue (8 retries with backoff from 10 s, capped
+at 30 min), then keeps a dead letter, which leaves the spaces awaiting (seen by nobody) and never
+touches the copy: the next event that settles the owner, or the next clean-up batch that marks a
+space awaiting, enqueues a fresh job. A completed job logs `owner handover job handled` with the
+job id, the attempt, the outcome (`completed`), `spacesHandedOver` and `batches`. Remedy for a
+dead letter: the replay SQL below, with the job name of the dead letter.
 
 **The clean-up job.** `ApplyMemberEvent` inserts one row of `task.clean-up-removed-member`
 (`JobsRemovedMemberCleanUpQueue`), so the job exists if and only if the copy and the processed id
@@ -473,13 +500,23 @@ at every delivery.
   `null` rather than the earliest or the highest version, so a space is never handed to a stale
   owner for good. The event that settles the copy enqueues the handover that finds one owner; the
   last transfer of a chain always arrives, since it is the one that demotes the stale owner.
+- One ownership lock per organization (review round 2 of PR #69), rather than row locks on the
+  owner's membership: the owner can change through two rows (a transfer) or appear through a row
+  that does not exist yet (a join), which a row lock cannot cover. A job whose owner is unresolved
+  while spaces await fails and is retried instead of completing, and each transfer and each
+  clean-up batch that marks spaces awaiting enqueues a job of its own, so a later convergence is
+  never deduplicated against a finished job.
 - `tests/organization-members.int-spec.ts` proves the copy and the broker grants on real
   PostgreSQL and NATS, and the transfer: applied once, a redelivery that changes nothing, an older
   version skipped, a removed previous owner kept removed, unseen memberships created, a refused
   membership that rolls back the other change, a transfer and an owner join spelt in upper case
   that commit on their first delivery and hand the awaiting space over, two transfers in reverse
-  order whose space goes to the last owner only, and a lock on the awaiting space that retries the
-  job and leaves the transfer committed; `tests/spaces.int-spec.ts` proves that the removal commits with the copy and
+  order whose job retries until the space goes to the last owner only, a lock on the awaiting
+  space that retries the job and leaves the transfer committed, a transfer that waits for a batch
+  in progress (the space goes to the owner the batch read), a batch that waits for a transfer in
+  progress (the space goes to the new owner), and a clean-up batch that leaves a space awaiting
+  with a job of its own, retried with its limit of 8 while no owner is known, then handing the
+  space over once one joins; `tests/spaces.int-spec.ts` proves that the removal commits with the copy and
   the job only, that the private spaces are seen by nobody, the owner and the admin included,
   while the job is held, then pass to the owner with `space.updated.v1` by the system, that they
   await an owner the copy does not hold and pass to the later owner, that a re-join keeps them, and

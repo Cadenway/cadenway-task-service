@@ -515,6 +515,20 @@ export class InMemoryMembers implements MemberDirectory {
     this.ownerCalls.push(organizationId);
     return Promise.resolve(this.owners.get(organizationId) ?? null);
   }
+
+  /**
+   * Method lockOwnership
+   *
+   * @description
+   * Records the ownership lock of an organization in the journal (`ownership <organization>`).
+   *
+   * @param {string} organizationId - The organization.
+   * @returns {Promise<void>} Resolves at once.
+   */
+  public lockOwnership(organizationId: string): Promise<void> {
+    this.journal.push(`ownership ${organizationId}`);
+    return Promise.resolve();
+  }
   // #endregion
 }
 

@@ -21,6 +21,7 @@ import type { ApplyOwnershipTransfer } from '../../../../application/use-cases/c
 function toTransfer(payload: OrganizationOwnershipTransferredV1): ApplyOwnershipTransferInput {
   return {
     organizationId: payload.organizationId.toLowerCase(),
+    transferId: payload.transferId.toLowerCase(),
     newOwner: {
       memberId: payload.newOwner.memberId.toLowerCase(),
       userId: payload.newOwner.userId.toLowerCase(),

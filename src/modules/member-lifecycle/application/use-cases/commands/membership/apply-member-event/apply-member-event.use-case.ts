@@ -102,7 +102,11 @@ export class ApplyMemberEvent {
         };
       }
       if (input.role === 'owner') {
-        await store.cleanUps.enqueueOwnerHandover(input.memberId, input.version);
+        await store.cleanUps.enqueueOwnerHandover({
+          kind: 'membership',
+          memberId: input.memberId,
+          membershipVersion: input.version,
+        });
       }
       return { cleanUpEnqueued: false };
     });

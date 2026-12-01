@@ -23,6 +23,17 @@ export interface ApplyOwnershipTransferInput {
   readonly organizationId: string;
 
   /**
+   * Property transferId
+   *
+   * @description
+   * Id of the transfer, the occurrence of its owner-handover job.
+   *
+   * @type {string}
+   * @readonly
+   */
+  readonly transferId: string;
+
+  /**
    * Property newOwner
    *
    * @description

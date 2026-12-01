@@ -200,7 +200,8 @@ export class CleanUpRemovedMemberHandler implements OnApplicationBootstrap {
    * @param {Job} job - The job.
    * @returns {Promise<void>} Resolves once nothing is left to hand over, remove, drop or unassign,
    * or once the copy holds the account as a member again; for an owner handover, once no space
-   * awaits an owner or the copy does not hold exactly one owner.
+   * awaits an owner. An owner handover whose spaces await an owner the copy cannot name rejects
+   * with `OwnerUnresolvedError`, which the queue retries.
    * @throws {z.ZodError} When the job is not a clean-up job: after the retries, a dead letter.
    * @throws {CleanUpStepError} When a batch fails: the queue retries the job.
    * @throws {Error} When the attempt is aborted, or a batch of an owner handover fails: the queue

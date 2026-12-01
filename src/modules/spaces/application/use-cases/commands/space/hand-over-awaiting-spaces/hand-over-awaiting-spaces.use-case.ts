@@ -39,8 +39,12 @@ const SYSTEM_ACTOR: EventActor = Object.freeze({ type: 'system', id: 'task-servi
  * committed and the spaces were left seen by nobody (decision of the coordinating session for P3a).
  * One bounded batch per call, in its own tenant transaction: the owner-handover job of
  * member-lifecycle, enqueued by the event that gave someone the role `owner`, calls it until
- * `none-left` or `owner-unknown`. The owner is the one the copy holds when the batch runs, and only
- * when it holds exactly one (`FindOrganizationOwner`). Each space passes with `space.updated.v1` (`changed: ['ownerUserId']`, actor
+ * `none-left` or `owner-unknown`. The batch first takes the ownership lock of the organization
+ * (`lockOwnership`), then reads the owner, then locks and updates the spaces, and holds the lock to
+ * its commit: no join, role change, removal or transfer of ownership commits in between, so the
+ * owner it hands to is still the owner when the batch commits. It hands over only while the copy
+ * holds exactly one owner (`FindOrganizationOwner`); otherwise it answers `owner-unknown` when a
+ * space awaits, and `none-left` when none does. Each space passes with `space.updated.v1` (`changed: ['ownerUserId']`, actor
  * `{ type: 'system', id: 'task-service' }`); a grant the owner held on such a space or on one of
  * its lists is removed with its access event, since an owner holds none (`OwnerGrantsRemover`). A
  * deleted space (a tombstone) passes all the same, without `space.updated.v1` until it comes back
@@ -115,16 +119,17 @@ export class HandOverAwaitingSpaces {
   public async execute(input: HandOverAwaitingSpacesInput): Promise<HandOverAwaitingSpacesOutput> {
     return this.unitOfWork.run(
       async (store: SpacesStore): Promise<HandOverAwaitingSpacesOutput> => {
+        await this.members.lockOwnership(input.organizationId);
         const ownerUserId: string | null = await this.members.ownerOf(input.organizationId);
-        if (ownerUserId === null) {
-          return { outcome: 'owner-unknown' };
-        }
         const spaces: Space[] = await store.spaces.lockAwaitingOwner(
           input.organizationId,
-          HAND_OVER_BATCH_SIZE,
+          ownerUserId === null ? 1 : HAND_OVER_BATCH_SIZE,
         );
         if (spaces.length === 0) {
           return { outcome: 'none-left' };
+        }
+        if (ownerUserId === null) {
+          return { outcome: 'owner-unknown' };
         }
         const handed: { readonly space: Space; readonly formerOwnerUserId: string }[] = [];
         for (const stored of spaces) {

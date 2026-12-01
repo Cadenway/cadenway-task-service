@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AwaitingSpaceHandoverBatch } from '../../../../models/clean-up/awaiting-space-handover-batch.model.js';
+import { OwnerUnresolvedError } from '../../../../models/clean-up/owner-unresolved-error.model.js';
 import type { SpaceHandoverBatch } from '../../../../models/clean-up/space-handover-batch.model.js';
 import type { PrivateSpaceHandover } from '../../../../ports/outbound/spaces/space/private-space-handover.port.js';
 import { HandOverAwaitingSpacesToOwner } from './hand-over-awaiting-spaces-to-owner.use-case.js';
@@ -49,15 +50,19 @@ describe('HandOverAwaitingSpacesToOwner: the owner-handover job, batch after bat
     expect(calls).toEqual([ATELIER_NORD, ATELIER_NORD, ATELIER_NORD]);
   });
 
-  it('stops without a failure when the copy does not hold exactly one owner, so the spaces keep awaiting', async () => {
-    const { spaces, calls } = handoverAnswering([{ outcome: 'owner-unknown' }]);
+  it('fails the attempt with OwnerUnresolvedError when spaces await an owner the copy cannot name, so the queue retries it', async () => {
+    const { spaces, calls } = handoverAnswering([
+      { outcome: 'handed-over', handedOver: 100 },
+      { outcome: 'owner-unknown' },
+    ]);
 
-    const output = await new HandOverAwaitingSpacesToOwner(spaces).execute({
+    const attempt = new HandOverAwaitingSpacesToOwner(spaces).execute({
       organizationId: ATELIER_NORD,
     });
 
-    expect(output).toEqual({ outcome: 'owner-unknown', spacesHandedOver: 0, batches: 0 });
-    expect(calls).toHaveLength(1);
+    await expect(attempt).rejects.toBeInstanceOf(OwnerUnresolvedError);
+    await expect(attempt).rejects.toMatchObject({ spacesHandedOver: 100 });
+    expect(calls).toHaveLength(2);
   });
 
   it('rejects with the error of a failed batch, after the committed ones, so the queue retries the job', async () => {

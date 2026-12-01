@@ -98,6 +98,7 @@ describe('OwnershipTransferredHandler', () => {
 
     expect(execute).toHaveBeenCalledExactlyOnceWith({
       organizationId: '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f',
+      transferId: '019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51',
       newOwner: {
         memberId: '019a5f3d-1a2b-7c3d-8e4f-5a6b7c8d9e41',
         userId: '019a5f3c-9e1f-7b2a-8c3d-4e5f6a7b8c31',

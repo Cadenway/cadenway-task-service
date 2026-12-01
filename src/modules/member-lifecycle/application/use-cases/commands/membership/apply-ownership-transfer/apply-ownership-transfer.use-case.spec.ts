@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { OwnerHandoverTrigger } from '../../../../models/clean-up/owner-handover-trigger.model.js';
 import type { MemberEventStore } from '../../../../models/transactions/member-event-store.model.js';
 import type { MembershipCopy } from '../../../../ports/outbound/members/membership/membership-copy.port.js';
 import type { MemberEventUnitOfWork } from '../../../../ports/outbound/transactions/membership/member-event-unit-of-work.port.js';
@@ -22,6 +23,9 @@ const INES = {
   userId: '019a5f3c-0000-7000-8000-0000000000c2',
 } as const;
 
+/** The transfer, its id. */
+const TRANSFER: string = '019a6f60-4e5f-7a6b-8c7d-9e0f1a2b3c51';
+
 /** When organization-service committed the transfer. */
 const OCCURRED_AT: Date = new Date('2026-11-09T08:45:00Z');
 
@@ -38,6 +42,7 @@ function transfer(
 ): ApplyOwnershipTransferInput {
   return {
     organizationId: ATELIER_NORD,
+    transferId: TRANSFER,
     newOwner: { ...newOwner, membershipVersion: 3 },
     previousOwner: { ...previousOwner, membershipVersion: 3 },
     occurredAt: OCCURRED_AT,
@@ -73,8 +78,12 @@ function traced(failingMemberId?: string): Traced {
         steps.push('enqueue');
         return Promise.resolve(true);
       },
-      enqueueOwnerHandover: (memberId: string, membershipVersion: number): Promise<void> => {
-        steps.push(`ownerHandover:${memberId}:${String(membershipVersion)}`);
+      enqueueOwnerHandover: (trigger: OwnerHandoverTrigger): Promise<void> => {
+        steps.push(
+          trigger.kind === 'transfer'
+            ? `ownerHandover:transfer:${trigger.transferId}`
+            : `ownerHandover:${trigger.kind}`,
+        );
         return Promise.resolve();
       },
     },
@@ -133,7 +142,7 @@ describe('ApplyOwnershipTransfer: both role changes in one transaction', () => {
     ]);
   });
 
-  it('applies both changes, then enqueues the owner handover of the new owner at its version, inside one unit of work and touching no space', async () => {
+  it('applies both changes, then enqueues the owner handover of the transfer, inside one unit of work and touching no space', async () => {
     const { steps, useCase } = traced();
 
     await useCase.execute(transfer(CAMILLE, INES));
@@ -142,7 +151,7 @@ describe('ApplyOwnershipTransfer: both role changes in one transaction', () => {
       'begin',
       `apply:${CAMILLE.memberId}:admin`,
       `apply:${INES.memberId}:owner`,
-      `ownerHandover:${INES.memberId}:3`,
+      `ownerHandover:transfer:${TRANSFER}`,
       'commit',
     ]);
   });

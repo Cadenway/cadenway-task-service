@@ -123,6 +123,28 @@ describe('HandOverAwaitingSpaces: nothing happens while the owner is unknown', (
   });
 });
 
+describe('HandOverAwaitingSpaces: the ownership lock and an owner the copy cannot name', () => {
+  it('takes the ownership lock of the organization in its transaction before it reads the owner', async () => {
+    const spaces = new InMemorySpaces({ spaces: [awaitingDesign()] });
+    const members = atelierNordMembers({ removed: [HUGO] });
+
+    await new HandOverAwaitingSpaces(spaces, members).execute({ organizationId: ATELIER_NORD });
+
+    expect(members.journal).toEqual([`ownership ${ATELIER_NORD}`]);
+    expect(members.ownerCalls).toEqual([ATELIER_NORD]);
+  });
+
+  it('answers none-left when the owner is unknown but no space awaits one, so the job completes', async () => {
+    const spaces = new InMemorySpaces({ spaces: [designState()] });
+
+    await expect(
+      new HandOverAwaitingSpaces(spaces, atelierNordMembers({ ownerKnown: false })).execute({
+        organizationId: ATELIER_NORD,
+      }),
+    ).resolves.toEqual({ outcome: 'none-left' });
+  });
+});
+
 describe('HandOverAwaitingSpaces: one bounded batch per call', () => {
   it('hands over at most 100 spaces, the oldest first, and the next call takes the rest', async () => {
     const awaiting = Array.from({ length: 101 }, (_: unknown, index: number) =>

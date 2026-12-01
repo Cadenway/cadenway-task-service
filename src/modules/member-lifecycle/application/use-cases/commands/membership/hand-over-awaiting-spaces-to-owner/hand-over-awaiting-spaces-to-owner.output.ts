@@ -2,7 +2,7 @@
  * Interface HandOverAwaitingSpacesToOwnerOutput
  *
  * @description
- * What an owner-handover job did, for its log line.
+ * What a completed owner-handover job did, for its log line.
  */
 export interface HandOverAwaitingSpacesToOwnerOutput {
   // #region Properties
@@ -10,13 +10,12 @@ export interface HandOverAwaitingSpacesToOwnerOutput {
    * Property outcome
    *
    * @description
-   * `completed` once no space awaits an owner; `owner-unknown` when the copy did not hold exactly
-   * one owner, so the spaces left keep awaiting until the event that settles it.
+   * `completed`: no space awaits an owner any more.
    *
-   * @type {'completed' | 'owner-unknown'}
+   * @type {'completed'}
    * @readonly
    */
-  readonly outcome: 'completed' | 'owner-unknown';
+  readonly outcome: 'completed';
 
   /**
    * Property spacesHandedOver

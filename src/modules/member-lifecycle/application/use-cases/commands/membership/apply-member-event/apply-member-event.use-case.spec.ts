@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { OwnerHandoverTrigger } from '../../../../models/clean-up/owner-handover-trigger.model.js';
 import type { MemberEventStore } from '../../../../models/transactions/member-event-store.model.js';
 import type { MembershipCopy } from '../../../../ports/outbound/members/membership/membership-copy.port.js';
 import type { MemberEventUnitOfWork } from '../../../../ports/outbound/transactions/membership/member-event-unit-of-work.port.js';
@@ -73,8 +74,12 @@ function traced(failures: Readonly<Partial<Record<Step, Error>>> = {}, enqueued 
         steps.push(`enqueue:${userId}:${memberId}:${String(membershipVersion)}`);
         return answer('enqueue', enqueued);
       },
-      enqueueOwnerHandover: (memberId: string, membershipVersion: number): Promise<void> => {
-        steps.push(`ownerHandover:${memberId}:${String(membershipVersion)}`);
+      enqueueOwnerHandover: (trigger: OwnerHandoverTrigger): Promise<void> => {
+        steps.push(
+          trigger.kind === 'membership'
+            ? `ownerHandover:${trigger.memberId}:${String(trigger.membershipVersion)}`
+            : `ownerHandover:${trigger.kind}`,
+        );
         return answer('ownerHandover', undefined);
       },
     },

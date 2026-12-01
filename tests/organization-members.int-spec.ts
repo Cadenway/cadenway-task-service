@@ -22,6 +22,7 @@ import { FindOrganizationMember } from '../src/modules/organization-members/appl
 import { FindOrganizationOwner } from '../src/modules/organization-members/application/use-cases/queries/membership/find-organization-owner/find-organization-owner.use-case.js';
 import { appConfigSchema } from '../src/config/app-config.js';
 import { DEFAULT_SPACE_STATUSES } from '../src/modules/spaces/domain/value-objects/status/space-statuses.value-object.js';
+import { HandOverAwaitingSpaces } from '../src/modules/spaces/public/space/hand-over-awaiting-spaces.js';
 
 // The copy of the memberships of organization-service, on a disposable PostgreSQL and NATS: the
 // service as main.ts assembles it (the `task_app` role, the `task` NATS user), started from
@@ -145,6 +146,9 @@ const handoverOrganizations = {
   reversedTransfers: '01938f6e-0000-7000-8000-000000000007',
   lockedHandover: '01938f6e-0000-7000-8000-000000000008',
   upperCaseJoin: '01938f6e-0000-7000-8000-000000000009',
+  batchFirst: '01938f6e-0000-7000-8000-00000000000a',
+  transferFirst: '01938f6e-0000-7000-8000-00000000000b',
+  cleanUpTrigger: '01938f6e-0000-7000-8000-00000000000c',
 } as const;
 
 /** The memberships of the handover organizations, one per account and organization. */
@@ -1401,15 +1405,28 @@ describe('organization members copy', () => {
      * @returns The states, oldest job first.
      */
     async function ownerHandoverStates(organizationId: string): Promise<JobState[]> {
-      const result = await migrator.query<{ state: JobState }>(
-        `select state from pgboss.job
+      return (await ownerHandoverJobs(organizationId)).map((job) => job.state);
+    }
+
+    /**
+     * Reads the owner-handover jobs of an organization with their retry limit, whatever its
+     * spelling in the envelope of the job.
+     *
+     * @param organizationId - The organization.
+     * @returns The jobs, oldest first.
+     */
+    async function ownerHandoverJobs(
+      organizationId: string,
+    ): Promise<{ readonly state: JobState; readonly retry_limit: number }[]> {
+      const result = await migrator.query<{ state: JobState; retry_limit: number }>(
+        `select state, retry_limit from pgboss.job
           where name = 'task.clean-up-removed-member'
             and data -> 'payload' ->> 'kind' = 'owner-handover'
             and lower(data ->> 'organizationId') = $1
           order by created_on, id`,
         [organizationId],
       );
-      return result.rows.map((row) => row.state);
+      return result.rows;
     }
 
     /**
@@ -1529,7 +1546,7 @@ describe('organization members copy', () => {
       });
     });
 
-    it('hands the awaiting space to the last owner, never the stale one, when two transfers arrive in reverse order', async () => {
+    it('retries the job of the later transfer while two owners remain, and hands the awaiting space to the last owner only, when two transfers arrive in reverse order', async () => {
       const organizationId = handoverOrganizations.reversedTransfers;
       const camille = handoverMembers.camille(organizationId);
       const ines = handoverMembers.ines(organizationId);
@@ -1544,7 +1561,15 @@ describe('organization members copy', () => {
         newOwner: { person: hugo, membershipVersion: 2 },
         previousOwner: { person: ines, membershipVersion: 3 },
       });
-      await ownerHandoversCompleted(organizationId, 2);
+      await vi.waitFor(
+        async () => {
+          expect(await ownerHandoverJobs(organizationId)).toEqual([
+            { state: 'completed', retry_limit: 8 },
+            { state: 'retry', retry_limit: 8 },
+          ]);
+        },
+        { timeout: 60_000, interval: 250 },
+      );
 
       expect(await findOwner(organizationId)).toBeNull();
       expect(await storedSpace(organizationId, spaceId)).toEqual({
@@ -1557,7 +1582,26 @@ describe('organization members copy', () => {
         newOwner: { person: ines, membershipVersion: 2 },
         previousOwner: { person: camille, membershipVersion: 2 },
       });
-      await ownerHandoversCompleted(organizationId, 3);
+      // The job of the first transfer hands the space over; the retried one then finds none left.
+      await vi.waitFor(
+        async () => {
+          expect(await storedSpace(organizationId, spaceId)).toEqual({
+            owner: hugo.userId,
+            awaiting: false,
+          });
+        },
+        { timeout: 60_000, interval: 250 },
+      );
+      await vi.waitFor(
+        async () => {
+          expect(await ownerHandoverStates(organizationId)).toEqual([
+            'completed',
+            'completed',
+            'completed',
+          ]);
+        },
+        { timeout: 120_000, interval: 500 },
+      );
 
       expect(await findOwner(organizationId)).toEqual(hugo);
       expect(await storedMember(organizationId, ines.memberId)).toMatchObject({
@@ -1568,7 +1612,202 @@ describe('organization members copy', () => {
         owner: hugo.userId,
         awaiting: false,
       });
+    }, 240_000);
+
+    it('makes a transfer wait for a handover batch in progress, which hands to the owner it read', async () => {
+      const organizationId = handoverOrganizations.batchFirst;
+      const camille = handoverMembers.camille(organizationId);
+      const ines = handoverMembers.ines(organizationId);
+      const spaceId = await seedOrganization(organizationId, 'admin');
+      const tenant = service().get(TenantTransactionRunner);
+      const handOver = service().get(HandOverAwaitingSpaces);
+      const apply = service().get(ApplyMembershipChange);
+      let release: () => void = () => undefined;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let batchOutcome: unknown;
+      let batchDone: () => void = () => undefined;
+      const batched = new Promise<void>((resolve) => {
+        batchDone = resolve;
+      });
+      let transferred = false;
+
+      // The batch commits only once released: it holds the ownership lock until then.
+      const batch = runWithOrganizationContext(contextOf(organizationId), () =>
+        tenant.run(async () => {
+          batchOutcome = await handOver.execute({ organizationId });
+          batchDone();
+          await released;
+        }),
+      );
+      try {
+        await batched;
+        expect(batchOutcome).toEqual({ outcome: 'handed-over', handedOver: 1 });
+        // The two changes of a transfer, in one transaction, as ApplyOwnershipTransfer runs them.
+        const transfer = runWithOrganizationContext(contextOf(organizationId), () =>
+          tenant.run(async () => {
+            for (const change of [
+              { person: camille, role: 'admin' },
+              { person: ines, role: 'owner' },
+            ] as const) {
+              await apply.execute({
+                kind: 'role-changed',
+                organizationId,
+                memberId: change.person.memberId,
+                userId: change.person.userId,
+                role: change.role,
+                version: 2,
+                occurredAt: new Date(),
+              });
+            }
+          }),
+        ).then(() => {
+          transferred = true;
+        });
+
+        await vi.waitFor(async () => {
+          expect(await waitingLocks()).toBeGreaterThanOrEqual(1);
+        }, waitOptions);
+        expect(transferred).toBe(false);
+        expect(await findOwner(organizationId)).toEqual(camille);
+
+        release();
+        await Promise.all([batch, transfer]);
+      } finally {
+        release();
+        await batch;
+      }
+
+      expect(transferred).toBe(true);
+      expect(await storedSpace(organizationId, spaceId)).toEqual({
+        owner: camille.userId,
+        awaiting: false,
+      });
+      expect(await findOwner(organizationId)).toEqual(ines);
     });
+
+    it('makes a handover batch wait for a transfer in progress, then hand to the new owner', async () => {
+      const organizationId = handoverOrganizations.transferFirst;
+      const camille = handoverMembers.camille(organizationId);
+      const ines = handoverMembers.ines(organizationId);
+      const spaceId = await seedOrganization(organizationId, 'admin');
+      const tenant = service().get(TenantTransactionRunner);
+      const handOver = service().get(HandOverAwaitingSpaces);
+      const apply = service().get(ApplyMembershipChange);
+      let release: () => void = () => undefined;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let appliedDone: () => void = () => undefined;
+      const applied = new Promise<void>((resolve) => {
+        appliedDone = resolve;
+      });
+      let batchOutcome: unknown;
+
+      // The transfer commits only once released: it holds the ownership lock until then.
+      const transfer = runWithOrganizationContext(contextOf(organizationId), () =>
+        tenant.run(async () => {
+          for (const change of [
+            { person: camille, role: 'admin' },
+            { person: ines, role: 'owner' },
+          ] as const) {
+            await apply.execute({
+              kind: 'role-changed',
+              organizationId,
+              memberId: change.person.memberId,
+              userId: change.person.userId,
+              role: change.role,
+              version: 2,
+              occurredAt: new Date(),
+            });
+          }
+          appliedDone();
+          await released;
+        }),
+      );
+      try {
+        await applied;
+        const batch = runWithOrganizationContext(contextOf(organizationId), () =>
+          handOver.execute({ organizationId }),
+        ).then((outcome) => {
+          batchOutcome = outcome;
+        });
+
+        await vi.waitFor(async () => {
+          expect(await waitingLocks()).toBeGreaterThanOrEqual(1);
+        }, waitOptions);
+        expect(batchOutcome).toBeUndefined();
+
+        release();
+        await Promise.all([transfer, batch]);
+      } finally {
+        release();
+        await transfer;
+      }
+
+      expect(batchOutcome).toEqual({ outcome: 'handed-over', handedOver: 1 });
+      expect(await storedSpace(organizationId, spaceId)).toEqual({
+        owner: ines.userId,
+        awaiting: false,
+      });
+    });
+
+    it('enqueues an owner-handover job with the clean-up batch that leaves a space awaiting an owner, retries it a bounded number of times while no owner is known, and hands the space over once one is', async () => {
+      const organizationId = handoverOrganizations.cleanUpTrigger;
+      const camille = handoverMembers.camille(organizationId);
+      const hugo = handoverMembers.hugo(organizationId);
+      await emit({ kind: 'joined', organizationId, person: hugo, role: 'member', version: 1 });
+      const client = await migrator.connect();
+      let spaceId = '';
+      try {
+        await client.query('begin');
+        await client.query(`select set_config('app.system_access', 'on', true)`);
+        const inserted = await client.query<{ id: string }>(
+          `insert into spaces (organization_id, name, prefix, color, visibility, owner_user_id, statuses)
+           values ($1, 'Carnet', 'CRN', 'violet', 'private', $2, $3)
+           returning id::text as id`,
+          [organizationId, hugo.userId, JSON.stringify(DEFAULT_SPACE_STATUSES)],
+        );
+        await client.query('commit');
+        spaceId = inserted.rows[0]?.id ?? '';
+      } finally {
+        client.release();
+      }
+
+      // No owner is known: the clean-up marks the space awaiting one and enqueues the job.
+      await emit({ kind: 'removed', organizationId, person: hugo, role: 'member', version: 2 });
+      await vi.waitFor(
+        async () => {
+          expect(await storedSpace(organizationId, spaceId)).toEqual({
+            owner: hugo.userId,
+            awaiting: true,
+          });
+          expect(await ownerHandoverJobs(organizationId)).toEqual([
+            { state: 'retry', retry_limit: 8 },
+          ]);
+        },
+        { timeout: 60_000, interval: 250 },
+      );
+
+      await emit({ kind: 'joined', organizationId, person: camille, role: 'owner', version: 1 });
+
+      await vi.waitFor(
+        async () => {
+          expect(await storedSpace(organizationId, spaceId)).toEqual({
+            owner: camille.userId,
+            awaiting: false,
+          });
+        },
+        { timeout: 60_000, interval: 250 },
+      );
+      await vi.waitFor(
+        async () => {
+          expect(await ownerHandoverStates(organizationId)).toEqual(['completed', 'completed']);
+        },
+        { timeout: 120_000, interval: 500 },
+      );
+    }, 240_000);
 
     it('commits the transfer while a lock holds the awaiting space, and only the handover job is retried', async () => {
       const organizationId = handoverOrganizations.lockedHandover;

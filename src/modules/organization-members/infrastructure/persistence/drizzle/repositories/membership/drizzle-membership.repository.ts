@@ -278,6 +278,21 @@ export class DrizzleMembershipRepository implements MembershipRepository {
   }
 
   /**
+   * Method lockOwnership
+   *
+   * @description
+   * Takes `pg_advisory_xact_lock(hashtextextended('task-service:owner:<organization>', 0))`, the
+   * organization in lower case so that every spelling of the envelope takes the same lock.
+   *
+   * @param {string} organizationId - The organization, in either case.
+   * @returns {Promise<void>} Resolves once the lock is held.
+   */
+  public async lockOwnership(organizationId: string): Promise<void> {
+    const key: string = `task-service:owner:${organizationId.toLowerCase()}`;
+    await this.db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+  }
+
+  /**
    * Method findActiveOwner
    *
    * @description

@@ -5,12 +5,15 @@ import type { GrantRemovalBatch } from '../../../../models/clean-up/grant-remova
 import type { RequestDropBatch } from '../../../../models/clean-up/request-drop-batch.model.js';
 import type { SpaceHandoverBatch } from '../../../../models/clean-up/space-handover-batch.model.js';
 import type { TaskUnassignmentBatch } from '../../../../models/clean-up/task-unassignment-batch.model.js';
+import type { OwnerHandoverTrigger } from '../../../../models/clean-up/owner-handover-trigger.model.js';
 import type { WatcherOverrideRemovalBatch } from '../../../../models/clean-up/watcher-override-removal-batch.model.js';
+import type { MemberEventStore } from '../../../../models/transactions/member-event-store.model.js';
 import type { MemberAccessRequests } from '../../../../ports/outbound/access-requests/access-request/member-access-requests.port.js';
 import type { MemberFavorites } from '../../../../ports/outbound/favorites/member/member-favorites.port.js';
 import type { MemberGrants } from '../../../../ports/outbound/spaces/access/member-grants.port.js';
 import type { PrivateSpaceHandover } from '../../../../ports/outbound/spaces/space/private-space-handover.port.js';
 import type { TaskAssignments } from '../../../../ports/outbound/tasks/assignee/task-assignments.port.js';
+import type { MemberEventUnitOfWork } from '../../../../ports/outbound/transactions/membership/member-event-unit-of-work.port.js';
 import { CleanUpRemovedMember } from './clean-up-removed-member.use-case.js';
 
 /** Organization "Atelier Nord", as the job carries it. */
@@ -53,6 +56,9 @@ interface Scripts {
 
   /** The answers of the removal of explicit watcher overrides. */
   readonly watchers?: readonly (WatcherOverrideRemovalBatch | Error)[];
+
+  /** Whether the calls also record the transactions of the spaces batches and their jobs. */
+  readonly transactions?: boolean;
   // #endregion
 }
 
@@ -131,9 +137,36 @@ function scripted(scripts: Scripts, onCall: (call: string) => void = () => undef
         : Promise.reject(scripts.favorites);
     },
   };
+  const trace = (call: string): void => {
+    if (scripts.transactions === true) {
+      calls.push(call);
+    }
+  };
+  const store: MemberEventStore = {
+    cleanUps: {
+      enqueue: () => Promise.reject(new Error('Not part of the clean-up.')),
+      enqueueOwnerHandover: (trigger: OwnerHandoverTrigger): Promise<void> => {
+        trace(`ownerHandover:${trigger.kind}`);
+        return Promise.resolve();
+      },
+    },
+  };
+  const unitOfWork: MemberEventUnitOfWork = {
+    run: async <TResult>(work: (scope: MemberEventStore) => Promise<TResult>): Promise<TResult> => {
+      trace('begin');
+      try {
+        const result: TResult = await work(store);
+        trace('commit');
+        return result;
+      } catch (error: unknown) {
+        trace('rollback');
+        throw error;
+      }
+    },
+  };
   return {
     calls,
-    useCase: new CleanUpRemovedMember(spaces, grants, requests, assignments, favorites),
+    useCase: new CleanUpRemovedMember(unitOfWork, spaces, grants, requests, assignments, favorites),
   };
 }
 
@@ -266,6 +299,41 @@ describe('CleanUpRemovedMember: spaces, then grants, then access requests, then 
       spacesAwaitingOwner: 2,
       batches: 1,
     });
+  });
+
+  it('enqueues an owner-handover job in the transaction of each batch that leaves spaces awaiting an owner, and only then', async () => {
+    const { calls, useCase } = scripted({
+      transactions: true,
+      spaces: [
+        { outcome: 'handed-over', handedOver: 3, awaitingOwner: 0 },
+        { outcome: 'handed-over', handedOver: 0, awaitingOwner: 2 },
+      ],
+    });
+
+    await useCase.execute(input);
+
+    expect(calls.slice(0, 11)).toEqual([
+      'begin',
+      `spaces:${ATELIER_NORD}:${HUGO}`,
+      'commit',
+      'begin',
+      `spaces:${ATELIER_NORD}:${HUGO}`,
+      'ownerHandover:awaiting',
+      'commit',
+      'begin',
+      `spaces:${ATELIER_NORD}:${HUGO}`,
+      'commit',
+      `favorites:${ATELIER_NORD}:${HUGO}`,
+    ]);
+  });
+
+  it('rolls the owner-handover job back with the batch when the batch fails', async () => {
+    const failure = new Error('lock timeout');
+    const { calls, useCase } = scripted({ transactions: true, spaces: [failure] });
+
+    await expect(useCase.execute(input)).rejects.toBeInstanceOf(CleanUpStepError);
+
+    expect(calls).toEqual(['begin', `spaces:${ATELIER_NORD}:${HUGO}`, 'rollback']);
   });
 
   it('finds nothing to do when nothing is left, so a job run again is harmless', async () => {

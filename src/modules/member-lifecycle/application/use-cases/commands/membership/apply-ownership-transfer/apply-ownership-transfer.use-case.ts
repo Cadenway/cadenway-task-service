@@ -99,12 +99,13 @@ export class ApplyOwnershipTransfer {
    * Method execute
    *
    * @description
-   * Applies both role changes to the copy, in the order of their `memberId`, so that two transfers
-   * of the same organization handled at once lock the two rows in the same order and never wait on
-   * each other in a cycle. Then enqueues the owner-handover job, once per membership and version of
-   * the new owner, as a role change that gives the role `owner` does. The job is enqueued even when
-   * the copy skipped an older change: it resolves the owner when it runs, and hands over only while
-   * the copy holds exactly one.
+   * Applies both role changes to the copy, in the order of their `memberId` (the first change takes
+   * the ownership lock of the organization, which the second already holds), so that two transfers
+   * of the same organization handled at once lock the two rows in the same order. Then enqueues the
+   * owner-handover job, once per transfer (`owner-transfer:<transferId>`), a key no membership
+   * version shares, so the transfer that settles the owner always schedules a job of its own. The
+   * job is enqueued even when the copy skipped an older change: it resolves the owner when it runs,
+   * and hands over only while the copy holds exactly one.
    *
    * @param {ApplyOwnershipTransferInput} input - The transfer.
    * @returns {Promise<void>} Resolves once both changes are applied and the job enqueued.
@@ -123,10 +124,7 @@ export class ApplyOwnershipTransfer {
       for (const change of changes) {
         await this.memberships.apply(change);
       }
-      await store.cleanUps.enqueueOwnerHandover(
-        input.newOwner.memberId,
-        input.newOwner.membershipVersion,
-      );
+      await store.cleanUps.enqueueOwnerHandover({ kind: 'transfer', transferId: input.transferId });
     });
   }
   // #endregion
