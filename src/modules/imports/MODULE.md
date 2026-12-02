@@ -14,7 +14,15 @@ None.
 
 ## Owned tables
 
-None yet.
+| Table                | Key                                      | Organization scoping                                     |
+| -------------------- | ---------------------------------------- | -------------------------------------------------------- |
+| `import_uploads`     | `(organization_id, id)`                  | `organization_id`, policy of the kit, enabled and forced |
+| `imports`            | `(organization_id, id)`                  | `organization_id`, policy of the kit, enabled and forced |
+| `import_report_rows` | `(organization_id, import_id, position)` | `organization_id`, policy of the kit, enabled and forced |
+
+`migrations/0029_onboarding_imports.sql` creates them. `imports_active_index` keeps one import per
+person outside the terminal states and `imports_upload_index` one import per reservation. The
+report rows go with their import. The erasure of a deleted organization empties the three tables.
 
 ## API
 
