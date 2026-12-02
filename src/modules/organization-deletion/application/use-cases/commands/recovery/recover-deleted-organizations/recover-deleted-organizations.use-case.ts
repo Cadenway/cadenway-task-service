@@ -36,8 +36,9 @@ const LOOKUP_BATCH: number = 100;
  * Constant FULL_SCAN_INTERVAL_MS
  *
  * @description
- * Interval between the starts of two full scans: one day. A full scan still unfinished a day after
- * its start (a reconciliation read failing all day) starts over.
+ * Interval between the starts of two full scans: one day. A full scan is never reset, however long
+ * it runs: it resumes from its checkpoint until it finishes, and the next one is then due at once
+ * when it started a day ago or more.
  *
  * @type {number}
  */
@@ -97,9 +98,10 @@ interface RecoveryRun {
  * fails the run, and the job retries. A reconciliation read that fails (an error, `404`, `503`)
  * keeps every stop and the position, and the next run tries again after reading the tombstones;
  * an `unknown` answer keeps the stop and is reported. The full scan, its step and its cursor are
- * stored, so a scan spans runs; each commit first checks, under the recovery lock, that the stored
- * position is the one this run last saw, and fails the run otherwise, so overlapping runs never
- * move it backwards.
+ * stored, so a scan spans runs, and days if it must: it is never restarted for its age, and the
+ * next full scan waits for it to finish. Each commit first checks, under the recovery lock, that
+ * the stored position is the one this run last saw, and fails the run otherwise, so overlapping
+ * runs never move it backwards.
  */
 export class RecoverDeletedOrganizations {
   // #region Constructor
@@ -304,13 +306,19 @@ export class RecoverDeletedOrganizations {
   }
 
   /**
-   * The position a run starts from: a new full scan once the last one started a day ago or more,
-   * or once the one in progress did.
+   * The position a run starts from: the full scan in progress, whatever its age, never reset; else
+   * a new full scan once the last one started a day ago or more. A scan that took longer than a day
+   * therefore finishes, and the next run starts the next one at once.
    */
   private startOf(stored: DeletionRecoveryPosition): DeletionRecoveryPosition {
+    if (stored.fullScanStartedAt !== null) return stored;
     const now: Date = this.now();
-    const since: Date | null = stored.fullScanStartedAt ?? stored.lastFullScanAt;
-    if (since !== null && now.getTime() - since.getTime() < FULL_SCAN_INTERVAL_MS) return stored;
+    if (
+      stored.lastFullScanAt !== null &&
+      now.getTime() - stored.lastFullScanAt.getTime() < FULL_SCAN_INTERVAL_MS
+    ) {
+      return stored;
+    }
     return {
       cursor: null,
       fullScanStartedAt: now,

@@ -1110,6 +1110,44 @@ describe('organization deletion with PostgreSQL and NATS', () => {
       });
     });
 
+    it('finishes a full scan begun more than a day ago from its checkpoint instead of restarting it', async () => {
+      if (app === undefined) throw new Error('Application did not start');
+      await resetScan();
+      const longScan = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e98';
+      await deliver(...deletionEvent('scheduled', longScan, 2));
+      const [started] = await query<{ started: Date }>(
+        `update organization_deletion_recovery
+            set full_scan_started_at = now() - interval '3 days', reconciliation_phase = 'pending',
+                reconciliation_cursor = 'resumed-page'
+         returning full_scan_started_at as started`,
+      );
+      pendingPages.set('resumed-page', { items: [], nextCursor: null });
+      lookupAnswers.set(longScan, {
+        organizationId: longScan,
+        status: 'active',
+        deletionSequence: 3,
+        pendingDeletion: null,
+      });
+
+      await expect(app.get(RecoverDeletedOrganizations).execute()).resolves.toMatchObject({
+        released: [longScan],
+        reconciliationUnavailable: false,
+      });
+      expect(pendingCalls).toEqual(['resumed-page']);
+      expect(
+        await query(
+          `select full_scan_started_at, last_full_scan_at, reconciliation_phase
+             from organization_deletion_recovery`,
+        ),
+      ).toEqual([
+        {
+          full_scan_started_at: null,
+          last_full_scan_at: started?.started,
+          reconciliation_phase: null,
+        },
+      ]);
+    });
+
     it('loads what the previous release writes, and writes only rows that release loads', async () => {
       if (app === undefined) throw new Error('Application did not start');
       await resetScan();

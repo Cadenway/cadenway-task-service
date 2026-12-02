@@ -418,20 +418,40 @@ describe('RecoverDeletedOrganizations', () => {
       expect(f.pendingPage).toHaveBeenCalledOnce();
     });
 
-    it('starts the full scan over a day after it began when its reconciliation never finished', async () => {
-      const f = setup();
+    it('finishes a full scan that spans more than a day from its checkpoint, then starts the next one', async () => {
+      const f = setup({
+        first: { items: [], nextCursor: null },
+        c1: { items: [], nextCursor: null },
+      });
       stop(f.memory, atelierNord, 3);
+      stop(f.memory, studioPivot, 3);
+      f.memory.pendingMarks.set(studioPivot, twoDaysAgo.getTime());
       f.memory.position = at({
         cursor: 'c1',
         fullScanStartedAt: twoDaysAgo,
-        reconciliationPhase: 'lookup',
+        lastFullScanAt: new Date('2026-11-29T10:00:00.000Z'),
+        reconciliationPhase: 'pending',
+        reconciliationCursor: 'p5',
       });
 
+      // The scan begun two days ago resumes from its checkpoints and completes.
       await f.recover.execute();
 
-      expect(f.page.mock.calls).toEqual([[null]]);
-      expect(f.pendingPage).toHaveBeenCalledOnce();
-      expect(f.memory.position).toMatchObject({ fullScanStartedAt: null, lastFullScanAt: now });
+      expect(f.page.mock.calls).toEqual([['c1']]);
+      expect(f.pendingPage.mock.calls).toEqual([['p5']]);
+      // Listed by the old scan, so only the other stop is looked up.
+      expect(f.lookup.mock.calls).toEqual([[[atelierNord]]]);
+      expect(f.memory.position).toEqual(
+        at({ cursor: 'c1', fullScanStartedAt: null, lastFullScanAt: twoDaysAgo }),
+      );
+
+      // It started more than a day ago: the next full scan starts at once, from the first page.
+      await f.recover.execute();
+
+      expect(f.page.mock.calls.slice(1)).toEqual([[null]]);
+      expect(f.pendingPage.mock.calls.slice(1)).toEqual([[null]]);
+      expect(f.lookup.mock.calls.slice(1)).toEqual([[[atelierNord, studioPivot].sort()]]);
+      expect(f.memory.position).toEqual(at({ cursor: null, lastFullScanAt: now }));
     });
 
     it('decides against the sequence applied when the answer arrives, so a newer event wins', async () => {

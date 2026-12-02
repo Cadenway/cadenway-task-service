@@ -161,7 +161,8 @@ deletion is still caught by the recovery.
   the scan did not stamp, 100 at a time, and applies each answer in its own transaction to the row
   locked then (`OrganizationDeletion.reconcile`), so an event committed meanwhile wins. A failed
   reconciliation read keeps every stop and the position; the next run reads the tombstones, then
-  retries it, and a full scan still unfinished a day after its start starts over. Each position
+  retries it. A full scan is never restarted for its age: it resumes from its checkpoint until it
+  finishes, and the next one, due a day after its start, then starts at once. Each position
   update checks, under the recovery lock, that the stored position is the one the run last saw,
   and fails the run otherwise. Each release, `unknown` answer and deferred reconciliation is logged
   as a warning. Without the origin and signing key of organization-service it reads nothing.
@@ -182,5 +183,10 @@ deletion is still caught by the recovery.
   stops by organization on the partial index of the open stops.
 - The terminal fence is recorded on the state row rather than as a tombstone: the `deleted` answer
   carries no final-deletion data, and the tombstone is what triggers the erasure.
+- The terminal fence is only safe once no replica of the previous release runs: that release
+  ignores it and would apply a late cancellation after a `deleted` lookup answer. No deletion event,
+  stop or fence exists before organization-service switches `ORGANIZATION_DELETION_ENABLED`
+  on, and it does so only after every consumer runs this release (`docs/development.md`,
+  "Organization deletion"); from then on, this release is the minimum rollback target.
 - The switch gates the consumers and the recovery only. The counts route, the intake check and the
   erasure worker are always on: without tombstones they change nothing.

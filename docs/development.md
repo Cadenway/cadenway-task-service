@@ -192,9 +192,22 @@ constant-default columns and checks on the recovery row; the migrator then build
 of the open stops concurrently. The previous release can still run on it: it ignores the new columns,
 none of its writes can break the new checks, and every row this release writes keeps the invariants
 it checks when it loads a state; this release reads what the previous one leaves behind (a deadline
-not cleared at a cancellation, a cursor moved during a reconciliation). The previous release
-checks no terminal fence and reconciles no stop, though: once `TASK_ORGANIZATION_DELETION_ENABLED` is
-`true` in an environment, this release is its minimum rollback target.
+not cleared at a cancellation, a cursor moved during a reconciliation).
+
+**Enable order and rollback floor.** The previous release checks no terminal fence: after a
+`deleted` lookup answer recorded the fence, it would still apply a late
+`organization.deletion-cancelled.v1` and open the public intake of an organization deleted for
+good, until its tombstone arrives. This release relies on the rollout order instead of a staged
+release, since no deletion event, stop or fence exists before organization-service enables
+the scheduling (`ORGANIZATION_DELETION_ENABLED`, never switched on so far):
+
+1. deploy this release to every replica of task-service, as every other consumer deploys its own;
+2. set `TASK_ORGANIZATION_DELETION_ENABLED=true` here, with the grants and configuration above;
+3. only then does organization-service switch `ORGANIZATION_DELETION_ENABLED` on.
+
+From step 3 on, this release is the minimum rollback target of task-service: rolling back below it
+would bring back the late cancellation after a fence described above. Before step 3, the previous
+release stays a rollback target on the expanded schema.
 
 organization-service enables the scheduling of deletions only once every consumer listed in its
 "Rollout of the deletion" runs with its handlers on.
