@@ -56,29 +56,31 @@ the archive and the deletion of a list; this module never writes a list.
 
 ## Public entry points
 
-| Entry point                                           | Consumers                                                                                                                                                |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tasks.module`                                        | access-requests, deletion-lifecycle, goals, intake, member-lifecycle, onboarding, task-approvals, task-comments, task-templates, notification-visibility |
-| `public/goal/measure-goal-targets`                    | goals                                                                                                                                                    |
-| `public/onboarding/create-onboarding-example`         | onboarding                                                                                                                                               |
-| `public/approval/change-task-approval`                | task-approvals                                                                                                                                           |
-| `public/approval/read-task-approval`                  | task-approvals                                                                                                                                           |
-| `public/assignee/unassign-removed-member`             | member-lifecycle                                                                                                                                         |
-| `public/watcher/remove-member-watcher-overrides`      | member-lifecycle                                                                                                                                         |
-| `public/task/record-comment-activity`                 | task-comments                                                                                                                                            |
-| `public/task/begin-comment`                           | task-comments                                                                                                                                            |
-| `public/member/delegated-memberships`                 | task-comments, notification-visibility                                                                                                                   |
-| `public/task/resolve-comment-task`                    | task-comments                                                                                                                                            |
-| `public/task/find-task-reference`                     | access-requests                                                                                                                                          |
-| `public/task/find-task-references`                    | access-requests                                                                                                                                          |
-| `public/task/find-visible-task-locations`             | notification-visibility                                                                                                                                  |
-| `public/trash/trash-deleted-list-tasks`               | deletion-lifecycle                                                                                                                                       |
-| `public/trash/purge-trash-batch`                      | deletion-lifecycle                                                                                                                                       |
-| `public/trash/list-organizations-with-trash-to-purge` | deletion-lifecycle                                                                                                                                       |
-| `public/trash/list-untrashed-task-ids`                | deletion-lifecycle                                                                                                                                       |
-| `public/task/read-task-template-source`               | task-templates                                                                                                                                           |
-| `public/intake/create-intake-task`                    | intake                                                                                                                                                   |
-| `public/intake/resolve-intake-contact-task`           | intake                                                                                                                                                   |
+| Entry point                                           | Consumers                                                                                                                                                         |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tasks.module`                                        | access-requests, deletion-lifecycle, goals, imports, intake, member-lifecycle, onboarding, task-approvals, task-comments, task-templates, notification-visibility |
+| `public/goal/measure-goal-targets`                    | goals                                                                                                                                                             |
+| `public/onboarding/create-onboarding-example`         | onboarding                                                                                                                                                        |
+| `public/approval/change-task-approval`                | task-approvals                                                                                                                                                    |
+| `public/approval/read-task-approval`                  | task-approvals                                                                                                                                                    |
+| `public/assignee/unassign-removed-member`             | member-lifecycle                                                                                                                                                  |
+| `public/watcher/remove-member-watcher-overrides`      | member-lifecycle                                                                                                                                                  |
+| `public/task/record-comment-activity`                 | task-comments                                                                                                                                                     |
+| `public/task/begin-comment`                           | task-comments                                                                                                                                                     |
+| `public/member/delegated-memberships`                 | task-comments, notification-visibility                                                                                                                            |
+| `public/task/resolve-comment-task`                    | task-comments                                                                                                                                                     |
+| `public/task/find-task-reference`                     | access-requests                                                                                                                                                   |
+| `public/task/find-task-references`                    | access-requests                                                                                                                                                   |
+| `public/task/find-visible-task-locations`             | notification-visibility                                                                                                                                           |
+| `public/trash/trash-deleted-list-tasks`               | deletion-lifecycle                                                                                                                                                |
+| `public/trash/purge-trash-batch`                      | deletion-lifecycle                                                                                                                                                |
+| `public/trash/list-organizations-with-trash-to-purge` | deletion-lifecycle                                                                                                                                                |
+| `public/trash/list-untrashed-task-ids`                | deletion-lifecycle                                                                                                                                                |
+| `public/task/read-task-template-source`               | task-templates                                                                                                                                                    |
+| `public/intake/create-intake-task`                    | intake                                                                                                                                                            |
+| `public/intake/resolve-intake-contact-task`           | intake                                                                                                                                                            |
+| `public/import/create-imported-tasks`                 | imports                                                                                                                                                           |
+| `public/import/record-imported-comment-activity`      | imports                                                                                                                                                           |
 
 `MeasureGoalTargets` projects readable list progress and milestone completion in the goal
 transaction. It uses current list visibility, including readable archives, and skips deleted
@@ -647,6 +649,8 @@ description, the checklist nor, outside `task.status-changed.v1`, the cancel not
 
 - A creation emits `task.created.v1` for the task, each `task.assigned.v1` of its assignees, then the
   same for each subtask, in body order. The subtask route emits the same for the subtask only.
+  A task created by an import (`CreateImportedTasks`) emits `task.created.v1` with `importId`
+  and no `task.assigned.v1`: importing a board notifies no assignee and fires no assignment rule.
 - A change that changes something emits `task.updated.v1` with the version it produced, then
   `task.status-changed.v1` when the status changed, then `task.assigned.v1` for each person added.
   A move or an attachment emits one `task.updated.v1` per subtask that follows, with its own version.

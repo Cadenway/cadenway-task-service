@@ -29,7 +29,14 @@ describe('comment reads', () => {
   it('checks task visibility before looking up a comment', async () => {
     const find = vi.fn();
     const store: CommentStore = {
-      comments: { find, insert: vi.fn(), list: vi.fn(), count: vi.fn(), update: vi.fn() },
+      comments: {
+        find,
+        insert: vi.fn(),
+        insertMany: vi.fn(),
+        list: vi.fn(),
+        count: vi.fn(),
+        update: vi.fn(),
+      },
     };
     const unit: CommentUnitOfWork = { read: async (work) => work(store), write: vi.fn() };
     const tasks: CommentTaskDirectory = {
@@ -44,7 +51,14 @@ describe('comment reads', () => {
   it('returns a live comment and refuses a missing or deleted one', async () => {
     const find = vi.fn().mockResolvedValueOnce(comment).mockResolvedValueOnce(null);
     const store: CommentStore = {
-      comments: { find, insert: vi.fn(), list: vi.fn(), count: vi.fn(), update: vi.fn() },
+      comments: {
+        find,
+        insert: vi.fn(),
+        insertMany: vi.fn(),
+        list: vi.fn(),
+        count: vi.fn(),
+        update: vi.fn(),
+      },
     };
     const unit: CommentUnitOfWork = { read: async (work) => work(store), write: vi.fn() };
     const tasks: CommentTaskDirectory = {
@@ -65,6 +79,7 @@ describe('comment reads', () => {
       comments: {
         find: vi.fn(),
         insert: vi.fn(),
+        insertMany: vi.fn(),
         list,
         count: vi.fn().mockResolvedValue(2),
         update: vi.fn(),
@@ -90,7 +105,14 @@ describe('comment reads', () => {
   it('propagates a missing organization without querying comments', async () => {
     const list = vi.fn();
     const store: CommentStore = {
-      comments: { find: vi.fn(), insert: vi.fn(), list, count: vi.fn(), update: vi.fn() },
+      comments: {
+        find: vi.fn(),
+        insert: vi.fn(),
+        insertMany: vi.fn(),
+        list,
+        count: vi.fn(),
+        update: vi.fn(),
+      },
     };
     const unit: CommentUnitOfWork = { read: async (work) => work(store), write: vi.fn() };
     const tasks: CommentTaskDirectory = {

@@ -9,6 +9,7 @@ import type { TrashTreeNode } from '../../../../models/trash/trash-tree-node.mod
 import type { SubtreeShape } from '../../../../../domain/value-objects/subtask/subtree-shape.value-object.js';
 import type { ChecklistItemDraft } from '../../../../../domain/value-objects/task/checklist-item-draft.value-object.js';
 import type { ChecklistItemState } from '../../../../../domain/value-objects/task/checklist-item-state.value-object.js';
+import type { ImportedChecklistItem } from '../../../../../domain/value-objects/task/imported-checklist-item.value-object.js';
 import type { TaskDraft } from '../../../../../domain/value-objects/task/task-draft.value-object.js';
 import type { TaskKey } from '../../../../../domain/value-objects/task/task-key.value-object.js';
 
@@ -132,6 +133,15 @@ export interface TaskRepository {
     taskId: string,
     draft: ChecklistItemDraft,
   ): Promise<ChecklistItemState>;
+
+  /**
+   * Stores the initial checklists of tasks an import just inserted, each item with its tick, in
+   * multi-row statements of a bounded size.
+   */
+  insertImportedChecklists(
+    organizationId: string,
+    items: readonly { readonly taskId: string; readonly item: ImportedChecklistItem }[],
+  ): Promise<void>;
 
   /**
    * Method deleteChecklistItem

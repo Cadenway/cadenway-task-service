@@ -7,12 +7,13 @@ modules.
 
 ## Public entry points
 
-| Entry point                                   | Consumers                               |
-| --------------------------------------------- | --------------------------------------- |
-| `task-comments.module`                        | task-approvals, notification-visibility |
-| `public/comment/allocate-approval-comment-id` | task-approvals                          |
-| `public/comment/create-approval-comment`      | task-approvals                          |
-| `public/comment/find-comment-excerpts`        | notification-visibility                 |
+| Entry point                                   | Consumers                                        |
+| --------------------------------------------- | ------------------------------------------------ |
+| `task-comments.module`                        | imports, task-approvals, notification-visibility |
+| `public/comment/allocate-approval-comment-id` | task-approvals                                   |
+| `public/comment/create-approval-comment`      | task-approvals                                   |
+| `public/comment/find-comment-excerpts`        | notification-visibility                          |
+| `public/comment/create-imported-comments`     | imports                                          |
 
 An approval can reserve a comment identifier, then persist its comment after the owning task has
 passed its status policy. These operations join the transaction holding the task lock and reuse the
@@ -55,6 +56,9 @@ A task in a restorable trash entry answers `task.trashed` with its entry details
 editor. A comment patch requires a JSON body, including when the submitted patch is `{}`.
 
 ## Events emitted
+
+An import's comments (`CreateImportedComments`) emit no `comment.created.v1`: importing a board
+notifies no one (`openapi/public/imports.yaml`).
 
 `comment.created.v1` through the outbox in the creation transaction, without text. Eligible human
 reply targets, unique mention recipients and effective eligible watchers are included.

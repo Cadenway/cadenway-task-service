@@ -65,7 +65,14 @@ describe('create comment', () => {
     const insert = vi.fn().mockResolvedValue(comment);
     const created = vi.fn().mockResolvedValue(undefined);
     const store: CommentWriteStore = {
-      comments: { insert, find: vi.fn(), list: vi.fn(), count: vi.fn(), update: vi.fn() },
+      comments: {
+        insert,
+        insertMany: vi.fn(),
+        find: vi.fn(),
+        list: vi.fn(),
+        count: vi.fn(),
+        update: vi.fn(),
+      },
       events: { created, updated: vi.fn(), deleted: vi.fn() },
     };
     const unit: CommentUnitOfWork = { read: vi.fn(), write: async (work) => work(store) };
@@ -100,7 +107,14 @@ describe('create comment', () => {
     const insert = vi.fn().mockResolvedValue(comment);
     const created = vi.fn();
     const store: CommentWriteStore = {
-      comments: { insert, find: vi.fn(), list: vi.fn(), count: vi.fn(), update: vi.fn() },
+      comments: {
+        insert,
+        insertMany: vi.fn(),
+        find: vi.fn(),
+        list: vi.fn(),
+        count: vi.fn(),
+        update: vi.fn(),
+      },
       events: { created, updated: vi.fn(), deleted: vi.fn() },
     };
     const write = vi.fn();
@@ -172,7 +186,14 @@ describe('create comment', () => {
     const record = vi.fn();
     const created = vi.fn();
     const store: CommentWriteStore = {
-      comments: { insert, find: vi.fn(), list: vi.fn(), count: vi.fn(), update: vi.fn() },
+      comments: {
+        insert,
+        insertMany: vi.fn(),
+        find: vi.fn(),
+        list: vi.fn(),
+        count: vi.fn(),
+        update: vi.fn(),
+      },
       events: { created, updated: vi.fn(), deleted: vi.fn() },
     };
     const create = new CreateComment(
@@ -227,7 +248,14 @@ describe('create comment', () => {
     const find = vi.fn();
     const insert = vi.fn();
     const store: CommentWriteStore = {
-      comments: { insert, find, list: vi.fn(), count: vi.fn(), update: vi.fn() },
+      comments: {
+        insert,
+        insertMany: vi.fn(),
+        find,
+        list: vi.fn(),
+        count: vi.fn(),
+        update: vi.fn(),
+      },
       events: { created: vi.fn(), updated: vi.fn(), deleted: vi.fn() },
     };
     const unit: CommentUnitOfWork = { read: vi.fn(), write: async (work) => work(store) };
@@ -252,6 +280,7 @@ describe('create comment', () => {
     const store: CommentWriteStore = {
       comments: {
         insert,
+        insertMany: vi.fn(),
         find: vi.fn().mockResolvedValue(null),
         list: vi.fn(),
         count: vi.fn(),
@@ -279,6 +308,7 @@ describe('create comment', () => {
     const store: CommentWriteStore = {
       comments: {
         insert: vi.fn().mockResolvedValue(comment),
+        insertMany: vi.fn(),
         find: vi.fn().mockResolvedValue(comment),
         list: vi.fn(),
         count: vi.fn(),
@@ -315,7 +345,14 @@ describe('create comment', () => {
     const insert = vi.fn().mockResolvedValue(comment);
     const canRead = vi.fn().mockResolvedValue(true);
     const store: CommentWriteStore = {
-      comments: { insert, find: vi.fn(), list: vi.fn(), count: vi.fn(), update: vi.fn() },
+      comments: {
+        insert,
+        insertMany: vi.fn(),
+        find: vi.fn(),
+        list: vi.fn(),
+        count: vi.fn(),
+        update: vi.fn(),
+      },
       events: { created, updated: vi.fn(), deleted: vi.fn() },
     };
     const unit: CommentUnitOfWork = { read: vi.fn(), write: async (work) => work(store) };
@@ -344,7 +381,14 @@ describe('create comment', () => {
     const insert = vi.fn();
     const canRead = vi.fn().mockResolvedValue(false);
     const store: CommentWriteStore = {
-      comments: { insert, find: vi.fn(), list: vi.fn(), count: vi.fn(), update: vi.fn() },
+      comments: {
+        insert,
+        insertMany: vi.fn(),
+        find: vi.fn(),
+        list: vi.fn(),
+        count: vi.fn(),
+        update: vi.fn(),
+      },
       events: { created: vi.fn(), updated: vi.fn(), deleted: vi.fn() },
     };
     const unit: CommentUnitOfWork = { read: vi.fn(), write: async (work) => work(store) };

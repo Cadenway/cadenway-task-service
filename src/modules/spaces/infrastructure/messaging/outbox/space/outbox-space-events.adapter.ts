@@ -156,11 +156,13 @@ export class OutboxSpaceEvents implements SpaceEvents {
    *
    * @param {TaskList} list - The stored list.
    * @param {EventActor} actor - Its creator.
+   * @param {string} [importId] - The import that created it (`openapi/public/imports.yaml`),
+   * absent for every other creation.
    * @returns {Promise<void>} Resolves once appended.
    * @throws {Error} When the payload does not match the schema of the contract: a defect, which
    * rolls the transaction back.
    */
-  public async listCreated(list: TaskList, actor: EventActor): Promise<void> {
+  public async listCreated(list: TaskList, actor: EventActor, importId?: string): Promise<void> {
     const state: TaskListState = list.snapshot;
     await this.outbox.append(this.transaction, eventSchemas, 'list.created.v1', {
       organizationId: state.organizationId,
@@ -180,6 +182,7 @@ export class OutboxSpaceEvents implements SpaceEvents {
               goal: state.sprint.goal,
             },
       organizationAccess: state.organizationAccess,
+      ...(importId === undefined ? {} : { importId }),
     });
     this.onAppend();
   }

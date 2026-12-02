@@ -47,6 +47,9 @@ export class SqlOrganizationDataEraser implements OrganizationDataEraser {
    * added here.
    */
   public static readonly order: readonly string[] = [
+    'import_report_rows',
+    'imports',
+    'import_uploads',
     'intake_attachment_reservations',
     'intake_attachment_drafts',
     'intake_submissions',

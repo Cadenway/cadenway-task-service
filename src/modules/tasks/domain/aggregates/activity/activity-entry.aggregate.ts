@@ -239,6 +239,38 @@ export class ActivityEntry {
   }
 
   /**
+   * Drafts the activity entry of a comment an import created with its task
+   * (`openapi/public/imports.yaml`): the task keeps its version 1, since the comment is part of
+   * its creation, and the person who started the import is the actor.
+   *
+   * @param task - The organization, id and list of the imported task.
+   * @param actor - The person who started the import.
+   * @param occurredAt - Transaction instant.
+   * @param commentId - Database-assigned comment ID.
+   * @param commentExcerpt - At most 240 Unicode code points of Markdown.
+   * @returns The validated entry.
+   * @throws {InvalidTaskError} When a value breaks an activity invariant.
+   */
+  public static forImportedComment(
+    task: Pick<TaskState, 'organizationId' | 'id' | 'listId'>,
+    actor: TaskActor,
+    occurredAt: Date,
+    commentId: string,
+    commentExcerpt: string,
+  ): ActivityEntryDraft {
+    const draft: ActivityEntryDraft = {
+      organizationId: task.organizationId,
+      taskId: task.id,
+      listId: task.listId,
+      actor,
+      occurredAt,
+      change: { kind: 'comment', commentId, commentExcerpt },
+    };
+    checkDraft(draft);
+    return draft;
+  }
+
+  /**
    * Drafts the activity entry of a newly posted comment (P3b-2 decision 24).
    *
    * @param task - The task after its version advances.

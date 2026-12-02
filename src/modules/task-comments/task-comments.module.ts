@@ -5,6 +5,7 @@ import { RecordCommentActivity } from '../tasks/public/task/record-comment-activ
 import { ChangeComment } from './application/use-cases/commands/comment/change-comment/change-comment.use-case.js';
 import { AllocateApprovalCommentId } from './public/comment/allocate-approval-comment-id.js';
 import { CreateApprovalComment } from './public/comment/create-approval-comment.js';
+import { CreateImportedComments } from './public/comment/create-imported-comments.js';
 import { FindCommentExcerpts } from './public/comment/find-comment-excerpts.js';
 import { CreateComment } from './application/use-cases/commands/comment/create-comment/create-comment.use-case.js';
 import { TasksCommentWriter } from './infrastructure/adapters/tasks/tasks-comment-writer.adapter.js';
@@ -36,7 +37,12 @@ markCreateIdempotent();
 @Module({
   imports: [TasksModule],
   controllers: [CommentsController, AutomationCommentController],
-  exports: [AllocateApprovalCommentId, CreateApprovalComment, FindCommentExcerpts],
+  exports: [
+    AllocateApprovalCommentId,
+    CreateApprovalComment,
+    CreateImportedComments,
+    FindCommentExcerpts,
+  ],
   providers: [
     AutomationCommentReplayGuard,
     CommentReplayAccessGuard,
@@ -87,6 +93,12 @@ markCreateIdempotent();
         unit: TenantCommentUnitOfWork,
         tasks: TasksCommentWriter,
       ): CreateApprovalComment => new CreateApprovalComment(unit, tasks),
+    },
+    {
+      provide: CreateImportedComments,
+      inject: [TenantCommentUnitOfWork],
+      useFactory: (unit: TenantCommentUnitOfWork): CreateImportedComments =>
+        new CreateImportedComments(unit),
     },
     {
       provide: ChangeComment,

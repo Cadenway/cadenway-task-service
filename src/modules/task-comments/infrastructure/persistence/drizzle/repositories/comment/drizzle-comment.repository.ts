@@ -32,6 +32,25 @@ export class DrizzleCommentRepository implements CommentRepository {
     return toComment(row);
   }
 
+  /**
+   * Inserts comments 500 per statement. Within one statement `uuidv7()` increases in row order,
+   * so the ids sorted ascending follow the drafts of that statement.
+   */
+  public async insertMany(drafts: readonly CommentDraft[]): Promise<readonly string[]> {
+    const ids: string[] = [];
+    for (let start = 0; start < drafts.length; start += 500) {
+      const batch = drafts.slice(start, start + 500);
+      for (const draft of batch) validateCommentText(draft.body, draft.mentions);
+      const rows = await this.db
+        .insert(taskComments)
+        .values([...batch])
+        .returning({ id: taskComments.id });
+      if (rows.length !== batch.length) throw new Error('A comment insert returned too few rows.');
+      ids.push(...rows.map((row) => row.id).sort());
+    }
+    return ids;
+  }
+
   /** Reads one task comment, optionally including a tombstone. */
   public async find(
     organizationId: string,

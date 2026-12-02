@@ -48,6 +48,7 @@ function fixture(canModerateAutomationComment = false) {
       find,
       update,
       insert: vi.fn(),
+      insertMany: vi.fn(),
       list: vi.fn(),
       count: vi.fn(),
     },

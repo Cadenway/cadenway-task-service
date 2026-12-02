@@ -103,6 +103,41 @@ export const ERASE_ORGANIZATION_QUEUE: string = 'task.erase-organization';
 export const RECOVER_DELETED_ORGANIZATIONS_QUEUE: string = 'task.recover-deleted-organizations';
 
 /**
+ * Queue of the analysis of an import (`AnalyzeImport` of the imports module), enqueued with the
+ * creation of the import and with each column re-analysis, once per generation (occurrence key
+ * `<importId>:<generation>`). Its payload is `{ importId, generation }`.
+ */
+export const ANALYZE_IMPORT_QUEUE: string = 'task.analyze-import';
+
+/**
+ * Queue of the run of an import (`RunImport` of the imports module), enqueued by `start`, once per
+ * import (occurrence key `<importId>`). Its payload is `{ importId }`.
+ */
+export const RUN_IMPORT_QUEUE: string = 'task.run-import';
+
+/**
+ * Queue of the deletion of the file of an ended import from Storage (`DeleteImportSource` of the
+ * imports module), enqueued with the change that ended it, once per reservation (occurrence key
+ * `<uploadId>`). Its payload is `{ uploadId }`.
+ */
+export const DELETE_IMPORT_SOURCE_QUEUE: string = 'task.delete-import-source';
+
+/**
+ * System-only queue of the reconciliation of the imports (`ReconcileImports` of the imports
+ * module), every five minutes: it settles, across organizations, the imports whose deadline
+ * passed while no request or job settled them, a job given up on its last attempt included.
+ */
+export const RECONCILE_IMPORTS_QUEUE: string = 'task.reconcile-imports';
+
+/**
+ * Retries of the analysis and the run of an import: an attempt lasts 10 minutes at most, the
+ * deadline of the phase, so three retries 10 to 60 seconds apart cover a short outage of Storage
+ * within the deadline that settles a stuck import as `timed-out`; the last attempt fails the import
+ * with `internal-error` instead of leaving it to that deadline.
+ */
+export const IMPORT_PHASE_RETRY_LIMIT: number = 3;
+
+/**
  * Constant jobQueues
  *
  * @description
@@ -144,6 +179,9 @@ export const RECOVER_DELETED_ORGANIZATIONS_QUEUE: string = 'task.recover-deleted
  * most 20 pages of the tombstone export per run.
  * Receipt cleanup uses the same retries and deletes batches of at most 500 rows per
  * system transaction. Its next occurrence also picks up receipts skipped by a concurrent writer.
+ * The analysis and the run of an import take `IMPORT_PHASE_RETRY_LIMIT` retries capped at 60
+ * seconds apart and an attempt of 10 minutes; the deletion of an import file the settings above.
+ * Their dead letters are described in the MODULE.md of the imports module.
  *
  * @type {readonly JobQueueDeclaration[]}
  */
@@ -159,14 +197,21 @@ export const jobQueues: readonly JobQueueDeclaration[] = [
   DECIDE_NOTIFICATION_DELIVERY_QUEUE,
   ERASE_ORGANIZATION_QUEUE,
   RECOVER_DELETED_ORGANIZATIONS_QUEUE,
-].map((name: string): JobQueueDeclaration => ({
-  name,
-  retryLimit: 8,
-  retryDelaySeconds: 10,
-  retryBackoff: true,
-  retryDelayMaxSeconds: 1_800,
-  expireInSeconds: 900,
-  retentionSeconds: 1_209_600,
-  deleteAfterSeconds: 604_800,
-  deadLetterRetentionSeconds: 1_209_600,
-}));
+  ANALYZE_IMPORT_QUEUE,
+  RUN_IMPORT_QUEUE,
+  DELETE_IMPORT_SOURCE_QUEUE,
+  RECONCILE_IMPORTS_QUEUE,
+].map((name: string): JobQueueDeclaration => {
+  const phase = name === ANALYZE_IMPORT_QUEUE || name === RUN_IMPORT_QUEUE;
+  return {
+    name,
+    retryLimit: phase ? IMPORT_PHASE_RETRY_LIMIT : 8,
+    retryDelaySeconds: 10,
+    retryBackoff: true,
+    retryDelayMaxSeconds: phase ? 60 : 1_800,
+    expireInSeconds: phase ? 600 : 900,
+    retentionSeconds: 1_209_600,
+    deleteAfterSeconds: 604_800,
+    deadLetterRetentionSeconds: 1_209_600,
+  };
+});

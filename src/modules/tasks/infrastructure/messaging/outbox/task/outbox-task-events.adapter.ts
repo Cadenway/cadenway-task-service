@@ -100,17 +100,17 @@ export class OutboxTaskEvents implements TaskEvents {
    *
    * @param {Task} task - The stored task.
    * @param {EventActor} actor - Its creator.
+   * @param {string} [importId] - The import that created it (`openapi/public/imports.yaml`),
+   * absent for every other creation.
    * @returns {Promise<void>} Resolves once appended.
    * @throws {Error} When the payload does not match the schema of the contract: a defect, which
    * rolls the transaction back.
    */
-  public async taskCreated(task: Task, actor: EventActor): Promise<void> {
-    await this.outbox.append(
-      this.transaction,
-      eventSchemas,
-      'task.created.v1',
-      this.scheduledPayloadOf(task.snapshot, actor),
-    );
+  public async taskCreated(task: Task, actor: EventActor, importId?: string): Promise<void> {
+    await this.outbox.append(this.transaction, eventSchemas, 'task.created.v1', {
+      ...this.scheduledPayloadOf(task.snapshot, actor),
+      ...(importId === undefined ? {} : { importId }),
+    });
     this.onAppend();
   }
 

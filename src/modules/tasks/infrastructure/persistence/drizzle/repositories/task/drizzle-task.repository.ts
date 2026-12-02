@@ -13,6 +13,7 @@ import { Task } from '../../../../../domain/aggregates/task/task.aggregate.js';
 import type { SubtreeShape } from '../../../../../domain/value-objects/subtask/subtree-shape.value-object.js';
 import type { ChecklistItemDraft } from '../../../../../domain/value-objects/task/checklist-item-draft.value-object.js';
 import type { ChecklistItemState } from '../../../../../domain/value-objects/task/checklist-item-state.value-object.js';
+import type { ImportedChecklistItem } from '../../../../../domain/value-objects/task/imported-checklist-item.value-object.js';
 import { labelKey } from '../../../../../domain/value-objects/task/label-name.value-object.js';
 import type { TaskDraft } from '../../../../../domain/value-objects/task/task-draft.value-object.js';
 import { TaskKey } from '../../../../../domain/value-objects/task/task-key.value-object.js';
@@ -444,6 +445,27 @@ export class DrizzleTaskRepository implements TaskRepository {
       .returning({ id: checklistItems.id });
     if (removed.length !== 1) {
       throw new Error(`The checklist item ${checklistItemId} of task ${taskId} was not removed.`);
+    }
+  }
+
+  /**
+   * Stores the initial checklists of imported tasks, ticks included, 1,000 items per statement
+   * (five parameters each, well under the 65,535 parameters of one PostgreSQL statement).
+   */
+  public async insertImportedChecklists(
+    organizationId: string,
+    items: readonly { readonly taskId: string; readonly item: ImportedChecklistItem }[],
+  ): Promise<void> {
+    for (let start = 0; start < items.length; start += 1_000) {
+      await this.db.insert(checklistItems).values(
+        items.slice(start, start + 1_000).map(({ taskId, item }) => ({
+          organizationId,
+          taskId,
+          text: item.text,
+          done: item.done,
+          position: item.position,
+        })),
+      );
     }
   }
 

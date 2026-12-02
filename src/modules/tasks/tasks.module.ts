@@ -70,6 +70,8 @@ import { checkTaskAccessProvider } from './composition/providers/use-cases/task/
 import { checkTaskAttachmentAccessProvider } from './composition/providers/use-cases/task/check-task-attachment-access.provider.js';
 import { createTaskProvider } from './composition/providers/use-cases/task/create-task.provider.js';
 import { createIntakeTaskProvider } from './composition/providers/use-cases/intake/create-intake-task.provider.js';
+import { createImportedTasksProvider } from './composition/providers/use-cases/import/create-imported-tasks.provider.js';
+import { recordImportedCommentActivityProvider } from './composition/providers/use-cases/import/record-imported-comment-activity.provider.js';
 import { resolveIntakeContactTaskProvider } from './composition/providers/use-cases/intake/resolve-intake-contact-task.provider.js';
 import { createOnboardingExampleProvider } from './composition/providers/use-cases/onboarding/create-onboarding-example.provider.js';
 import { CreateOnboardingExample } from './public/onboarding/create-onboarding-example.js';
@@ -129,6 +131,8 @@ import { MeasureGoalTargets } from './public/goal/measure-goal-targets.js';
 import { ListTasksController } from './presentation/http/controllers/task/list-tasks.controller.js';
 import { TaskParticipantsController } from './presentation/http/controllers/task/task-participants.controller.js';
 import { CreateIntakeTask } from './public/intake/create-intake-task.js';
+import { CreateImportedTasks } from './public/import/create-imported-tasks.js';
+import { RecordImportedCommentActivity } from './public/import/record-imported-comment-activity.js';
 import { ResolveIntakeContactTask } from './public/intake/resolve-intake-contact-task.js';
 import { TasksController } from './presentation/http/controllers/task/tasks.controller.js';
 import { TaskVisibilityController } from './presentation/http/controllers/task/task-visibility.controller.js';
@@ -284,6 +288,8 @@ markIdempotent(TaskTimeController.prototype, 'create');
     trashWritesProvider,
     createTaskProvider,
     createIntakeTaskProvider,
+    createImportedTasksProvider,
+    recordImportedCommentActivityProvider,
     resolveIntakeContactTaskProvider,
     createOnboardingExampleProvider,
     duplicateTaskProvider,
@@ -349,6 +355,8 @@ markIdempotent(TaskTimeController.prototype, 'create');
   exports: [
     DelegatedMemberships,
     CreateIntakeTask,
+    CreateImportedTasks,
+    RecordImportedCommentActivity,
     ResolveIntakeContactTask,
     CreateOnboardingExample,
     ChangeTaskApproval,

@@ -98,5 +98,8 @@ export interface CreateListInput {
    * @readonly
    */
   readonly organizationAccess: boolean;
+
+  /** The import creating the list, carried by `list.created.v1`; absent for any other creation. */
+  readonly importId?: string;
   // #endregion
 }

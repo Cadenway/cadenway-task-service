@@ -50,6 +50,11 @@ import { z } from 'zod';
  * - `TASK_ORGANIZATION_DELETION_ENABLED`: whether the service consumes the deletion events of
  *   organization-service and recovers missed deletions from its tombstone export; `false` by
  *   default, so the NATS grants of the three consumers are only needed once it is turned on.
+ * - `TASK_IMPORTS_ENABLED`: whether the import routes of `/internal/v1/import-uploads` and
+ *   `/internal/v1/imports` are served; `false` by default, the routes then answer `404 http.not-found`.
+ *   Turned on, it needs `STORAGE_SERVICE_URL`, the origin of storage-service the import jobs read and
+ *   delete the uploaded files from, and `TASK_SERVICE_INTERNAL_TOKEN_PRIVATE_JWK`, which signs those
+ *   calls as task-service's system actor.
  *
  * `OTEL_EXPORTER_OTLP_ENDPOINT` is read by `telemetry.ts`, before the application exists.
  */
@@ -64,6 +69,8 @@ export type AppConfig = BaseConfig &
     readonly TASK_SERVICE_INTERNAL_TOKEN_PRIVATE_JWK?: Ed25519PrivateJwk;
     readonly TASK_SERVICE_OUTBOX_MODE: 'legacy' | 'dedicated';
     readonly TASK_ORGANIZATION_DELETION_ENABLED: boolean;
+    readonly TASK_IMPORTS_ENABLED: boolean;
+    readonly STORAGE_SERVICE_URL?: string;
   };
 
 /**
@@ -177,8 +184,37 @@ export const appConfigSchema: z.ZodType<AppConfig> = z
     ),
     TRASH_WRITES_ENABLED: z.stringbool().default(false),
     TASK_ORGANIZATION_DELETION_ENABLED: z.stringbool().default(false),
+    STORAGE_SERVICE_URL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z
+        .string()
+        .trim()
+        .max(512)
+        .refine((value) => {
+          const url = URL.parse(value);
+          return url?.origin === value && (url.protocol === 'http:' || url.protocol === 'https:');
+        }, 'Expected an HTTP or HTTPS origin.')
+        .optional(),
+    ),
+    TASK_IMPORTS_ENABLED: z.stringbool().default(false),
   })
   .superRefine((config, context) => {
+    if (config.TASK_IMPORTS_ENABLED) {
+      if (config.STORAGE_SERVICE_URL === undefined) {
+        context.addIssue({
+          code: 'custom',
+          path: ['STORAGE_SERVICE_URL'],
+          message: 'Configure the Storage origin the imports read their files from.',
+        });
+      }
+      if (config.TASK_SERVICE_INTERNAL_TOKEN_PRIVATE_JWK === undefined) {
+        context.addIssue({
+          code: 'custom',
+          path: ['TASK_SERVICE_INTERNAL_TOKEN_PRIVATE_JWK'],
+          message: 'Configure the Task signing key of the calls of the imports to Storage.',
+        });
+      }
+    }
     const { ORGANIZATION_SERVICE_URL: origin, TASK_SERVICE_INTERNAL_TOKEN_PRIVATE_JWK: key } =
       config;
     if (

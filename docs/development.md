@@ -115,6 +115,8 @@ each value comes from on a server.
 | `TASK_SERVICE_RELAY_REPLICAS`                                         | Compose               | Number of standalone relay replicas. Defaults to zero.                                                                                                    |
 | `TRASH_WRITES_ENABLED`                                                | The service           | `false` when unset: the writes of the trash answer `404` ("Trash writes" below); `true` to serve them                                                     |
 | `TASK_ORGANIZATION_DELETION_ENABLED`                                  | The service           | `false` when unset: no deletion consumer and no recovery ("Organization deletion" below); `true` once the NATS grants exist                               |
+| `TASK_IMPORTS_ENABLED`                                                | The service           | `false` when unset: the import routes answer `404` ("Imports" below); `true` needs `STORAGE_SERVICE_URL` and the Task signing key                         |
+| `STORAGE_SERVICE_URL`                                                 | The service           | Origin of storage-service, which the import jobs read and delete uploaded files from                                                                      |
 
 In limited mode without the origin and key, operations requiring a current Organization membership
 proof return an unavailable response. Ordinary local operations still use their usual projection.
@@ -211,6 +213,26 @@ release stays a rollback target on the expanded schema.
 
 organization-service enables the scheduling of deletions only once every consumer listed in its
 "Rollout of the deletion" runs with its handlers on.
+
+### Imports
+
+`migrations/0029_onboarding_imports.sql` adds the reservations, imports and report rows of the
+imports of Trello, Jira and CSV exports; the release before ignores them, so it stays a rollback
+target. While `TASK_IMPORTS_ENABLED` is `false` (the default), every route of
+`/internal/v1/import-uploads` and `/internal/v1/imports` answers `404 http.not-found`; the workers of
+`task.analyze-import`, `task.run-import`, `task.delete-import-source` and the five-minute system
+schedule `task.reconcile-imports` stay registered so a switch
+turned off again strands no started import. Before setting it to `true` in an environment:
+
+- configure `STORAGE_SERVICE_URL` and `TASK_SERVICE_INTERNAL_TOKEN_PRIVATE_JWK` (the start-up refuses
+  the switch without them), and have storage-service trust the `task-service` issuer for
+  `readImportSourceInternal` and `deleteImportSourceInternal`;
+- deploy a storage-service that serves the import sources, and an API gateway that relays the
+  public import routes; the gateway reserves through `reserveImportUploadInternal` before it has
+  Storage sign the transfer.
+
+No NATS grant is needed: an import appends only `list.created.v1` and `task.created.v1`, which the
+`task` user already publishes.
 
 ### Comment activity rollout
 

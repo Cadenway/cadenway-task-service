@@ -1,0 +1,2 @@
+CREATE INDEX "imports_phase_deadline_index" ON "imports" USING btree ("phase_deadline") WHERE "imports"."status" in ('analyzing', 'queued', 'running');--> statement-breakpoint
+CREATE INDEX "imports_ready_deadline_index" ON "imports" USING btree ("ready_deadline") WHERE "imports"."status" = 'ready';
