@@ -35,7 +35,7 @@ describe('detectDelimiter: the delimiter of the header record', () => {
 describe('readCsv: RFC 4180 records', () => {
   it('splits CRLF, LF and CR records and skips blank lines', () => {
     const rows = rowsOf('a,b\r\n1,2\n\n3,4\r5,6');
-    expect(rows?.map((row) => [row.line, row.cells])).toEqual([
+    expect(rows.map((row) => [row.line, row.cells])).toEqual([
       [1, ['a', 'b']],
       [2, ['1', '2']],
       [4, ['3', '4']],
@@ -45,18 +45,18 @@ describe('readCsv: RFC 4180 records', () => {
 
   it('keeps delimiters, line breaks and doubled quotes inside a quoted cell', () => {
     const rows = rowsOf('Name;Notes\n"CAD-482; SSO";"Ligne 1\nLigne ""2"""\nNext;x', ';');
-    expect(rows?.[1]?.cells).toEqual(['CAD-482; SSO', 'Ligne 1\nLigne "2"']);
-    expect(rows?.[2]?.line).toBe(4);
+    expect(rows[1]?.cells).toEqual(['CAD-482; SSO', 'Ligne 1\nLigne "2"']);
+    expect(rows[2]?.line).toBe(4);
   });
 
   it('marks a record with text after a closing quote or a stray quote as malformed', () => {
     const rows = rowsOf('a,b\n"x"y,2\nab"c,3\nok,4');
-    expect(rows?.map((row) => row.malformed)).toEqual([false, true, true, false]);
+    expect(rows.map((row) => row.malformed)).toEqual([false, true, true, false]);
   });
 
   it('marks a cell longer than 50,000 characters as malformed', () => {
     const rows = rowsOf(`a\n${'x'.repeat(MAX_CELL_LENGTH + 1)}\n${'y'.repeat(MAX_CELL_LENGTH)}`);
-    expect(rows?.map((row) => row.malformed)).toEqual([false, true, false]);
+    expect(rows.map((row) => row.malformed)).toEqual([false, true, false]);
   });
 
   it('refuses a file whose quote is never closed', () => {
@@ -67,7 +67,7 @@ describe('readCsv: RFC 4180 records', () => {
   });
 
   it('keeps an empty quoted cell as a record', () => {
-    expect(rowsOf('a\n""\n')?.map((row) => row.cells)).toEqual([['a'], ['']]);
+    expect(rowsOf('a\n""\n').map((row) => row.cells)).toEqual([['a'], ['']]);
   });
 
   test.prop([
@@ -79,7 +79,7 @@ describe('readCsv: RFC 4180 records', () => {
     const text = records
       .map((cells) => cells.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(','))
       .join('\r\n');
-    expect(rowsOf(text)?.map((row) => row.cells)).toEqual(records);
+    expect(rowsOf(text).map((row) => row.cells)).toEqual(records);
   });
 
   it('keeps 50,000 code points of a cell and marks its row malformed', () => {
