@@ -42,6 +42,12 @@ export class CancelImport {
    * @throws {ImportRefusal} `not-cancellable`.
    */
   public async execute(input: CancelImportInput): Promise<CancelImportOutput> {
+    await this.lifecycle.settleFirst(
+      this.work,
+      input.organizationId,
+      input.actorUserId,
+      input.importId,
+    );
     return refusingImports(() =>
       this.work.run(async (store): Promise<CancelImportOutput> => {
         await this.access.require(input.organizationId, input.actorUserId, true);

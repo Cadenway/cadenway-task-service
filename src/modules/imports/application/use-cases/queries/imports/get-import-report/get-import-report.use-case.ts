@@ -38,6 +38,12 @@ export class GetImportReport {
    * @throws {ImportRefusal} `report-unavailable` for an import not `completed`.
    */
   public async execute(input: GetImportReportInput): Promise<GetImportReportOutput> {
+    await this.lifecycle.settleFirst(
+      this.work,
+      input.organizationId,
+      input.actorUserId,
+      input.importId,
+    );
     return refusingImports(() =>
       this.work.run(async (store): Promise<GetImportReportOutput> => {
         await this.access.require(input.organizationId, input.actorUserId, false);

@@ -52,6 +52,12 @@ export class StartImport {
    * @throws {ImportRefusal} `not-ready`, `already-started` or `ended`.
    */
   public async execute(input: StartImportInput): Promise<StartImportOutput> {
+    await this.lifecycle.settleFirst(
+      this.work,
+      input.organizationId,
+      input.actorUserId,
+      input.importId,
+    );
     return refusingImports(() =>
       this.work.run(async (store): Promise<StartImportOutput> => {
         const { organizationId, actorUserId } = input;

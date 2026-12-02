@@ -1,6 +1,7 @@
 import type { Import } from '../../../domain/aggregates/import/import.aggregate.js';
 import { ImportRefusal } from '../../models/imports/import-refusal.model.js';
 import type { ImportsStore } from '../../models/imports/imports-store.model.js';
+import type { ImportsUnitOfWork } from '../../ports/outbound/transactions/imports/imports-unit-of-work.port.js';
 
 /**
  * Loads and stores the imports of a person: the deadlines settled (`Import.settle`), and, whenever
@@ -29,6 +30,25 @@ export class ImportLifecycle {
       throw new ImportRefusal({ reason: 'import-not-found' });
     }
     return lock ? this.settle(store, found, now) : this.settleRead(store, found, now);
+  }
+
+  /**
+   * Settles a passed deadline of one of the person's imports in a transaction of its own, before a
+   * write that may refuse the import: the expiry or the time-out, and the deletion of the file it
+   * enqueues, are committed even when that write then answers a refusal, which rolls back its own
+   * transaction. An unknown or foreign import is left to the write to refuse.
+   */
+  public async settleFirst(
+    work: ImportsUnitOfWork,
+    organizationId: string,
+    userId: string,
+    importId: string,
+  ): Promise<void> {
+    await work.run(async (store): Promise<void> => {
+      const found = await store.imports.find(organizationId, importId, false);
+      if (found?.snapshot.createdBy !== userId) return;
+      await this.settleRead(store, found, await store.clock.now());
+    });
   }
 
   /** Settles the deadlines of an import already locked, and stores what changed. */

@@ -126,4 +126,46 @@ describe('StartImport', () => {
       refusal: { reason: 'import-not-found' },
     });
   });
+
+  it('commits the expiry of an import left ready 24 hours, then refuses to start it', async () => {
+    const scenario = new ImportScenario();
+    const importId = await scenario.ready('csv', CSV);
+    scenario.work.advance(24 * 60 * 60_000);
+    await expect(scenario.start.execute(start(importId))).rejects.toMatchObject({
+      refusal: { reason: 'ended', status: 'expired' },
+    });
+    const expired = scenario.work.stored(importId).snapshot;
+    expect(expired.status).toBe('expired');
+    expect(scenario.work.jobs.at(-1)).toBe(`delete:${expired.uploadId}`);
+  });
+
+  it('commits the time-out of a run older than ten minutes, then refuses to cancel it', async () => {
+    const scenario = new ImportScenario();
+    const importId = await scenario.ready('csv', CSV);
+    await scenario.start.execute(start(importId));
+    scenario.work.advance(10 * 60_000);
+    await expect(
+      scenario.cancel.execute({ ...start(importId), expectedVersions: null }),
+    ).rejects.toMatchObject({ refusal: { reason: 'not-cancellable', status: 'failed' } });
+    expect(scenario.work.stored(importId).snapshot).toMatchObject({
+      status: 'failed',
+      failure: 'timed-out',
+    });
+  });
+
+  it('commits the expiry before refusing a column re-analysis and a report', async () => {
+    const scenario = new ImportScenario();
+    const importId = await scenario.ready('csv', CSV);
+    scenario.work.advance(24 * 60 * 60_000);
+    await expect(
+      scenario.remap.execute({
+        ...start(importId),
+        columnMapping: [{ index: 0, field: 'name' }],
+      }),
+    ).rejects.toMatchObject({ refusal: { reason: 'ended', status: 'expired' } });
+    expect(scenario.work.stored(importId).snapshot.status).toBe('expired');
+    await expect(
+      scenario.report.execute({ organizationId: ATELIER_NORD, actorUserId: CAMILLE, importId }),
+    ).rejects.toMatchObject({ refusal: { reason: 'report-unavailable', status: 'expired' } });
+  });
 });
