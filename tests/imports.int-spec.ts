@@ -21,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
 import { appConfigSchema } from '../src/config/app-config.js';
+import { ReconcileImportsHandler } from '../src/modules/imports/presentation/jobs/handlers/imports/reconcile-imports.handler.js';
 import {
   ADVERSARIAL_CSV,
   JIRA_EXPORT,
@@ -648,5 +649,41 @@ describe('imports with PostgreSQL, NATS and a fake storage-service', () => {
       code: 'import.ended',
       details: { status: 'cancelled' },
     });
+  });
+
+  it('settles an import stuck past its deadline in a system transaction, file deletion included', async () => {
+    await settleActive();
+    const uploadId = await upload('csv', 'name\nA');
+    let release = (): void => undefined;
+    storage.gates.set(uploadId, new Promise<void>((done) => (release = done)));
+    const importId = await create(uploadId);
+    await query(
+      `update imports set phase_deadline = now() - interval '1 minute' where organization_id = $1 and id = $2`,
+      [organizationId, importId],
+    );
+    if (app === undefined) throw new Error('Application did not start');
+    await app.get(ReconcileImportsHandler).handle({
+      id: randomUUID(),
+      queue: 'task.reconcile-imports',
+      payload: null,
+      organizationId: null,
+      attempt: 1,
+      signal: new AbortController().signal,
+    });
+    const rows = await query<{ status: string; failure: string | null }>(
+      'select status, failure from imports where organization_id = $1 and id = $2',
+      [organizationId, importId],
+    );
+    expect(rows).toEqual([{ status: 'failed', failure: 'timed-out' }]);
+    release();
+    await vi.waitFor(
+      () => {
+        expect(
+          storage.calls.some((call) => call.method === 'DELETE' && call.uploadId === uploadId),
+        ).toBe(true);
+      },
+      { timeout: 30_000, interval: 250 },
+    );
+    expect((await until(importId, ['failed'])).failure).toEqual({ code: 'timed-out' });
   });
 });
