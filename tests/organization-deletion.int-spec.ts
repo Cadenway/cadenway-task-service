@@ -58,6 +58,8 @@ const memberRaceOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e60';
 const missedCancellationOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e70';
 /** An organization whose deletion was due less than a day ago. */
 const recentlyDueOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e80';
+/** An organization whose stop the previous version cancelled and scheduled again. */
+const staleDeadlineOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e90';
 
 const dayMs = 86_400_000;
 
@@ -896,6 +898,46 @@ describe('organization deletion with PostgreSQL and NATS', () => {
       ).toEqual([
         { applied_sequence: 2, intake_stopped: true, stop_delete_at: null, deleted: true },
       ]);
+    });
+
+    it('ignores a deadline the previous version left behind when it cancelled and scheduled again', async () => {
+      if (app === undefined) throw new Error('Application did not start');
+      await deliver(
+        ...deletionEvent(
+          'scheduled',
+          staleDeadlineOrganization,
+          1,
+          new Date(Date.now() - 3 * dayMs),
+        ),
+      );
+      // The previous version writes neither stop_delete_at nor stop_sequence.
+      await query(
+        `update organization_deletions set applied_sequence = 2, intake_stopped = false
+          where organization_id = $1`,
+        [staleDeadlineOrganization],
+      );
+      await query(
+        `update organization_deletions set applied_sequence = 3, intake_stopped = true
+          where organization_id = $1`,
+        [staleDeadlineOrganization],
+      );
+      await query(
+        `update organization_deletion_recovery set last_full_scan_at = now() - interval '2 days'`,
+      );
+
+      const output = await app.get(RecoverDeletedOrganizations).execute();
+
+      expect(output).toMatchObject({ outcome: 'recovered' });
+      expect(output.outcome === 'recovered' ? output.released : null).not.toContain(
+        staleDeadlineOrganization,
+      );
+      expect(
+        await query(
+          `select applied_sequence, intake_stopped, stop_sequence
+             from organization_deletions where organization_id = $1`,
+          [staleDeadlineOrganization],
+        ),
+      ).toEqual([{ applied_sequence: 3, intake_stopped: true, stop_sequence: 1 }]);
     });
   });
 });

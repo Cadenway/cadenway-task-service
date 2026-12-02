@@ -11,6 +11,7 @@ import pg from 'pg';
 import { migrationConfigSchema } from './config/app-config.js';
 import type { MigrationConfig } from './config/app-config.js';
 import { jobQueues } from './config/job-queues.js';
+import { finishConcurrentIndexes } from './infrastructure/database/finish-concurrent-indexes.js';
 
 // Entry point of the one-off migration container (`node dist/migrate.js`), which the GitOps agent of
 // cadenway-ops runs before it starts a new version. drizzle-kit is a development dependency and is
@@ -20,6 +21,9 @@ import { jobQueues } from './config/job-queues.js';
 // role of DATABASE_URL holds no DDL right and would be refused. The variable is validated only when
 // there is something to apply, and a missing or malformed one stops the container with a
 // ConfigError that names it.
+//
+// The indexes a migration leaves out of its transaction are then built concurrently on the same
+// session (src/infrastructure/database/finish-concurrent-indexes.ts).
 //
 // Then `provisionJobs` of @cadenway/nest-jobs installs or migrates the pg-boss schema (`pgboss`),
 // creates or updates the queues of src/config/job-queues.ts and their dead-letter queues, and
@@ -67,6 +71,7 @@ if (!existsSync(`${migrationsFolder}/meta/_journal.json`)) {
       }
       await migrate(drizzle({ client }), { migrationsFolder });
       await finishOutboxLeaseMigration(client);
+      await finishConcurrentIndexes(client);
     } finally {
       client.release(true);
     }

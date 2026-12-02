@@ -1,5 +1,5 @@
 {
-  "id": "1f114cec-35ab-4c5e-bbc4-4263390502b2",
+  "id": "060468b6-7af9-4fe6-bfb9-115580e47343",
   "prevId": "3941b8d8-ec2a-48c6-a9c8-6e05b38ee1de",
   "version": "7",
   "dialect": "postgresql",
@@ -1738,6 +1738,12 @@
         "stop_delete_at": {
           "name": "stop_delete_at",
           "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stop_sequence": {
+          "name": "stop_sequence",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },

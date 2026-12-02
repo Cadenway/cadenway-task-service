@@ -10,15 +10,19 @@ type OrganizationDeletionRow = typeof organizationDeletions.$inferSelect;
 
 /**
  * Maps a stored row to the aggregate, which refuses a row that breaks an invariant. `stop_delete_at`
- * counts only while the intake is stopped without tombstone: the version before it was kept leaves
- * it behind when it cancels or deletes, so it holds no database check.
+ * counts only while the intake is stopped without tombstone by the scheduling that wrote it
+ * (`stop_sequence` equal to `applied_sequence`): the version before these columns leaves them behind
+ * when it cancels, schedules again or deletes, so they hold no database check.
  */
 function toState(row: OrganizationDeletionRow): OrganizationDeletion {
   return OrganizationDeletion.restore({
     organizationId: row.organizationId,
     appliedSequence: row.appliedSequence,
     intakeStopped: row.intakeStopped,
-    stopDeleteAt: row.intakeStopped && row.deletedAt === null ? row.stopDeleteAt : null,
+    stopDeleteAt:
+      row.intakeStopped && row.deletedAt === null && row.stopSequence === row.appliedSequence
+        ? row.stopDeleteAt
+        : null,
     deletedAt: row.deletedAt,
     erasedAt: row.erasedAt,
   });
@@ -116,6 +120,7 @@ export class DrizzleOrganizationDeletionRepository implements OrganizationDeleti
         appliedSequence,
         intakeStopped,
         stopDeleteAt,
+        stopSequence: stopDeleteAt === null ? null : appliedSequence,
         deletedAt,
         erasedAt,
         updatedAt: sql`now()`,
@@ -136,6 +141,7 @@ export class DrizzleOrganizationDeletionRepository implements OrganizationDeleti
         and(
           isNotNull(organizationDeletions.stopDeleteAt),
           lte(organizationDeletions.stopDeleteAt, before),
+          eq(organizationDeletions.stopSequence, organizationDeletions.appliedSequence),
           eq(organizationDeletions.intakeStopped, true),
           isNull(organizationDeletions.deletedAt),
         ),

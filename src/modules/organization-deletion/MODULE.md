@@ -63,8 +63,9 @@ worker, so the offline membership rebuild imports it too.
 
 - `organization_deletions`, keyed by `organization_id`, with forced row-level security: the
   highest `applied_sequence`, `intake_stopped`, the `deleteAt` of the scheduling that stopped the
-  intake (`stop_delete_at`, migration `0028`, read only while the intake is stopped without
-  tombstone), the tombstone `deleted_at` and the end of the erasure `erased_at`. A tombstone always
+  intake with its sequence (`stop_delete_at`, `stop_sequence`, migration `0028`, read only while
+  the intake is stopped without tombstone and `stop_sequence` equals `applied_sequence`; their
+  partial index is built concurrently by the migrator after the migrations), the tombstone `deleted_at` and the end of the erasure `erased_at`. A tombstone always
   stops the intake and is never removed. The recovery writes it in a system transaction.
 - `organization_deletion_recovery`, one row without organization: the opaque cursor of the page to
   read in the tombstone export (null for the first page), the start of the full scan in progress
@@ -119,7 +120,7 @@ deletion is still caught by the recovery.
   that started a day or more after the `deleteAt` of the scheduling ends without a tombstone of the
   organization, the intake starts again, keeping the sequence applied, so a newer event still
   applies and a later final deletion or tombstone still wins. A stop recorded before
-  `stop_delete_at` existed is never released this way.
+  `stop_delete_at` existed, or rewritten by the previous version, is never released this way.
 - Nothing is erased without the tombstone: an erasure job of an organization that is not deleted
   ends at once.
 - The erasure removes tasks leaves first (no child, no archive member) and the rows that reference
@@ -158,8 +159,9 @@ deletion is still caught by the recovery.
   to emit, and one ordered list keeps the foreign key order and the coverage check in one place.
 - `organization_members` goes last, so the copy of the memberships disappears only once nothing
   else is left; the tombstone then keeps late member events out.
-- `stop_delete_at` has no database check tying it to `intake_stopped`: the previous version,
-  during a rolling deployment or after a rollback, cancels or deletes without clearing it, so the
-  mapper and the release query read it only while the intake is stopped without tombstone.
+- `stop_delete_at` and `stop_sequence` have no database check tying them to `intake_stopped`: the
+  previous version, during a rolling deployment or after a rollback, cancels, schedules again or
+  deletes without clearing them, so the mapper and the release query read the deadline only while
+  the intake is stopped without tombstone by the scheduling that wrote it.
 - The switch gates the consumers and the recovery only. The counts route, the intake check and the
   erasure worker are always on: without tombstones they change nothing.

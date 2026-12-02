@@ -1071,6 +1071,20 @@ describe('task-service wiring', () => {
     ]);
   });
 
+  it('builds the stop index of the organization deletions after the migration transaction', async () => {
+    const indexes = await migrator.query<{ name: string; valid: boolean }>(
+      `select index_relation.relname as name, entry.indisvalid as valid
+         from pg_index as entry
+         join pg_class as index_relation on index_relation.oid = entry.indexrelid
+        where index_relation.relnamespace = 'public'::regnamespace
+          and index_relation.relname = 'organization_deletions_stop_delete_at_index'`,
+    );
+
+    expect(indexes.rows).toEqual([
+      { name: 'organization_deletions_stop_delete_at_index', valid: true },
+    ]);
+  });
+
   it('installs partial indexes for draft expiry and terminal reservation cleanup', async () => {
     const indexes = await migrator.query<{
       name: string;
