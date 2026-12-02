@@ -43,7 +43,9 @@ const ASSIGNABLE: ReadonlySet<string> = new Set(['owner', 'admin', 'member']);
  *
  * A write failure rolls everything back and fails the import with its code; Storage missing the
  * file fails it with `file-missing`; any other error is retried, and fails the import with
- * `internal-error` on the last attempt.
+ * `internal-error` on the last attempt, a failing database included; when even that failure cannot
+ * be written, the job ends as a dead letter and `ReconcileImports` settles the import once its
+ * deadline passed.
  */
 export class RunImport {
   // #region Properties
@@ -69,9 +71,9 @@ export class RunImport {
    * @throws {Error} When something unexpected fails before the last attempt: the job retries.
    */
   public async execute(input: RunImportInput): Promise<void> {
-    const running = await this.begin(input);
-    if (running === null) return;
     try {
+      const running = await this.begin(input);
+      if (running === null) return;
       const content = await this.storage.read(input.organizationId, running.uploadId, input.signal);
       if (content.kind === 'missing') {
         await this.fail(input, 'file-missing');

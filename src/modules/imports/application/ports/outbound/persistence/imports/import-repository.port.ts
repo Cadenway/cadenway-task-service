@@ -38,6 +38,13 @@ export interface ImportRepository {
   /** Reads an import, locked `FOR UPDATE` when asked. */
   find(organizationId: string, importId: string, lock: boolean): Promise<Import | null>;
 
+  /**
+   * Locks, `FOR UPDATE SKIP LOCKED`, up to `limit` imports of every organization whose deadline
+   * passed before `now`: an analysis or a run past its phase deadline, a `ready` import past its
+   * ready deadline. Only a system transaction sees every organization.
+   */
+  lockOverdue(now: Date, limit: number): Promise<readonly Import[]>;
+
   /** Reads the person's imports that are not terminal, newest first, locked `FOR UPDATE`. */
   lockActive(organizationId: string, userId: string): Promise<readonly Import[]>;
 

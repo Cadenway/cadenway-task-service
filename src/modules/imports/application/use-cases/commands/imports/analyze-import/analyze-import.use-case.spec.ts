@@ -84,4 +84,57 @@ describe('AnalyzeImport', () => {
     });
     expect(scenario.work.stored(importId)).toBe(before);
   });
+
+  it('fails the import with internal-error when the database fails before the storage read of the last attempt', async () => {
+    const scenario = new ImportScenario();
+    const importId = await scenario.created('csv', CSV);
+    scenario.work.failing.add(scenario.work.runs + 1);
+    await scenario.analyze.execute({
+      organizationId: ATELIER_NORD,
+      importId,
+      generation: 1,
+      lastAttempt: true,
+    });
+    expect(scenario.work.stored(importId).snapshot).toMatchObject({
+      status: 'failed',
+      failure: 'internal-error',
+    });
+  });
+
+  it('fails the import with internal-error when the database fails after the storage read of the last attempt', async () => {
+    const scenario = new ImportScenario();
+    const importId = await scenario.created('csv', CSV);
+    scenario.work.failing.add(scenario.work.runs + 2);
+    await scenario.analyze.execute({
+      organizationId: ATELIER_NORD,
+      importId,
+      generation: 1,
+      lastAttempt: true,
+    });
+    const failed = scenario.work.stored(importId).snapshot;
+    expect(failed).toMatchObject({ status: 'failed', failure: 'internal-error' });
+    expect(scenario.work.jobs.at(-1)).toBe(`delete:${failed.uploadId}`);
+  });
+
+  it('retries a database failure before the last attempt, and leaves an unwritable failure to the reconciliation', async () => {
+    const scenario = new ImportScenario();
+    const importId = await scenario.created('csv', CSV);
+    const job = { organizationId: ATELIER_NORD, importId, generation: 1 };
+    scenario.work.failing.add(scenario.work.runs + 2);
+    await expect(scenario.analyze.execute({ ...job, lastAttempt: false })).rejects.toThrow(
+      /database/u,
+    );
+    expect(scenario.work.stored(importId).snapshot.status).toBe('analyzing');
+    scenario.work.failing.add(scenario.work.runs + 2);
+    scenario.work.failing.add(scenario.work.runs + 3);
+    await expect(scenario.analyze.execute({ ...job, lastAttempt: true })).rejects.toThrow(
+      /database/u,
+    );
+    expect(scenario.work.stored(importId).snapshot.status).toBe('analyzing');
+    scenario.work.advance(10 * 60_000);
+    await expect(scenario.reconcile.execute({})).resolves.toEqual({ settled: 1 });
+    const settled = scenario.work.stored(importId).snapshot;
+    expect(settled).toMatchObject({ status: 'failed', failure: 'timed-out' });
+    expect(scenario.work.jobs.at(-1)).toBe(`delete:${settled.uploadId}`);
+  });
 });

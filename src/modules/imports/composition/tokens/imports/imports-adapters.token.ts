@@ -12,3 +12,6 @@ export const IMPORT_WRITER: unique symbol = Symbol('ImportWriter');
 
 /** The import sources of storage-service. */
 export const IMPORT_SOURCE_STORAGE: unique symbol = Symbol('ImportSourceStorage');
+
+/** The system unit of work of the reconciliation. */
+export const IMPORTS_SYSTEM_UNIT_OF_WORK: unique symbol = Symbol('ImportsSystemUnitOfWork');

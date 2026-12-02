@@ -16,6 +16,7 @@ import type { ImportWriter } from '../ports/outbound/writing/imports/import-writ
 import { AnalyzeImport } from './commands/imports/analyze-import/analyze-import.use-case.js';
 import { CancelImport } from './commands/imports/cancel-import/cancel-import.use-case.js';
 import { CreateImport } from './commands/imports/create-import/create-import.use-case.js';
+import { ReconcileImports } from './commands/imports/reconcile-imports/reconcile-imports.use-case.js';
 import { RemapImportColumns } from './commands/imports/remap-import-columns/remap-import-columns.use-case.js';
 import { ReserveImportUpload } from './commands/imports/reserve-import-upload/reserve-import-upload.use-case.js';
 import { RunImport } from './commands/imports/run-import/run-import.use-case.js';
@@ -55,6 +56,12 @@ export class InMemoryImports implements ImportsUnitOfWork {
   /** The locks taken, in order. */
   public readonly locks: string[] = [];
 
+  /** The numbers of the units of work that fail before they start, counted from 1. */
+  public readonly failing = new Set<number>();
+
+  /** The units of work run so far. */
+  public runs = 0;
+
   /** The sequence of the ids given. */
   private sequence = 0;
   // #endregion
@@ -78,6 +85,8 @@ export class InMemoryImports implements ImportsUnitOfWork {
     const imports = new Map(this.imports);
     const reports = new Map(this.reports);
     const jobs = [...this.jobs];
+    this.runs += 1;
+    if (this.failing.has(this.runs)) throw new Error('The database is unavailable.');
     try {
       return await work(this.store());
     } catch (error: unknown) {
@@ -151,6 +160,12 @@ export class InMemoryImports implements ImportsUnitOfWork {
           const found = this.imports.get(importId);
           return Promise.resolve(found?.snapshot.organizationId === organizationId ? found : null);
         },
+        lockOverdue: (now, limit) =>
+          Promise.resolve(
+            [...this.imports.values()]
+              .filter((entry) => entry.settle(now) !== entry)
+              .slice(0, limit),
+          ),
         lockActive: (organizationId, userId) =>
           Promise.resolve(
             [...this.imports.values()].filter(
@@ -399,6 +414,9 @@ export class ImportScenario {
 
   /** `AnalyzeImport`. */
   public readonly analyze = new AnalyzeImport(this.work, this.storage, this.members, this.spaces);
+
+  /** `ReconcileImports`, the system unit of work being the same rows. */
+  public readonly reconcile = new ReconcileImports(this.work);
 
   /** `RunImport`. */
   public readonly run = new RunImport(

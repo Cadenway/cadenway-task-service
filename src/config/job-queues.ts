@@ -123,6 +123,13 @@ export const RUN_IMPORT_QUEUE: string = 'task.run-import';
 export const DELETE_IMPORT_SOURCE_QUEUE: string = 'task.delete-import-source';
 
 /**
+ * System-only queue of the reconciliation of the imports (`ReconcileImports` of the imports
+ * module), every five minutes: it settles, across organizations, the imports whose deadline
+ * passed while no request or job settled them, a job given up on its last attempt included.
+ */
+export const RECONCILE_IMPORTS_QUEUE: string = 'task.reconcile-imports';
+
+/**
  * Retries of the analysis and the run of an import: an attempt lasts 10 minutes at most, the
  * deadline of the phase, so three retries 10 to 60 seconds apart cover a short outage of Storage
  * within the deadline that settles a stuck import as `timed-out`; the last attempt fails the import
@@ -193,6 +200,7 @@ export const jobQueues: readonly JobQueueDeclaration[] = [
   ANALYZE_IMPORT_QUEUE,
   RUN_IMPORT_QUEUE,
   DELETE_IMPORT_SOURCE_QUEUE,
+  RECONCILE_IMPORTS_QUEUE,
 ].map((name: string): JobQueueDeclaration => {
   const phase = name === ANALYZE_IMPORT_QUEUE || name === RUN_IMPORT_QUEUE;
   return {

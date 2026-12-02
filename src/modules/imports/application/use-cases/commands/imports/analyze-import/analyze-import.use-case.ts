@@ -53,29 +53,45 @@ export class AnalyzeImport {
 
   // #region Methods
   /**
-   * Analyzes the file of the import.
+   * Analyzes the file of the import. On the last attempt, any failure (Storage, the database, a
+   * defect) fails the import with `internal-error` in a transaction of its own; when even that
+   * cannot be written, the error ends the job as a dead letter and `ReconcileImports` settles the
+   * import once its deadline passed.
    *
-   * @throws {Error} When Storage cannot answer before the last attempt: the job retries.
+   * @throws {Error} When something fails before the last attempt: the job retries.
    */
   public async execute(input: AnalyzeImportInput): Promise<void> {
-    const pending = await this.prepare(input);
-    if (pending === null) return;
-    let outcome: { readonly analysis: ImportAnalysis } | { readonly failure: ImportFailureCode };
     try {
-      const content = await this.storage.read(input.organizationId, pending.uploadId, input.signal);
-      if (content.kind === 'missing') {
-        outcome = { failure: 'file-missing' };
-      } else {
-        const reading = readSource(content.bytes, pending.options);
-        outcome =
-          reading.kind === 'failed'
-            ? { failure: reading.failure }
-            : { analysis: analyzeDocument(reading.document, pending.statuses) };
-      }
+      await this.analyze(input);
     } catch (error: unknown) {
       if (!input.lastAttempt) throw error;
-      outcome = { failure: 'internal-error' };
+      await this.store(input, { failure: 'internal-error' });
     }
+  }
+
+  /** Reads, analyzes and stores the outcome of the generation. */
+  private async analyze(input: AnalyzeImportInput): Promise<void> {
+    const pending = await this.prepare(input);
+    if (pending === null) return;
+    const content = await this.storage.read(input.organizationId, pending.uploadId, input.signal);
+    if (content.kind === 'missing') {
+      await this.store(input, { failure: 'file-missing' });
+      return;
+    }
+    const reading = readSource(content.bytes, pending.options);
+    await this.store(
+      input,
+      reading.kind === 'failed'
+        ? { failure: reading.failure }
+        : { analysis: analyzeDocument(reading.document, pending.statuses) },
+    );
+  }
+
+  /** Stores the analysis or the failure while the import still waits for this generation. */
+  private async store(
+    input: AnalyzeImportInput,
+    outcome: { readonly analysis: ImportAnalysis } | { readonly failure: ImportFailureCode },
+  ): Promise<void> {
     await this.work.run(async (store): Promise<void> => {
       const found = await store.imports.find(input.organizationId, input.importId, true);
       if (found === null) return;

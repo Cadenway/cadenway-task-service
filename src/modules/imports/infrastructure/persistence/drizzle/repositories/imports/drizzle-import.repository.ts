@@ -1,5 +1,5 @@
 import type { DatabaseSchema, TransactionDatabase } from '@cadenway/nest-common/database';
-import { and, asc, count, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 
 import type { ImportPagePosition } from '../../../../../application/models/imports/import-page-position.model.js';
 import type { ImportRepository } from '../../../../../application/ports/outbound/persistence/imports/import-repository.port.js';
@@ -114,6 +114,26 @@ export class DrizzleImportRepository implements ImportRepository {
       .limit(1);
     const [row] = lock ? await query.for('update') : await query;
     return row === undefined ? null : toImport(row);
+  }
+
+  /** Locks the imports of every organization the transaction sees whose deadline passed. */
+  public async lockOverdue(now: Date, limit: number): Promise<readonly Import[]> {
+    const rows = await this.db
+      .select()
+      .from(imports)
+      .where(
+        or(
+          and(
+            inArray(imports.status, ['analyzing', 'queued', 'running']),
+            lte(imports.phaseDeadline, now),
+          ),
+          and(eq(imports.status, 'ready'), lte(imports.readyDeadline, now)),
+        ),
+      )
+      .orderBy(asc(imports.phaseDeadline))
+      .limit(limit)
+      .for('update', { skipLocked: true });
+    return rows.map(toImport);
   }
 
   /** Reads and locks the person's imports outside the terminal states. */

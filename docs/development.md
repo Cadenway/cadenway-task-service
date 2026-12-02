@@ -220,7 +220,8 @@ organization-service enables the scheduling of deletions only once every consume
 imports of Trello, Jira and CSV exports; the release before ignores them, so it stays a rollback
 target. While `TASK_IMPORTS_ENABLED` is `false` (the default), every route of
 `/internal/v1/import-uploads` and `/internal/v1/imports` answers `404 http.not-found`; the workers of
-`task.analyze-import`, `task.run-import` and `task.delete-import-source` stay registered so a switch
+`task.analyze-import`, `task.run-import`, `task.delete-import-source` and the five-minute system
+schedule `task.reconcile-imports` stay registered so a switch
 turned off again strands no started import. Before setting it to `true` in an environment:
 
 - configure `STORAGE_SERVICE_URL` and `TASK_SERVICE_INTERNAL_TOKEN_PRIVATE_JWK` (the start-up refuses

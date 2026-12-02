@@ -146,7 +146,7 @@ const publicTables = [
  * Git activity attribution, membership-scoped grants, bulk receipt scopes, template provenance, the
  * trash child index, outbox leases, the organization deletions and the reconciliation of their stops.
  */
-const appliedMigrations = 30;
+const appliedMigrations = 31;
 
 /**
  * Runs `docker compose` on the throwaway project.
@@ -682,6 +682,7 @@ describe('task-service wiring', () => {
       'task.analyze-import',
       'task.run-import',
       'task.delete-import-source',
+      'task.reconcile-imports',
       'task.clean-up-removed-member',
       'task.drop-trashed-task-requests',
       'task.erase-organization',

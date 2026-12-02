@@ -151,4 +151,26 @@ describe('RunImport', () => {
     await other.run.execute(job(missing));
     expect(other.work.stored(missing).snapshot.failure).toBe('file-missing');
   });
+
+  it('fails with internal-error when the database fails before or after the storage read of the last attempt', async () => {
+    const before = new ImportScenario();
+    const first = await queued(before);
+    before.work.failing.add(before.work.runs + 1);
+    await before.run.execute(job(first, true));
+    expect(before.work.stored(first).snapshot).toMatchObject({
+      status: 'failed',
+      failure: 'internal-error',
+    });
+
+    const after = new ImportScenario();
+    const second = await queued(after);
+    after.work.failing.add(after.work.runs + 3);
+    await after.run.execute(job(second, true));
+    expect(after.work.stored(second).snapshot).toMatchObject({
+      status: 'failed',
+      failure: 'internal-error',
+    });
+    expect(after.writer.tasks).toEqual([]);
+    expect(after.work.reports.size).toBe(0);
+  });
 });

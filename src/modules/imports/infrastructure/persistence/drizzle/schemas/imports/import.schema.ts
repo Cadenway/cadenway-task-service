@@ -27,7 +27,8 @@ import type { ImportSource } from '../../../../../domain/value-objects/import/im
  * mapping and the result as JSON documents of the contract's shapes, the deadlines of the
  * lifecycle, and the version. `imports_active_index` keeps one import per person outside the
  * terminal states, `imports_upload_index` one import per reservation, and `imports_page_index`
- * serves the pages newest first. Forced row-level security on the organization.
+ * serves the pages newest first; the two deadline indexes serve the reconciliation, across
+ * organizations, of the imports no request or job settled. Forced row-level security on the organization.
  */
 export const imports = pgTable(
   'imports',
@@ -87,6 +88,12 @@ export const imports = pgTable(
       table.createdAt.desc(),
       table.id.desc(),
     ),
+    index('imports_phase_deadline_index')
+      .on(table.phaseDeadline)
+      .where(sql`${table.status} in ('analyzing', 'queued', 'running')`),
+    index('imports_ready_deadline_index')
+      .on(table.readyDeadline)
+      .where(sql`${table.status} = 'ready'`),
     organizationPolicy('imports_organization_isolation'),
   ],
 );

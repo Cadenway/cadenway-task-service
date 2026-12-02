@@ -21,7 +21,9 @@ None.
 | `import_report_rows` | `(organization_id, import_id, position)` | `organization_id`, policy of the kit, enabled and forced |
 
 `migrations/0029_onboarding_imports.sql` creates them. `imports_active_index` keeps one import per
-person outside the terminal states and `imports_upload_index` one import per reservation. The
+person outside the terminal states and `imports_upload_index` one import per reservation;
+`migrations/0030_import_reconciliation.sql` adds the two partial deadline indexes of the
+reconciliation. The
 report rows go with their import. The erasure of a deleted organization empties the three tables.
 
 ## API
@@ -51,17 +53,24 @@ None of its own. A run appends, through the owning modules, `list.created.v1` an
 
 ## Events consumed
 
-None. Three job queues of `src/config/job-queues.ts`:
+None. Four job queues of `src/config/job-queues.ts`:
 
 - `task.analyze-import` (one per import generation) reads the file through
   `readImportSourceInternal` and stores the analysis or the failure;
 - `task.run-import` (one per import) writes the import;
 - `task.delete-import-source` (one per reservation) calls `deleteImportSourceInternal` once an
-  import ends.
+  import ends;
+- `task.reconcile-imports` (a system schedule every five minutes) settles, across organizations,
+  the imports whose deadline passed while no request or job settled them.
 
-The analysis and the run retry three times and fail the import with `internal-error` on their last
-attempt, so their dead letters only hold malformed jobs: an operator drops them. A dead letter of
-the deletion needs nothing: Storage deletes the file 48 hours after its transfer expired.
+The analysis and the run retry three times; on their last attempt any failure, the database
+included, fails the import with `internal-error` in a transaction of its own. When even that
+cannot be written, the job becomes a dead letter of `task.analyze-import.dead-letter` or
+`task.run-import.dead-letter` and the reconciliation settles the import `failed` (`timed-out`)
+within five minutes of its 10-minute deadline, with the deletion of its file: an operator only
+drops the dead letter, after checking the import is terminal. A dead letter of the deletion needs
+nothing: Storage deletes the file 48 hours after its transfer expired. A dead letter of the
+reconciliation needs nothing either: the next occurrence goes on with what is left.
 
 ## Invariants
 
@@ -91,7 +100,12 @@ finds the import ended.
 
 ## Decisions
 
-- The lifecycle deadlines are settled on read and write (`Import.settle`): an analysis or a run
-  older than 10 minutes fails with `timed-out`, a `ready` import expires 24 hours after its first
-  analysis. Every terminal transition enqueues the deletion of the file in its transaction.
+- The lifecycle deadlines are settled on read and write (`Import.settle`), and every five minutes by
+  the reconciliation: an analysis or a run older than 10 minutes fails with `timed-out`, a `ready`
+  import expires 24 hours after its first analysis. Every terminal transition enqueues the deletion
+  of the file in its transaction. `start`, `cancel`, the column re-analysis and the report commit
+  a passed deadline in a transaction of their own before they may refuse the import.
+- The readers bound the source while they read it: 20,000 records or cards at most, skipped rows
+  included (`task-limit-exceeded`), 50,000 code points per cell, 101 cells per record, and 20,000
+  comments kept, the others only counted (`comment-limit`).
 - Imported comments keep their task at version 1: they are part of its creation.
