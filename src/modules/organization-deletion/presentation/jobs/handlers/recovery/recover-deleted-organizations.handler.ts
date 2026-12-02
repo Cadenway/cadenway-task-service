@@ -25,7 +25,10 @@ const SCHEDULE_KEY: string = 'every-ten-minutes';
  */
 export class RecoverDeletedOrganizationsHandler implements OnApplicationBootstrap {
   // #region Properties
-  /** Reports counts only. */
+  /**
+   * Reports counts, each organization whose intake starts again or whose stop the lookup could not
+   * confirm, by id, and a deferred reconciliation.
+   */
   private readonly logger: Logger = new Logger(RecoverDeletedOrganizationsHandler.name);
   // #endregion
 
@@ -67,6 +70,24 @@ export class RecoverDeletedOrganizationsHandler implements OnApplicationBootstra
       this.logger.log(
         { jobId: job.id, pages: output.pages, recorded: output.recorded },
         'Missed organization deletions recorded',
+      );
+    }
+    if (output.reconciliationUnavailable) {
+      this.logger.warn(
+        { jobId: job.id },
+        'Intake stop reconciliation deferred: organization-service did not answer',
+      );
+    }
+    for (const organizationId of output.unknown) {
+      this.logger.warn(
+        { jobId: job.id, organizationId },
+        'Intake stop kept: organization-service does not know the organization',
+      );
+    }
+    for (const organizationId of output.released) {
+      this.logger.warn(
+        { jobId: job.id, organizationId },
+        'Intake released after a missed deletion cancellation',
       );
     }
   }

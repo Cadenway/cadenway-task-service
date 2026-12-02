@@ -197,6 +197,13 @@
       "when": 1796195711315,
       "tag": "0027_organization_deletions",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796219932388,
+      "tag": "0028_organization_deletion_stop_reconciliation",
+      "breakpoints": true
     }
   ]
 }

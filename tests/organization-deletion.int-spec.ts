@@ -20,6 +20,7 @@ import {
 } from '@cadenway/nest-common';
 import type { Ed25519PublicJwk } from '@cadenway/nest-common';
 import { TenantTransactionRunner } from '@cadenway/nest-common/database';
+import { JobScheduler } from '@cadenway/nest-jobs/runtime';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import pg from 'pg';
 import request from 'supertest';
@@ -27,6 +28,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
 import { appConfigSchema } from '../src/config/app-config.js';
+import { RECOVER_DELETED_ORGANIZATIONS_QUEUE } from '../src/config/job-queues.js';
 import { EraseOrganization } from '../src/modules/organization-deletion/application/use-cases/commands/erasure/erase-organization/erase-organization.use-case.js';
 import { RecoverDeletedOrganizations } from '../src/modules/organization-deletion/application/use-cases/commands/recovery/recover-deleted-organizations/recover-deleted-organizations.use-case.js';
 import { SqlOrganizationDataEraser } from '../src/modules/organization-deletion/infrastructure/persistence/drizzle/repositories/erasure/sql-organization-data-eraser.repository.js';
@@ -54,6 +56,14 @@ const recoveredOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e40';
 const intakeRaceOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e50';
 /** An organization whose member event races its final deletion. */
 const memberRaceOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e60';
+/** An organization whose cancellation event was missed. */
+const missedCancellationOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e70';
+/** An organization whose deletion is still pending. */
+const recentlyDueOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e80';
+/** An organization whose stop has no trustworthy deadline. */
+const staleDeadlineOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e90';
+
+const dayMs = 86_400_000;
 
 /** Camille Martin (CM), owner of every organization of the spec. */
 const camille = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e11';
@@ -130,6 +140,7 @@ function deletionEvent(
   kind: 'scheduled' | 'cancelled' | 'deleted',
   organizationId: string,
   deletionSequence: number,
+  deleteAt: Date = new Date(Date.now() + 30 * dayMs),
 ): readonly [string, string, object] {
   const common = {
     id: randomUUID(),
@@ -147,7 +158,7 @@ function deletionEvent(
         {
           ...common,
           actor: { type: 'user', id: camille },
-          deleteAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+          deleteAt: deleteAt.toISOString(),
           organization: { name: 'Atelier Nord' },
         },
       ];
@@ -180,6 +191,13 @@ describe('organization deletion with PostgreSQL and NATS', () => {
   const exportPages = new Map<string, object>();
   /** The cursors and tokens the export was read with. */
   const exportCalls: { cursor: string | null; authorization: string | undefined }[] = [];
+  /** Pending-deletion pages and current-state answers supplied by organization-service. */
+  const pendingPages = new Map<string, object>();
+  const pendingCalls: (string | null)[] = [];
+  const lookupCalls: string[][] = [];
+  const lookupAnswers = new Map<string, object>();
+  let pendingFailureCursor: string | null = null;
+  let lookupStatus = 200;
   let listId: string;
   let publicKey: string;
 
@@ -330,14 +348,54 @@ describe('organization deletion with PostgreSQL and NATS', () => {
 
     exportServer = createServer((incoming: IncomingMessage, response: ServerResponse) => {
       const url = new URL(incoming.url ?? '/', 'http://localhost');
-      if (url.pathname !== '/internal/v1/deleted-organizations') {
-        response.writeHead(404).end();
+      if (url.pathname === '/internal/v1/deleted-organizations') {
+        const cursor = url.searchParams.get('cursor');
+        exportCalls.push({ cursor, authorization: incoming.headers.authorization });
+        const page = exportPages.get(cursor ?? '') ?? { items: [], nextCursor: null };
+        response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(page));
         return;
       }
-      const cursor = url.searchParams.get('cursor');
-      exportCalls.push({ cursor, authorization: incoming.headers.authorization });
-      const page = exportPages.get(cursor ?? '') ?? { items: [], nextCursor: null };
-      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(page));
+      if (url.pathname === '/internal/v1/pending-organization-deletions') {
+        const cursor = url.searchParams.get('cursor');
+        pendingCalls.push(cursor);
+        if (cursor !== null && cursor === pendingFailureCursor) {
+          response.writeHead(503).end();
+          return;
+        }
+        const page = pendingPages.get(cursor ?? '') ?? { items: [], nextCursor: null };
+        response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(page));
+        return;
+      }
+      if (
+        url.pathname === '/internal/v1/organization-deletion-states/lookup' &&
+        incoming.method === 'POST'
+      ) {
+        let body = '';
+        incoming.setEncoding('utf8');
+        incoming.on('data', (chunk: string) => {
+          body += chunk;
+        });
+        incoming.on('end', () => {
+          const parsed = JSON.parse(body) as { organizationIds: string[] };
+          lookupCalls.push(parsed.organizationIds);
+          if (lookupStatus !== 200) {
+            response.writeHead(lookupStatus).end();
+            return;
+          }
+          const items: object[] = [];
+          const unknown: string[] = [];
+          for (const id of parsed.organizationIds) {
+            const item = lookupAnswers.get(id);
+            if (item === undefined) unknown.push(id);
+            else items.push(item);
+          }
+          response
+            .writeHead(200, { 'content-type': 'application/json' })
+            .end(JSON.stringify({ items, unknown }));
+        });
+        return;
+      }
+      response.writeHead(404).end();
     });
     await new Promise<void>((done) => exportServer?.listen(0, '127.0.0.1', done));
     const { port } = exportServer.address() as AddressInfo;
@@ -385,6 +443,11 @@ describe('organization deletion with PostgreSQL and NATS', () => {
       logDestination: { write: (): void => undefined },
     });
     await app.init();
+    // The cases drive the recovery themselves: a scheduled run would overlap them.
+    await app
+      .get(JobScheduler)
+      .unschedule(RECOVER_DELETED_ORGANIZATIONS_QUEUE, { key: 'every-ten-minutes' });
+    await query('delete from pgboss.job where name = $1', [RECOVER_DELETED_ORGANIZATIONS_QUEUE]);
     mirrorCurrentMembership(app);
     signer = await InternalTokenSigner.create({
       issuer: 'api-gateway',
@@ -794,10 +857,12 @@ describe('organization deletion with PostgreSQL and NATS', () => {
       exportPages.set('after-first', { items: [], nextCursor: null });
       const recover = app.get(RecoverDeletedOrganizations);
 
-      await expect(recover.execute()).resolves.toEqual({
+      // A full scan: the tombstones, then the reconciliation of the stops left by earlier cases.
+      await expect(recover.execute()).resolves.toMatchObject({
         outcome: 'recovered',
-        pages: 2,
         recorded: 1,
+        released: [],
+        reconciliationUnavailable: false,
       });
       await erased(recoveredOrganization);
       expect(await query('select cursor from organization_deletion_recovery')).toEqual([
@@ -809,10 +874,11 @@ describe('organization deletion with PostgreSQL and NATS', () => {
       }
 
       exportCalls.length = 0;
-      await expect(recover.execute()).resolves.toEqual({
+      await expect(recover.execute()).resolves.toMatchObject({
         outcome: 'recovered',
         pages: 1,
         recorded: 0,
+        released: [],
       });
       expect(exportCalls.map((call) => call.cursor)).toEqual(['after-first']);
       const token = exportCalls[0]?.authorization?.replace(/^Bearer /u, '') ?? '';
@@ -820,6 +886,305 @@ describe('organization deletion with PostgreSQL and NATS', () => {
         Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8'),
       ) as { iss?: string; aud?: string };
       expect(claims).toMatchObject({ iss: 'task-service', aud: 'organization-service' });
+    });
+
+    /** Starts a new full scan and resets the fake organization-service reads. */
+    async function resetScan(): Promise<void> {
+      await query(`update organization_deletion_recovery set cursor = null, full_scan_started_at = null,
+        last_full_scan_at = now() - interval '2 days', reconciliation_phase = null, reconciliation_cursor = null`);
+      exportPages.clear();
+      pendingPages.clear();
+      pendingCalls.length = 0;
+      lookupCalls.length = 0;
+      lookupAnswers.clear();
+      pendingFailureCursor = null;
+      lookupStatus = 200;
+    }
+
+    /** Reads one persisted deletion state. */
+    async function state(org: string) {
+      const [row] = await query<{
+        applied_sequence: number;
+        intake_stopped: boolean;
+        stop_delete_at: Date | null;
+        deleted_at: Date | null;
+        final_deletion_observed: boolean;
+        final_sequence: number | null;
+      }>(
+        `select applied_sequence, intake_stopped, stop_delete_at, deleted_at, final_deletion_observed, final_sequence
+         from organization_deletions where organization_id = $1`,
+        [org],
+      );
+      if (row === undefined) throw new Error('Missing deletion state');
+      return row;
+    }
+
+    it('resumes all pending pages before confirming unlisted stops', async () => {
+      if (app === undefined) throw new Error('Application did not start');
+      await resetScan();
+      await deliver(...deletionEvent('scheduled', missedCancellationOrganization, 1));
+      pendingPages.set('', {
+        items: [
+          {
+            organizationId: recentlyDueOrganization,
+            deletionSequence: 4,
+            deletionId,
+            deleteAt: '2027-01-01T10:00:00Z',
+          },
+        ],
+        nextCursor: 'page-2',
+      });
+      pendingPages.set('page-2', { items: [], nextCursor: null });
+      pendingFailureCursor = 'page-2';
+      lookupAnswers.set(missedCancellationOrganization, {
+        organizationId: missedCancellationOrganization,
+        status: 'active',
+        deletionSequence: 2,
+        pendingDeletion: null,
+      });
+      const recover = app.get(RecoverDeletedOrganizations);
+      await expect(recover.execute()).resolves.toMatchObject({ reconciliationUnavailable: true });
+      expect(lookupCalls).toEqual([]);
+      expect(await state(missedCancellationOrganization)).toMatchObject({
+        intake_stopped: true,
+        applied_sequence: 1,
+      });
+      expect(await state(recentlyDueOrganization)).toMatchObject({
+        intake_stopped: true,
+        applied_sequence: 4,
+      });
+      expect(
+        await query(
+          'select reconciliation_phase, reconciliation_cursor from organization_deletion_recovery',
+        ),
+      ).toEqual([{ reconciliation_phase: 'pending', reconciliation_cursor: 'page-2' }]);
+      // The listed scheduling makes a late cancellation of an older deletion stale.
+      await deliver(...deletionEvent('cancelled', recentlyDueOrganization, 3));
+      expect(await state(recentlyDueOrganization)).toMatchObject({
+        intake_stopped: true,
+        applied_sequence: 4,
+      });
+      pendingFailureCursor = null;
+      await expect(recover.execute()).resolves.toMatchObject({
+        released: [missedCancellationOrganization],
+        reconciliationUnavailable: false,
+      });
+      expect(pendingCalls).toEqual([null, 'page-2', 'page-2']);
+      expect(lookupCalls.flat()).toContain(missedCancellationOrganization);
+      expect(lookupCalls.flat()).not.toContain(recentlyDueOrganization);
+      expect(await state(missedCancellationOrganization)).toMatchObject({
+        intake_stopped: false,
+        applied_sequence: 2,
+        stop_delete_at: null,
+      });
+    });
+
+    it('applies each authoritative lookup and leaves unknown and older answers stopped', async () => {
+      if (app === undefined) throw new Error('Application did not start');
+      await resetScan();
+      const pendingNew = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e91';
+      const pendingOld = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e92';
+      const activeOld = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e93';
+      const unknown = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e94';
+      const fenced = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e95';
+      for (const org of [
+        staleDeadlineOrganization,
+        pendingNew,
+        pendingOld,
+        activeOld,
+        unknown,
+        fenced,
+      ]) {
+        await deliver(...deletionEvent('scheduled', org, 3));
+      }
+      await query(
+        'update organization_deletions set stop_delete_at = null, stop_sequence = null where organization_id = $1',
+        [staleDeadlineOrganization],
+      );
+      lookupAnswers.set(staleDeadlineOrganization, {
+        organizationId: staleDeadlineOrganization,
+        status: 'active',
+        deletionSequence: 3,
+        pendingDeletion: null,
+      });
+      lookupAnswers.set(pendingNew, {
+        organizationId: pendingNew,
+        status: 'pending-deletion',
+        deletionSequence: 5,
+        pendingDeletion: { deletionId, deleteAt: '2027-01-01T10:00:00Z' },
+      });
+      lookupAnswers.set(pendingOld, {
+        organizationId: pendingOld,
+        status: 'pending-deletion',
+        deletionSequence: 2,
+        pendingDeletion: { deletionId, deleteAt: '2027-01-01T10:00:00Z' },
+      });
+      lookupAnswers.set(activeOld, {
+        organizationId: activeOld,
+        status: 'active',
+        deletionSequence: 2,
+        pendingDeletion: null,
+      });
+      lookupAnswers.set(fenced, {
+        organizationId: fenced,
+        status: 'deleted',
+        deletionSequence: null,
+        pendingDeletion: null,
+      });
+      await app.get(RecoverDeletedOrganizations).execute();
+      expect(await state(staleDeadlineOrganization)).toMatchObject({
+        intake_stopped: false,
+        applied_sequence: 3,
+      });
+      expect(await state(pendingNew)).toMatchObject({
+        intake_stopped: true,
+        applied_sequence: 5,
+        stop_delete_at: new Date('2027-01-01T10:00:00Z'),
+      });
+      expect(await state(pendingOld)).toMatchObject({ intake_stopped: true, applied_sequence: 3 });
+      expect(await state(activeOld)).toMatchObject({ intake_stopped: true, applied_sequence: 3 });
+      expect(await state(unknown)).toMatchObject({
+        intake_stopped: true,
+        applied_sequence: 3,
+        final_deletion_observed: false,
+      });
+      expect(await state(fenced)).toMatchObject({
+        intake_stopped: true,
+        final_deletion_observed: true,
+        final_sequence: null,
+        deleted_at: null,
+      });
+      await deliver(...deletionEvent('cancelled', fenced, 20));
+      expect(await state(fenced)).toMatchObject({
+        intake_stopped: true,
+        applied_sequence: 3,
+        deleted_at: null,
+      });
+      await deliver(...deletionEvent('deleted', fenced, 4));
+      await erased(fenced);
+      const deleted = await state(fenced);
+      expect(deleted).toMatchObject({
+        intake_stopped: true,
+        final_deletion_observed: true,
+        final_sequence: 4,
+      });
+      expect(deleted.deleted_at).toBeInstanceOf(Date);
+    });
+
+    it('retains stops and retries when the lookup endpoint is unavailable', async () => {
+      if (app === undefined) throw new Error('Application did not start');
+      await resetScan();
+      const unavailable = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e96';
+      await deliver(
+        ...deletionEvent('scheduled', unavailable, 1, new Date(Date.now() - 3 * dayMs)),
+      );
+      // 404: a release of organization-service that does not serve the lookup yet; 503: unavailable.
+      for (const status of [404, 503]) {
+        lookupStatus = status;
+        await expect(app.get(RecoverDeletedOrganizations).execute()).resolves.toMatchObject({
+          released: [],
+          reconciliationUnavailable: true,
+        });
+        expect(await state(unavailable)).toMatchObject({
+          intake_stopped: true,
+          applied_sequence: 1,
+          final_deletion_observed: false,
+        });
+        expect(
+          await query(
+            'select reconciliation_phase, reconciliation_cursor from organization_deletion_recovery',
+          ),
+        ).toEqual([{ reconciliation_phase: 'lookup', reconciliation_cursor: null }]);
+      }
+      lookupStatus = 200;
+      lookupAnswers.set(unavailable, {
+        organizationId: unavailable,
+        status: 'active',
+        deletionSequence: 2,
+        pendingDeletion: null,
+      });
+      await app.get(RecoverDeletedOrganizations).execute();
+      expect(await state(unavailable)).toMatchObject({
+        intake_stopped: false,
+        applied_sequence: 2,
+      });
+    });
+
+    it('finishes a full scan begun more than a day ago from its checkpoint instead of restarting it', async () => {
+      if (app === undefined) throw new Error('Application did not start');
+      await resetScan();
+      const longScan = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e98';
+      await deliver(...deletionEvent('scheduled', longScan, 2));
+      const [started] = await query<{ started: Date }>(
+        `update organization_deletion_recovery
+            set full_scan_started_at = now() - interval '3 days', reconciliation_phase = 'pending',
+                reconciliation_cursor = 'resumed-page'
+         returning full_scan_started_at as started`,
+      );
+      pendingPages.set('resumed-page', { items: [], nextCursor: null });
+      lookupAnswers.set(longScan, {
+        organizationId: longScan,
+        status: 'active',
+        deletionSequence: 3,
+        pendingDeletion: null,
+      });
+
+      await expect(app.get(RecoverDeletedOrganizations).execute()).resolves.toMatchObject({
+        released: [longScan],
+        reconciliationUnavailable: false,
+      });
+      expect(pendingCalls).toEqual(['resumed-page']);
+      expect(
+        await query(
+          `select full_scan_started_at, last_full_scan_at, reconciliation_phase
+             from organization_deletion_recovery`,
+        ),
+      ).toEqual([
+        {
+          full_scan_started_at: null,
+          last_full_scan_at: started?.started,
+          reconciliation_phase: null,
+        },
+      ]);
+    });
+
+    it('loads what the previous release writes, and writes only rows that release loads', async () => {
+      if (app === undefined) throw new Error('Application did not start');
+      await resetScan();
+      const previous = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e97';
+      await deliver(...deletionEvent('scheduled', previous, 4));
+      // The previous release cancels without clearing the deadline of the stop.
+      await query(
+        'update organization_deletions set applied_sequence = 5, intake_stopped = false where organization_id = $1',
+        [previous],
+      );
+      // It only moves the cursor of the recovery row, during a reconciliation in progress too.
+      await query(`update organization_deletion_recovery set cursor = 'previous-release',
+        full_scan_started_at = now(), reconciliation_phase = 'lookup'`);
+
+      await deliver(...deletionEvent('scheduled', previous, 6));
+      expect(await state(previous)).toMatchObject({ applied_sequence: 6, intake_stopped: true });
+      lookupAnswers.set(previous, {
+        organizationId: previous,
+        status: 'active',
+        deletionSequence: 7,
+        pendingDeletion: null,
+      });
+      await expect(app.get(RecoverDeletedOrganizations).execute()).resolves.toMatchObject({
+        released: [previous],
+      });
+      expect(await state(previous)).toMatchObject({
+        applied_sequence: 7,
+        intake_stopped: false,
+        stop_delete_at: null,
+      });
+
+      // Every row keeps the invariants the previous release checks when it loads a state.
+      expect(
+        await query(`select organization_id from organization_deletions
+          where applied_sequence < 0 or (deleted_at is not null and not intake_stopped)
+             or (erased_at is not null and deleted_at is null)`),
+      ).toEqual([]);
     });
   });
 });

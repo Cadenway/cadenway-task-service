@@ -22,5 +22,23 @@ export interface OrganizationDeletionRepository {
 
   /** Writes a state read with `lock`. */
   save(state: OrganizationDeletion): Promise<void>;
+
+  /**
+   * Records that the pending-deletion export of the full scan started at `scanStartedAt` listed
+   * the organization, whose row `lock` holds.
+   */
+  markListedAsPending(organizationId: string, scanStartedAt: Date): Promise<void>;
+
+  /**
+   * Lists, in a system transaction, up to `limit` organizations after `after` (by ascending id)
+   * whose intake is stopped without tombstone nor terminal fence and that the pending-deletion
+   * export of the full scan started at `scanStartedAt` did not list, a stop without a recorded
+   * `deleteAt` included.
+   */
+  listUnlistedStops(
+    scanStartedAt: Date,
+    after: string | null,
+    limit: number,
+  ): Promise<readonly string[]>;
   // #endregion
 }

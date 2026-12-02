@@ -22,7 +22,14 @@ function recovery(enabled: boolean) {
     unschedule: vi.fn().mockResolvedValue(undefined),
   };
   const recover = {
-    execute: vi.fn().mockResolvedValue({ outcome: 'recovered', pages: 1, recorded: 0 }),
+    execute: vi.fn().mockResolvedValue({
+      outcome: 'recovered',
+      pages: 1,
+      recorded: 0,
+      released: [],
+      unknown: [],
+      reconciliationUnavailable: false,
+    }),
   };
   const handler = new RecoverDeletedOrganizationsHandler(
     workers,

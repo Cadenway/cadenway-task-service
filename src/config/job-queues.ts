@@ -97,7 +97,8 @@ export const ERASE_ORGANIZATION_QUEUE: string = 'task.erase-organization';
 /**
  * System-only queue of the recovery of missed deletions: every ten minutes, while
  * `TASK_ORGANIZATION_DELETION_ENABLED` is on, it pages the tombstone export of
- * organization-service from the stored cursor and records each organization it lists as deleted.
+ * organization-service from the stored cursor and records each organization it lists as deleted;
+ * once a day it also reconciles the intake stops with the pending deletions of organization-service.
  */
 export const RECOVER_DELETED_ORGANIZATIONS_QUEUE: string = 'task.recover-deleted-organizations';
 

@@ -13,8 +13,9 @@ deletion events" and "Rollout of the deletion"):
   the sequence applied), after which every event of it is dropped;
 - the erasure of every tenant table of a deleted organization, in resumable batches, without any
   event (no `task.purged.v1`);
-- the recovery of missed deletions from `GET /internal/v1/deleted-organizations` of
-  organization-service;
+- the recovery of missed deletions from `GET /internal/v1/deleted-organizations` and reconciliation
+  of intake stops through `GET /internal/v1/pending-organization-deletions` and
+  `POST /internal/v1/organization-deletion-states/lookup` of organization-service;
 - `GET /internal/v1/organizations/current/counts`, the spaces and tasks the deletion removes.
 
 It does not cut the access during the grace period: organization-service's membership proof
@@ -62,11 +63,21 @@ worker, so the offline membership rebuild imports it too.
 ## Owned tables
 
 - `organization_deletions`, keyed by `organization_id`, with forced row-level security: the
-  highest `applied_sequence`, `intake_stopped`, the tombstone `deleted_at` and the end of the
-  erasure `erased_at`. A tombstone always stops the intake and is never removed. The recovery
-  writes it in a system transaction.
-- `organization_deletion_recovery`, one row without organization: the opaque cursor of the next
-  page of the tombstone export.
+  highest `applied_sequence`, `intake_stopped`, the `deleteAt` of the scheduling that stopped the
+  intake with its sequence (`stop_delete_at`, `stop_sequence`, read only while the intake is
+  stopped without tombstone and `stop_sequence` equals `applied_sequence`), the terminal fence of a
+  final deletion known before its tombstone (`final_deletion_observed`, `final_sequence`), the start
+  of the full scan whose pending-deletion export last listed the organization
+  (`pending_scan_started_at`), the tombstone `deleted_at` and the end of the erasure `erased_at`
+  (the stop, fence and scan columns come from migration `0028`). A tombstone always stops the
+  intake and is never removed. The recovery writes it in a system transaction. The partial
+  index of the open stops (`organization_deletions_open_stop_index`) is built concurrently by the
+  migrator after the migrations.
+- `organization_deletion_recovery`, one row without organization: the opaque cursor of the page to
+  read in the tombstone export (null for the first page), the start of the full scan in progress
+  (`full_scan_started_at`), the step of its reconciliation (`reconciliation_phase`, `pending` or
+  `lookup`) with that step's cursor (`reconciliation_cursor`), and the start of the last full scan
+  that finished its reconciliation (`last_full_scan_at`).
 
 The erasure also removes the rows of the organization from every other tenant table, listed in
 `SqlOrganizationDataEraser.order`, and its waiting jobs from `pgboss.job`. It keeps
@@ -94,11 +105,11 @@ None. The erasure emits no event per erased item.
 
 Only while `TASK_ORGANIZATION_DELETION_ENABLED` is `true` (default `false`).
 
-| Event                                | Durable consumer                                | Effect                                             |
-| ------------------------------------ | ----------------------------------------------- | -------------------------------------------------- |
-| `organization.deletion-scheduled.v1` | `task-service__organization-deletion-scheduled` | Stops the intake when its sequence is newer        |
-| `organization.deletion-cancelled.v1` | `task-service__organization-deletion-cancelled` | Starts the intake again when its sequence is newer |
-| `organization.deleted.v1`            | `task-service__organization-deleted`            | Records the tombstone and enqueues the erasure     |
+| Event                                | Durable consumer                                | Effect                                                            |
+| ------------------------------------ | ----------------------------------------------- | ----------------------------------------------------------------- |
+| `organization.deletion-scheduled.v1` | `task-service__organization-deletion-scheduled` | Stops the intake when its sequence is newer, unless fenced        |
+| `organization.deletion-cancelled.v1` | `task-service__organization-deletion-cancelled` | Starts the intake again when its sequence is newer, unless fenced |
+| `organization.deleted.v1`            | `task-service__organization-deleted`            | Records the tombstone and enqueues the erasure                    |
 
 The NATS grants of the `task` user each consumer needs, in cadenway-ops and `compose.dev.yaml`:
 `$JS.API.CONSUMER.CREATE.EVENTS.task-service__<handler>.evt.<event>`,
@@ -113,6 +124,13 @@ deletion is still caught by the recovery.
 - A scheduling or a cancellation changes the state only when its `deletionSequence` is greater
   than the highest applied; the final deletion wins whatever was applied; after the tombstone
   every deletion event and member event of the organization changes nothing.
+- The terminal fence drops every later scheduling and cancellation, whatever its sequence. It is
+  not the tombstone: `organization.deleted.v1` and the tombstone export still record the tombstone
+  and enqueue the erasure.
+- A stop is released only by a lookup answer `active` (no pending deletion) whose sequence is at
+  least the applied one, which it records as the cancellation. Absence from the pending-deletion
+  export, an error, `404`, `503` or an `unknown` answer never releases it; a stop recorded without
+  its `deleteAt` is reconciled like any other.
 - Nothing is erased without the tombstone: an erasure job of an organization that is not deleted
   ends at once.
 - The erasure removes tasks leaves first (no child, no archive member) and the rows that reference
@@ -132,12 +150,22 @@ deletion is still caught by the recovery.
   rolls back alone and the retry resumes. A dead letter of
   `task.erase-organization.dead-letter` is requeued as the other queues' dead letters are
   (`deletion-lifecycle` MODULE.md); running it again is harmless.
-- `task.recover-deleted-organizations`, every ten minutes in UTC while enabled, reads the stored
-  cursor, fetches up to 20 pages of 100 tombstones outside any transaction with the system actor
-  `task-service`, and records each page in one system transaction (tombstone, erasure job, then
-  the cursor of the next page). The last page ends with `nextCursor: null`, so the next run reads
-  it again from the stored cursor, harmlessly. Without the origin and the signing key of
-  organization-service it reads nothing.
+- `task.recover-deleted-organizations` makes at most 20 remote reads per run (tombstone pages,
+  pending-deletion pages, lookups), all outside transactions. It first reads the tombstone export
+  from its cursor to the last page, recording each tombstone with its erasure job and the cursor in
+  one transaction per page. A daily full scan reads the tombstones from the first page, then
+  reconciles the stops ("Reconciliation of the stops" of `asyncapi/organization-service.yaml`):
+  step 1 pages the pending-deletion export to `nextCursor: null`, applying each newer scheduling
+  and stamping each listed organization with the scan start, in one transaction per page with the
+  position; step 2, only after the last page, looks up the stops without tombstone nor fence that
+  the scan did not stamp, 100 at a time, and applies each answer in its own transaction to the row
+  locked then (`OrganizationDeletion.reconcile`), so an event committed meanwhile wins. A failed
+  reconciliation read keeps every stop and the position; the next run reads the tombstones, then
+  retries it. A full scan is never restarted for its age: it resumes from its checkpoint until it
+  finishes, and the next one, due a day after its start, then starts at once. Each position
+  update checks, under the recovery lock, that the stored position is the one the run last saw,
+  and fails the run otherwise. Each release, `unknown` answer and deferred reconciliation is logged
+  as a warning. Without the origin and signing key of organization-service it reads nothing.
 
 ## Decisions
 
@@ -146,5 +174,19 @@ deletion is still caught by the recovery.
   to emit, and one ordered list keeps the foreign key order and the coverage check in one place.
 - `organization_members` goes last, so the copy of the memberships disappears only once nothing
   else is left; the tombstone then keeps late member events out.
+- `stop_delete_at` and `stop_sequence` have no database check tying them to `intake_stopped`: the
+  previous version, during a rolling deployment or after a rollback, cancels, schedules again or
+  deletes without clearing them, so the mapper reads the deadline only while the intake is stopped
+  without tombstone by the scheduling that wrote it.
+- Stops the pending-deletion export listed are stamped on their row (`pending_scan_started_at`)
+  rather than kept in memory or in a list: a full scan spans runs, and step 2 pages the unstamped
+  stops by organization on the partial index of the open stops.
+- The terminal fence is recorded on the state row rather than as a tombstone: the `deleted` answer
+  carries no final-deletion data, and the tombstone is what triggers the erasure.
+- The terminal fence is only safe once no replica of the previous release runs: that release
+  ignores it and would apply a late cancellation after a `deleted` lookup answer. No deletion event,
+  stop or fence exists before organization-service switches `ORGANIZATION_DELETION_ENABLED`
+  on, and it does so only after every consumer runs this release (`docs/development.md`,
+  "Organization deletion"); from then on, this release is the minimum rollback target.
 - The switch gates the consumers and the recovery only. The counts route, the intake check and the
   erasure worker are always on: without tombstones they change nothing.

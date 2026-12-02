@@ -10,6 +10,7 @@ import { ApplyOrganizationDeletionEvent } from '../../../../application/use-case
 import { EraseOrganization } from '../../../../application/use-cases/commands/erasure/erase-organization/erase-organization.use-case.js';
 import { RecoverDeletedOrganizations } from '../../../../application/use-cases/commands/recovery/recover-deleted-organizations/recover-deleted-organizations.use-case.js';
 import { GetOrganizationContentCounts } from '../../../../application/use-cases/queries/counts/get-organization-content-counts/get-organization-content-counts.use-case.js';
+import { OrganizationDeletionStatesAdapter } from '../../../../infrastructure/adapters/organization/organization-deletion-states.adapter.js';
 import { OrganizationDeletedOrganizations } from '../../../../infrastructure/adapters/organization/organization-deleted-organizations.adapter.js';
 import { SqlOrganizationContentCounter } from '../../../../infrastructure/persistence/drizzle/repositories/counts/sql-organization-content-counter.repository.js';
 import { SqlOrganizationDataEraser } from '../../../../infrastructure/persistence/drizzle/repositories/erasure/sql-organization-data-eraser.repository.js';
@@ -67,6 +68,8 @@ export const organizationDeletionProviders: readonly FactoryProvider[] = [
       return new RecoverDeletedOrganizations(
         work,
         new OrganizationDeletedOrganizations(connection),
+        new OrganizationDeletionStatesAdapter(connection),
+        () => new Date(),
       );
     },
   },

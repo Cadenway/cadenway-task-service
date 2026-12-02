@@ -141,9 +141,9 @@ const publicTables = [
  * deletion of lists and spaces, then the trash root snapshot, collaboration, planning and the
  * task library, P3c-1 capabilities, goals, sprint reporting history, intake, delivery decisions
  * Git activity attribution, membership-scoped grants, bulk receipt scopes, template provenance, the
- * trash child index, outbox leases and the organization deletions.
+ * trash child index, outbox leases, the organization deletions and the reconciliation of their stops.
  */
-const appliedMigrations = 28;
+const appliedMigrations = 29;
 
 /**
  * Runs `docker compose` on the throwaway project.
@@ -1069,6 +1069,18 @@ describe('task-service wiring', () => {
       { tablename: 'tasks', policyname: 'tasks_organization_isolation' },
       { tablename: 'trash_entries', policyname: 'trash_entries_organization_isolation' },
     ]);
+  });
+
+  it('builds the open stop index of the organization deletions after the migration transaction', async () => {
+    const indexes = await migrator.query<{ name: string; valid: boolean }>(
+      `select index_relation.relname as name, entry.indisvalid as valid
+         from pg_index as entry
+         join pg_class as index_relation on index_relation.oid = entry.indexrelid
+        where index_relation.relnamespace = 'public'::regnamespace
+          and index_relation.relname = 'organization_deletions_open_stop_index'`,
+    );
+
+    expect(indexes.rows).toEqual([{ name: 'organization_deletions_open_stop_index', valid: true }]);
   });
 
   it('installs partial indexes for draft expiry and terminal reservation cleanup', async () => {

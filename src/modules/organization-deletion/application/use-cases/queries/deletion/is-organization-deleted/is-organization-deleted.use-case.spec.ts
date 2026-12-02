@@ -21,7 +21,10 @@ describe('IsOrganizationDeleted and IsOrganizationIntakeStopped', () => {
 
   it('stop the intake during the grace period without a tombstone', async () => {
     const memory = deletionMemory();
-    const [, scheduled] = OrganizationDeletion.initial(atelierNord).schedule(1);
+    const [, scheduled] = OrganizationDeletion.initial(atelierNord).schedule(
+      1,
+      new Date('2027-01-31T10:00:00.000Z'),
+    );
     memory.states.set(atelierNord, scheduled.snapshot);
 
     await expect(
