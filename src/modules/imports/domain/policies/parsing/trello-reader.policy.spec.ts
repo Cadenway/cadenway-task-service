@@ -147,4 +147,38 @@ describe('readTrello: files that are not board exports', () => {
     expect(document.items[0]?.omittedComments).toBe(5_000);
     expect(document.items[0]?.comments[0]?.text).toBe('c0');
   });
+
+  it('spends the comment budget on kept cards only, whatever skipped cards come first', () => {
+    const comment = (card: string, index: number) => ({
+      type: 'commentCard',
+      date: '2026-11-10T08:00:00.000Z',
+      data: { text: `c${String(index)}`, card: { id: card } },
+    });
+    const document = read({
+      name: 'Produit',
+      lists: [
+        { id: 'l', name: 'À faire', pos: 1 },
+        { id: 'old', name: 'Archivée', closed: true, pos: 2 },
+      ],
+      cards: [
+        { id: 'archived', name: 'Archivée', idList: 'l', closed: true, pos: 1 },
+        { id: 'old-list', name: 'Liste archivée', idList: 'old', pos: 1 },
+        { id: 'nameless', name: ' ', idList: 'l', pos: 2 },
+        { id: 'kept', name: 'Gardée', idList: 'l', pos: 3 },
+      ],
+      actions: [
+        ...Array.from({ length: 20_000 }, (_, index) => comment('archived', index)),
+        ...Array.from({ length: 5_000 }, (_, index) => comment('old-list', index)),
+        ...Array.from({ length: 5_000 }, (_, index) => comment('nameless', index)),
+        ...Array.from({ length: 5_000 }, (_, index) => comment('absent', index)),
+        ...Array.from({ length: 3 }, (_, index) => comment('kept', index)),
+      ],
+    });
+    const kept = document.items.find((item) => item.name === 'Gardée');
+    expect(kept?.comments).toHaveLength(3);
+    expect(kept?.omittedComments).toBe(0);
+    expect(
+      document.items.filter((item) => item.skip !== null).map((item) => item.comments),
+    ).toEqual([[], [], []]);
+  });
 });

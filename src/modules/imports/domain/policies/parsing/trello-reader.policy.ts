@@ -131,7 +131,16 @@ export function readTrello(text: string, options: ImportReadingOptions): SourceR
     else groups.push(checklist);
   }
   // The comments are kept in place, per card, while the import has room for them (20,000);
-  // the others are only counted, before anything is sorted.
+  // the others are only counted, before anything is sorted. Only a card the import keeps spends
+  // that budget: the comments of an archived card, of a card of an archived list, of a card without
+  // a name or of a card the export does not hold are not read.
+  const eligible = new Set<string>();
+  for (const card of objectsOf(board.cards)) {
+    const id = textOf(card.id);
+    const list = lists.get(textOf(card.idList) ?? '');
+    const archived = card.closed === true || list?.closed === true;
+    if (id !== null && !archived && (textOf(card.name) ?? '').trim() !== '') eligible.add(id);
+  }
   const comments = new Map<string, { at: number; comment: SourceComment }[]>();
   const omittedComments = new Map<string, number>();
   let kept = 0;
@@ -140,7 +149,7 @@ export function readTrello(text: string, options: ImportReadingOptions): SourceR
     const data = objectOf(action.data);
     const card = textOf(objectOf(data?.card)?.id);
     const body = textOf(data?.text);
-    if (card === null || body === null) continue;
+    if (card === null || body === null || !eligible.has(card)) continue;
     if (kept === MAX_IMPORT_COMMENTS) {
       omittedComments.set(card, (omittedComments.get(card) ?? 0) + 1);
       continue;

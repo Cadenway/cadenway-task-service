@@ -224,3 +224,38 @@ describe('readTabular: a generic CSV file', () => {
     expect(fileListName('.csv')).toBe('Import');
   });
 });
+
+describe('readTabular: the comment budget of a Jira export', () => {
+  it('spends it on kept rows only, whatever skipped rows come first', () => {
+    const skipped = [
+      ...Array.from(
+        { length: 5_001 },
+        () => ',"10/Nov/26 9:15 AM;712020:ir;a","10/Nov/26 9:16 AM;712020:ir;b"',
+      ),
+      ...Array.from({ length: 5_001 }, () => 'Doublon,"10/Nov/26 9:15 AM;712020:ir;a","x;y;z",X1'),
+    ];
+    const text = [
+      'Summary,Comment,Comment,Issue id',
+      'Premier,,,X1',
+      ...skipped,
+      '"Ouvert"x,"10/Nov/26 9:15 AM;712020:ir;a",,X2',
+      'Gardée,"11/Nov/26 2:00 PM;712020:cm;Merci",,X3',
+    ].join('\n');
+    const document = read(text, jiraOptions);
+    const kept = document.items.find((item) => item.sourceId === 'X3');
+    expect(kept?.comments).toEqual([
+      {
+        author: { value: '712020:cm', displayName: null, email: null },
+        date: '2026-11-11',
+        text: 'Merci',
+      },
+    ]);
+    expect(kept?.omittedComments).toBe(0);
+    expect(document.items.filter((item) => item.skip !== null)).toHaveLength(10_003);
+    expect(
+      document.items
+        .filter((item) => item.skip !== null)
+        .every((item) => item.comments.length === 0),
+    ).toBe(true);
+  });
+});

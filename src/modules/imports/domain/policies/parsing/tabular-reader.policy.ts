@@ -171,13 +171,18 @@ export function readTabular(text: string, options: ImportReadingOptions): Source
     else if (sourceId !== null && seenIds.has(sourceId)) skip = 'duplicate-source-id';
     if (skip === null && sourceId !== null) seenIds.add(sourceId);
     const description = cells.one('description');
-    const comments = takeComments(
-      cells
-        .all('comment')
-        .map((cell) => readJiraComment(cell, options))
-        .filter((comment): comment is SourceComment => comment !== null),
-      commentBudget,
-    );
+    // Only a row the import keeps reads its comments and spends the budget of the import: a
+    // skipped row neither consumes it nor costs the parsing of its comment cells.
+    const comments =
+      skip === null
+        ? takeComments(
+            cells
+              .all('comment')
+              .map((cell) => readJiraComment(cell, options))
+              .filter((comment): comment is SourceComment => comment !== null),
+            commentBudget,
+          )
+        : { kept: [], omitted: 0 };
     return {
       sourceRef: reference ?? sourceId ?? '',
       line: row.line,
