@@ -217,9 +217,9 @@ describe('planImport: adversarial CSV rows', () => {
     });
   });
 
-  it('keeps the source references as found for the report to encode', () => {
+  it('keeps the source references as found, U+0000 aside, for the report to encode', () => {
     expect(plan.report[0]?.sourceRef).toBe('=HYPERLINK("https://example.com","clic")');
-    expect(plan.report[8]?.sourceRef).toBe("\u0000=cmd|' /C calc'!A0");
+    expect(plan.report[8]?.sourceRef).toBe("=cmd|' /C calc'!A0");
   });
 });
 

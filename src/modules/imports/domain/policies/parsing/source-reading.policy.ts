@@ -23,8 +23,11 @@ export function readSource(bytes: Uint8Array, options: ImportReadingOptions): So
   } catch {
     return { kind: 'failed', failure: 'file-unreadable' };
   }
+  // PostgreSQL text and jsonb cannot hold U+0000: the character is dropped from the whole file
+  // before anything is read (the Trello reader drops its JSON escapes from each string).
+  const clean = text.replaceAll('\u0000', '');
   const reading =
-    options.source === 'trello' ? readTrello(text, options) : readTabular(text, options);
+    options.source === 'trello' ? readTrello(clean, options) : readTabular(clean, options);
   if (reading.kind === 'failed') return reading;
   const { document } = reading;
   if (document.items.filter((item) => item.skip === null).length > MAX_IMPORT_TASKS) {

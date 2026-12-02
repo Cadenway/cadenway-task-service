@@ -26,9 +26,9 @@ function objectsOf(value: unknown): readonly JsonObject[] {
     : [];
 }
 
-/** A string member, or `null`. */
+/** A string member without U+0000, which PostgreSQL cannot store, or `null`. */
 function textOf(value: unknown): string | null {
-  return typeof value === 'string' ? value : null;
+  return typeof value === 'string' ? value.replaceAll('\u0000', '') : null;
 }
 
 /** A position member, `Infinity` when missing so unplaced cards come last. */

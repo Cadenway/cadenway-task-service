@@ -32,6 +32,18 @@ describe('readSource: encoding, dispatch and the bounds of an import', () => {
     });
   });
 
+  it('drops U+0000, which PostgreSQL cannot store, from CSV cells and Trello strings', () => {
+    expect(readSource(utf8('name\n\u0000=A\u0000'), options)).toMatchObject({
+      document: { items: [{ name: '=A' }] },
+    });
+    expect(
+      readSource(utf8('{"lists":[],"cards":[{"name":"B\\u0000C"}]}'), {
+        ...options,
+        source: 'trello',
+      }),
+    ).toMatchObject({ document: { items: [{ name: 'BC' }] } });
+  });
+
   it('dispatches a Trello board and a Jira export to their readers', () => {
     expect(
       readSource(utf8(JSON.stringify(PRODUIT_BOARD)), { ...options, source: 'trello' }).kind,
