@@ -4,17 +4,14 @@ import type { ImportAnalysis } from '../../value-objects/import/import-analysis.
 import type { ImportSpaceStatuses } from '../../value-objects/import/import-space-statuses.value-object.js';
 import type { SourceDocument } from '../../value-objects/import/source-document.value-object.js';
 import type { SourcePerson } from '../../value-objects/import/source-person.value-object.js';
+import { MAX_CHECKLIST_ITEMS, MAX_IMPORT_COMMENTS } from '../parsing/import-bounds.policy.js';
 import { resolveHierarchy } from './import-hierarchy.policy.js';
 import { suggestStatus } from './status-suggestion.policy.js';
 
 /** Distinct statuses and people the analysis lists at most (`ImportAnalysis`). */
 export const MAX_ANALYSIS_VALUES: number = 200;
 
-/** Comments of one import at most, the rest dropped (`comment-limit`, "Bounds"). */
-export const MAX_IMPORT_COMMENTS: number = 20_000;
-
-/** Items of a checklist at most (`checklist-limit`). */
-export const MAX_CHECKLIST_ITEMS: number = 100;
+export { MAX_CHECKLIST_ITEMS, MAX_IMPORT_COMMENTS } from '../parsing/import-bounds.policy.js';
 
 /** A tally of one distinct value, in order of first appearance. */
 interface Tally {

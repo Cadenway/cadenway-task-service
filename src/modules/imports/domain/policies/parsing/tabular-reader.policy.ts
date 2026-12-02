@@ -8,6 +8,7 @@ import type { SourceList } from '../../value-objects/import/source-list.value-ob
 import type { SourcePerson } from '../../value-objects/import/source-person.value-object.js';
 import type { SourceReading } from '../../value-objects/import/source-reading.value-object.js';
 import { detectDelimiter, readCsv } from './csv-reader.policy.js';
+import { MAX_IMPORT_COMMENTS, takeComments } from './import-bounds.policy.js';
 import { isAttachmentHeader, recognizeFields } from './header-recognition.policy.js';
 import { readDateCell, readEstimateCell, splitValues } from './import-cell.policy.js';
 import { boundedCell, looksLikeEmail } from './import-text.policy.js';
@@ -111,9 +112,9 @@ function readAssignees(cells: RowCells, options: ImportReadingOptions): readonly
  */
 export function readTabular(text: string, options: ImportReadingOptions): SourceReading {
   const source = options.source === 'jira' ? 'jira' : 'csv';
-  const rows = readCsv(text, detectDelimiter(text));
-  if (rows === null) return { kind: 'failed', failure: 'file-unreadable' };
-  const [header, ...data] = rows;
+  const reading = readCsv(text, detectDelimiter(text));
+  if (reading.kind === 'failed') return reading;
+  const [header, ...data] = reading.rows;
   if (header === undefined || header.cells.every((cell) => cell.trim() === '')) {
     return { kind: 'failed', failure: 'format-unrecognized' };
   }
@@ -157,6 +158,7 @@ export function readTabular(text: string, options: ImportReadingOptions): Source
 
   const defaultList = fileListName(options.fileName);
   const seenIds = new Set<string>();
+  const commentBudget = { remaining: MAX_IMPORT_COMMENTS };
   const items: SourceItem[] = data.map((row): SourceItem => {
     const cells = new RowCells(row.cells, fields);
     const sourceId = boundedCell(cells.one('sourceId'), MAX_VALUE_LENGTH);
@@ -169,6 +171,13 @@ export function readTabular(text: string, options: ImportReadingOptions): Source
     else if (sourceId !== null && seenIds.has(sourceId)) skip = 'duplicate-source-id';
     if (skip === null && sourceId !== null) seenIds.add(sourceId);
     const description = cells.one('description');
+    const comments = takeComments(
+      cells
+        .all('comment')
+        .map((cell) => readJiraComment(cell, options))
+        .filter((comment): comment is SourceComment => comment !== null),
+      commentBudget,
+    );
     return {
       sourceRef: reference ?? sourceId ?? '',
       line: row.line,
@@ -187,10 +196,8 @@ export function readTabular(text: string, options: ImportReadingOptions): Source
       startDate: readDateCell(cells.one('startDate'), options.dateOrder, options.timeZone),
       estimateMinutes: readEstimateCell(cells.one('estimate'), source),
       checklist: [],
-      comments: cells
-        .all('comment')
-        .map((cell) => readJiraComment(cell, options))
-        .filter((comment): comment is SourceComment => comment !== null),
+      comments: comments.kept,
+      omittedComments: comments.omitted,
       attachmentCount: attachmentColumns.filter((index) => (row.cells[index] ?? '').trim() !== '')
         .length,
       skip,

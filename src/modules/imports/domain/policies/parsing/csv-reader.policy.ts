@@ -1,8 +1,21 @@
+import type { CsvReading } from '../../value-objects/import/csv-reading.value-object.js';
 import type { CsvRow } from '../../value-objects/import/csv-row.value-object.js';
-import { codePointLength } from './import-text.policy.js';
 
 /** Characters of a cell at most ("rows of up to 50,000 characters per cell", "Generic CSV"). */
 export const MAX_CELL_LENGTH: number = 50_000;
+
+/**
+ * Cells of a record the reader keeps: one more than the 100 columns of an import, so a header
+ * beyond the bound still fails with `column-limit-exceeded` and a longer row is malformed.
+ */
+export const MAX_RECORD_CELLS: number = 101;
+
+/**
+ * Records of a file at most, the header aside, skipped rows included: four times the 5,000 tasks
+ * and subtasks of an import, so a file of nameless or malformed rows cannot make the reader hold
+ * more than that before it fails with `task-limit-exceeded`.
+ */
+export const MAX_SOURCE_RECORDS: number = 20_000;
 
 /** The delimiters a CSV file may use, in the order a tie is broken. */
 const DELIMITERS: readonly string[] = [',', ';', '\t'];
@@ -34,7 +47,7 @@ export function detectDelimiter(text: string): string {
 /** The state of the record being read. */
 interface Pending {
   // #region Properties
-  /** Cells completed so far. */
+  /** Cells completed so far, `MAX_RECORD_CELLS` at most. */
   cells: string[];
 
   /** Whether one of them does not parse. */
@@ -51,36 +64,53 @@ interface Pending {
  * are skipped. A record whose cell does not parse is kept and marked `malformed`, so the import
  * skips that row only (`row-malformed`).
  *
- * @returns The records, the header first, or `null` when a quote is never closed: the file does
- * not parse (`file-unreadable`).
+ * The bounds hold while reading, so a large file of small rows never becomes a large document: a
+ * cell stops growing past 50,000 code points (the row is malformed), a record keeps
+ * `MAX_RECORD_CELLS` cells (the row is malformed when it had more), and the reading stops at the
+ * first record beyond `maxRecords` after the header.
+ *
+ * @returns The records, the header first; or `file-unreadable` when a quote is never closed, and
+ * `task-limit-exceeded` beyond `maxRecords`.
  */
-export function readCsv(text: string, delimiter: string): readonly CsvRow[] | null {
+export function readCsv(
+  text: string,
+  delimiter: string,
+  maxRecords: number = MAX_SOURCE_RECORDS,
+): CsvReading {
   const rows: CsvRow[] = [];
   let pending: Pending = { cells: [], malformed: false, quoted: false };
   let cell = '';
+  let cellPoints = 0;
   let inQuotes = false;
   let cellQuoted = false;
   let afterQuote = false;
   let line = 1;
   let recordLine = 1;
 
+  const append = (character: string): void => {
+    // A trailing surrogate completes the code point its leading surrogate started.
+    const unit = character.charCodeAt(0);
+    if (unit < 0xdc00 || unit > 0xdfff) cellPoints += 1;
+    if (cellPoints > MAX_CELL_LENGTH) pending.malformed = true;
+    else cell += character;
+  };
   const endCell = (): void => {
-    if (cell.length > MAX_CELL_LENGTH && codePointLength(cell) > MAX_CELL_LENGTH) {
-      pending.malformed = true;
-    }
-    pending.cells.push(cell);
+    if (pending.cells.length < MAX_RECORD_CELLS) pending.cells.push(cell);
+    else if (cell !== '' || cellQuoted) pending.malformed = true;
     pending.quoted ||= cellQuoted;
     cell = '';
+    cellPoints = 0;
     cellQuoted = false;
     afterQuote = false;
   };
-  const endRecord = (): void => {
+  const endRecord = (): boolean => {
     endCell();
     const blank = !pending.quoted && pending.cells.length === 1 && pending.cells[0] === '';
     if (!blank) {
       rows.push({ line: recordLine, cells: pending.cells, malformed: pending.malformed });
     }
     pending = { cells: [], malformed: false, quoted: false };
+    return rows.length <= maxRecords + 1;
   };
 
   for (let index = 0; index < text.length; index += 1) {
@@ -88,7 +118,7 @@ export function readCsv(text: string, delimiter: string): readonly CsvRow[] | nu
     if (inQuotes) {
       if (character === '"') {
         if (text.charAt(index + 1) === '"') {
-          cell += '"';
+          append('"');
           index += 1;
         } else {
           inQuotes = false;
@@ -98,29 +128,31 @@ export function readCsv(text: string, delimiter: string): readonly CsvRow[] | nu
         if (character === '\n' || (character === '\r' && text.charAt(index + 1) !== '\n')) {
           line += 1;
         }
-        cell += character;
+        append(character);
       }
     } else if (character === delimiter) {
       endCell();
     } else if (character === '\n' || character === '\r') {
       if (character === '\r' && text.charAt(index + 1) === '\n') index += 1;
-      endRecord();
+      if (!endRecord()) return { kind: 'failed', failure: 'task-limit-exceeded' };
       line += 1;
       recordLine = line;
     } else if (character === '"') {
-      if (cell === '' && !cellQuoted) {
+      if (cellPoints === 0 && !cellQuoted) {
         inQuotes = true;
         cellQuoted = true;
       } else {
         pending.malformed = true;
-        cell += character;
+        append(character);
       }
     } else {
       if (afterQuote) pending.malformed = true;
-      cell += character;
+      append(character);
     }
   }
-  if (inQuotes) return null;
-  if (cell !== '' || cellQuoted || pending.cells.length > 0) endRecord();
-  return rows;
+  if (inQuotes) return { kind: 'failed', failure: 'file-unreadable' };
+  if ((cell !== '' || cellQuoted || pending.cells.length > 0) && !endRecord()) {
+    return { kind: 'failed', failure: 'task-limit-exceeded' };
+  }
+  return { kind: 'read', rows };
 }

@@ -61,8 +61,11 @@ export interface SourceItem {
   /** The checklist items, every checklist of the card in order. */
   readonly checklist: readonly SourceChecklistItem[];
 
-  /** The comments, oldest first. */
+  /** The comments, oldest first, those the import still had room for. */
   readonly comments: readonly SourceComment[];
+
+  /** Comments of the item left out once the import held 20,000 (`comment-limit`). */
+  readonly omittedComments: number;
 
   /** Attachments the source references, which are never copied. */
   readonly attachmentCount: number;

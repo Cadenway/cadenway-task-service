@@ -283,6 +283,36 @@ describe('planImport: bounds of a task', () => {
     ]);
   });
 
+  it('reports comment-limit on the cards whose comments the reader left out', () => {
+    const board = {
+      name: 'Produit',
+      lists: [{ id: 'l', name: 'À faire' }],
+      cards: [
+        { id: 'a', shortLink: 'Card000A', name: 'A', idList: 'l', pos: 1 },
+        { id: 'b', shortLink: 'Card000B', name: 'B', idList: 'l', pos: 2 },
+      ],
+      actions: ['a', 'b'].flatMap((card) =>
+        Array.from({ length: 10_001 }, (_, index) => ({
+          type: 'commentCard',
+          date: '2026-11-10T08:00:00Z',
+          data: { text: `c${String(index)}`, card: { id: card } },
+        })),
+      ),
+    };
+    const document = documentOf(JSON.stringify(board), { source: 'trello' });
+    const plan = planImport(
+      document,
+      analyzeDocument(document, STATUSES),
+      NO_MAPPING,
+      context({ source: 'trello' }),
+    );
+    expect(plan.tasks.map((task) => task.comments.length)).toEqual([10_001, 9_999]);
+    expect(plan.report.map((row) => [row.sourceRef, row.code])).toEqual([
+      ['Card000A', null],
+      ['Card000B', 'comment-limit'],
+    ]);
+  });
+
   it('drops a start date without a due date or after it', () => {
     const document = documentOf(
       'name;start;due\nA;12/11/2026;\nB;13/11/2026;12/11/2026\nC;10/11/2026;12/11/2026',

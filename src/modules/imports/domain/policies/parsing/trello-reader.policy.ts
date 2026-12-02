@@ -5,9 +5,17 @@ import type { SourceItem } from '../../value-objects/import/source-item.value-ob
 import type { SourcePerson } from '../../value-objects/import/source-person.value-object.js';
 import type { SourceReading } from '../../value-objects/import/source-reading.value-object.js';
 import type { ReadCell } from '../../value-objects/import/read-cell.value-object.js';
+import { MAX_SOURCE_RECORDS } from './csv-reader.policy.js';
+import { MAX_CHECKLIST_ITEMS, MAX_IMPORT_COMMENTS } from './import-bounds.policy.js';
 import { instantDate } from './import-cell.policy.js';
 import { boundedCell } from './import-text.policy.js';
 import { MAX_LIST_NAME_LENGTH, MAX_VALUE_LENGTH } from './tabular-reader.policy.js';
+
+/**
+ * Labels and members of a card the reader keeps: more than a task holds (20), so the plan still
+ * reports `label-limit` and `assignee-limit`, but bounded whatever the export holds.
+ */
+const MAX_CARD_VALUES: number = 64;
 
 /** A JSON object of the export, its members unknown until read. */
 type JsonObject = Readonly<Record<string, unknown>>;
@@ -89,6 +97,9 @@ export function readTrello(text: string, options: ImportReadingOptions): SourceR
   }
   if (!isBoard(parsed)) return { kind: 'failed', failure: 'format-unrecognized' };
   const board = parsed;
+  if (Array.isArray(board.cards) && board.cards.length > MAX_SOURCE_RECORDS) {
+    return { kind: 'failed', failure: 'task-limit-exceeded' };
+  }
   const boardRef = boundedCell(textOf(board.id), MAX_VALUE_LENGTH) ?? 'trello';
   const boardName = boundedCell(textOf(board.name), MAX_LIST_NAME_LENGTH) ?? 'Trello';
 
@@ -97,7 +108,9 @@ export function readTrello(text: string, options: ImportReadingOptions): SourceR
     const id = textOf(list.id);
     if (id !== null) lists.set(id, list);
   }
-  const listOrder = [...lists.values()].sort(byPosition).map((list) => textOf(list.id));
+  const listOrder = new Map(
+    [...lists.values()].sort(byPosition).map((list, index) => [textOf(list.id) ?? '', index]),
+  );
   const members = new Map<string, SourcePerson>();
   for (const member of objectsOf(board.members)) {
     const id = textOf(member.id);
@@ -113,38 +126,47 @@ export function readTrello(text: string, options: ImportReadingOptions): SourceR
   for (const checklist of objectsOf(board.checklists)) {
     const card = textOf(checklist.idCard);
     if (card === null) continue;
-    checklists.set(card, [...(checklists.get(card) ?? []), checklist]);
+    const groups = checklists.get(card);
+    if (groups === undefined) checklists.set(card, [checklist]);
+    else groups.push(checklist);
   }
+  // The comments are kept in place, per card, while the import has room for them (20,000);
+  // the others are only counted, before anything is sorted.
   const comments = new Map<string, { at: number; comment: SourceComment }[]>();
+  const omittedComments = new Map<string, number>();
+  let kept = 0;
   for (const action of objectsOf(board.actions)) {
     if (textOf(action.type) !== 'commentCard') continue;
     const data = objectOf(action.data);
     const card = textOf(objectOf(data?.card)?.id);
     const body = textOf(data?.text);
     if (card === null || body === null) continue;
+    if (kept === MAX_IMPORT_COMMENTS) {
+      omittedComments.set(card, (omittedComments.get(card) ?? 0) + 1);
+      continue;
+    }
+    kept += 1;
     const date = textOf(action.date);
     const at = date === null ? Number.NaN : Date.parse(date);
-    comments.set(card, [
-      ...(comments.get(card) ?? []),
-      {
-        at: Number.isNaN(at) ? Number.POSITIVE_INFINITY : at,
-        comment: {
-          author: personOf(objectOf(action.memberCreator)),
-          date: date === null ? null : instantDate(date, options.timeZone),
-          text: body,
-        },
+    const entry = {
+      at: Number.isNaN(at) ? Number.POSITIVE_INFINITY : at,
+      comment: {
+        author: personOf(objectOf(action.memberCreator)),
+        date: date === null ? null : instantDate(date, options.timeZone),
+        text: body,
       },
-    ]);
+    };
+    const cardComments = comments.get(card);
+    if (cardComments === undefined) comments.set(card, [entry]);
+    else cardComments.push(entry);
   }
-
   const cards = objectsOf(board.cards)
     .map((card, order) => ({ card, order }))
     .sort((left, right) => {
-      const leftList = listOrder.indexOf(textOf(left.card.idList));
-      const rightList = listOrder.indexOf(textOf(right.card.idList));
+      const leftList = listOrder.get(textOf(left.card.idList) ?? '');
+      const rightList = listOrder.get(textOf(right.card.idList) ?? '');
       return (
-        (leftList < 0 ? Number.POSITIVE_INFINITY : leftList) -
-          (rightList < 0 ? Number.POSITIVE_INFINITY : rightList) ||
+        (leftList ?? Number.POSITIVE_INFINITY) - (rightList ?? Number.POSITIVE_INFINITY) ||
         byPosition(left.card, right.card) ||
         left.order - right.order
       );
@@ -156,14 +178,18 @@ export function readTrello(text: string, options: ImportReadingOptions): SourceR
     const list = lists.get(textOf(card.idList) ?? '');
     const name = textOf(card.name) ?? '';
     const archived = card.closed === true || list?.closed === true;
-    const labels =
+    const labels = (
       objectsOf(card.labels).length > 0
         ? objectsOf(card.labels)
         : (Array.isArray(card.idLabels) ? card.idLabels : [])
+            .slice(0, MAX_CARD_VALUES)
             .map((labelId: unknown) => boardLabels.get(textOf(labelId) ?? ''))
-            .filter((label): label is JsonObject => label !== undefined);
+            .filter((label): label is JsonObject => label !== undefined)
+    ).slice(0, MAX_CARD_VALUES);
     const assignees: SourcePerson[] = [];
-    for (const memberId of Array.isArray(card.idMembers) ? card.idMembers : []) {
+    for (const memberId of Array.isArray(card.idMembers)
+      ? card.idMembers.slice(0, MAX_CARD_VALUES)
+      : []) {
       const person = members.get(textOf(memberId) ?? '');
       if (person !== undefined && !assignees.some((known) => known.value === person.value)) {
         assignees.push(person);
@@ -176,7 +202,8 @@ export function readTrello(text: string, options: ImportReadingOptions): SourceR
           text: textOf(item.name) ?? '',
           done: textOf(item.state) === 'complete',
         })),
-      );
+      )
+      .slice(0, MAX_CHECKLIST_ITEMS + 1);
     const description = textOf(card.desc);
     const attachments = Array.isArray(card.attachments)
       ? card.attachments.length
@@ -209,6 +236,7 @@ export function readTrello(text: string, options: ImportReadingOptions): SourceR
       comments: (comments.get(id) ?? [])
         .sort((left, right) => left.at - right.at)
         .map((entry) => entry.comment),
+      omittedComments: omittedComments.get(id) ?? 0,
       attachmentCount: Math.max(0, Math.trunc(attachments)),
       skip: archived ? 'archived' : name.trim() === '' ? 'name-missing' : null,
     };

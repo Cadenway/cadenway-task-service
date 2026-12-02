@@ -28,6 +28,7 @@ function row(id: string, parent: string | null = null, list: string = 'Produit')
     estimateMinutes: EMPTY,
     checklist: [],
     comments: [],
+    omittedComments: 0,
     attachmentCount: 0,
     skip: null,
   };

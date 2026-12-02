@@ -63,6 +63,21 @@ describe('readSource: encoding, dispatch and the bounds of an import', () => {
     });
   });
 
+  it('stops a compact file of nameless rows early, under 20 MiB, with the task limit', () => {
+    const bytes = utf8(`name;x\n${';1\n'.repeat(6_000_000)}`);
+    expect(bytes.byteLength).toBeLessThan(20_971_520);
+    const started = performance.now();
+    expect(readSource(bytes, options)).toEqual({ kind: 'failed', failure: 'task-limit-exceeded' });
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
+  it('refuses a Trello board with more cards than the bound before reading them', () => {
+    const cards = Array.from({ length: 20_001 }, () => ({}));
+    expect(
+      readSource(utf8(JSON.stringify({ lists: [], cards })), { ...options, source: 'trello' }),
+    ).toEqual({ kind: 'failed', failure: 'task-limit-exceeded' });
+  });
+
   it('fails above 20 lists', () => {
     const rows = (count: number): string =>
       [

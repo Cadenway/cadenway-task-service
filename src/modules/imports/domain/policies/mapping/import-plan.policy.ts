@@ -240,6 +240,7 @@ export function planImport(
       bodies.push(body);
       comments += 1;
     }
+    if (item.omittedComments > 0) issues.add('comment-limit');
     if (item.attachmentCount > 0) issues.add('attachment-dropped');
 
     const parentIndex = node.parentNode === null ? null : (nodes[node.parentNode] ?? null);

@@ -127,4 +127,24 @@ describe('readTrello: files that are not board exports', () => {
       skip: null,
     });
   });
+
+  it('keeps 20,000 comments of many actions on one card and counts the others', () => {
+    const actions = Array.from({ length: 25_000 }, (_, index) => ({
+      type: 'commentCard',
+      date: new Date(Date.UTC(2026, 10, 1) + index * 1_000).toISOString(),
+      data: { text: `c${String(index)}`, card: { id: 'c' } },
+      memberCreator: { username: 'camillemartin' },
+    }));
+    const started = performance.now();
+    const document = read({
+      name: 'Produit',
+      lists: [{ id: 'l', name: 'À faire' }],
+      cards: [{ id: 'c', name: 'Carte', idList: 'l' }],
+      actions,
+    });
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(document.items[0]?.comments).toHaveLength(20_000);
+    expect(document.items[0]?.omittedComments).toBe(5_000);
+    expect(document.items[0]?.comments[0]?.text).toBe('c0');
+  });
 });
