@@ -27,43 +27,45 @@ access-requests module.
 
 ## Public entry points
 
-| Entry point                                 | Consumers                                                                                                                                                |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spaces.module`                             | access-requests, deletion-lifecycle, favorites, goals, intake, member-lifecycle, onboarding, saved-views, task-templates, tasks, notification-visibility |
-| `public/goal/resolve-goal-spaces`           | goals, tasks                                                                                                                                             |
-| `public/space/provision-onboarding-space`   | onboarding                                                                                                                                               |
-| `public/space/hand-over-private-spaces`     | member-lifecycle                                                                                                                                         |
-| `public/space/hand-over-awaiting-spaces`    | member-lifecycle                                                                                                                                         |
-| `public/space/allocate-task-keys`           | tasks                                                                                                                                                    |
-| `public/list/find-visible-list`             | favorites, saved-views, tasks                                                                                                                            |
-| `public/list/create-list-copy`              | tasks                                                                                                                                                    |
-| `public/list/find-list-reader-audience`     | tasks                                                                                                                                                    |
-| `public/list/find-visible-lists`            | favorites, saved-views, tasks, notification-visibility                                                                                                   |
-| `public/list/find-visible-space-lists`      | tasks                                                                                                                                                    |
-| `public/list/list-current-sprints`          | tasks                                                                                                                                                    |
-| `public/list/list-sidebar-lists`            | tasks                                                                                                                                                    |
-| `public/list/list-visible-list-ids`         | tasks                                                                                                                                                    |
-| `public/list/list-archived-lists`           | tasks                                                                                                                                                    |
-| `public/list/restore-archived-list`         | tasks                                                                                                                                                    |
-| `public/list/list-trash-lists`              | tasks                                                                                                                                                    |
-| `public/list/find-trash-list`               | tasks                                                                                                                                                    |
-| `public/list/restore-deleted-list`          | tasks                                                                                                                                                    |
-| `public/list/purge-deleted-list`            | tasks                                                                                                                                                    |
-| `public/list/hold-list`                     | tasks                                                                                                                                                    |
-| `public/list/lock-deleted-list`             | tasks                                                                                                                                                    |
-| `public/list/lock-trash-lists`              | favorites, saved-views, tasks                                                                                                                            |
-| `public/list/list-deleted-space-lists`      | deletion-lifecycle                                                                                                                                       |
-| `public/space/purge-deleted-space`          | deletion-lifecycle                                                                                                                                       |
-| `public/access/find-access-target`          | access-requests                                                                                                                                          |
-| `public/access/list-managed-access-targets` | access-requests                                                                                                                                          |
-| `public/access/grant-requested-access`      | access-requests                                                                                                                                          |
-| `public/access/remove-member-grants`        | member-lifecycle                                                                                                                                         |
-| `public/space/find-favorite-spaces`         | favorites, notification-visibility, tasks                                                                                                                |
-| `public/space/resolve-task-template-space`  | task-templates                                                                                                                                           |
-| `public/space/resolve-custom-field-space`   | tasks                                                                                                                                                    |
-| `public/reporting/list-prior-sprints`       | tasks                                                                                                                                                    |
-| `public/reporting/resolve-sprint-lifetimes` | tasks                                                                                                                                                    |
-| `public/intake/resolve-intake-placement`    | intake, tasks                                                                                                                                            |
+| Entry point                                 | Consumers                                                                                                                                                         |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spaces.module`                             | access-requests, deletion-lifecycle, favorites, goals, imports, intake, member-lifecycle, onboarding, saved-views, task-templates, tasks, notification-visibility |
+| `public/goal/resolve-goal-spaces`           | goals, tasks                                                                                                                                                      |
+| `public/space/provision-onboarding-space`   | onboarding                                                                                                                                                        |
+| `public/space/hand-over-private-spaces`     | member-lifecycle                                                                                                                                                  |
+| `public/space/hand-over-awaiting-spaces`    | member-lifecycle                                                                                                                                                  |
+| `public/space/allocate-task-keys`           | tasks                                                                                                                                                             |
+| `public/list/find-visible-list`             | favorites, saved-views, tasks                                                                                                                                     |
+| `public/list/create-list-copy`              | tasks                                                                                                                                                             |
+| `public/list/find-list-reader-audience`     | tasks                                                                                                                                                             |
+| `public/list/find-visible-lists`            | favorites, saved-views, tasks, notification-visibility                                                                                                            |
+| `public/list/find-visible-space-lists`      | tasks                                                                                                                                                             |
+| `public/list/list-current-sprints`          | tasks                                                                                                                                                             |
+| `public/list/list-sidebar-lists`            | tasks                                                                                                                                                             |
+| `public/list/list-visible-list-ids`         | tasks                                                                                                                                                             |
+| `public/list/list-archived-lists`           | tasks                                                                                                                                                             |
+| `public/list/restore-archived-list`         | tasks                                                                                                                                                             |
+| `public/list/list-trash-lists`              | tasks                                                                                                                                                             |
+| `public/list/find-trash-list`               | tasks                                                                                                                                                             |
+| `public/list/restore-deleted-list`          | tasks                                                                                                                                                             |
+| `public/list/purge-deleted-list`            | tasks                                                                                                                                                             |
+| `public/list/hold-list`                     | tasks                                                                                                                                                             |
+| `public/list/lock-deleted-list`             | tasks                                                                                                                                                             |
+| `public/list/lock-trash-lists`              | favorites, saved-views, tasks                                                                                                                                     |
+| `public/list/list-deleted-space-lists`      | deletion-lifecycle                                                                                                                                                |
+| `public/space/purge-deleted-space`          | deletion-lifecycle                                                                                                                                                |
+| `public/access/find-access-target`          | access-requests                                                                                                                                                   |
+| `public/access/list-managed-access-targets` | access-requests                                                                                                                                                   |
+| `public/access/grant-requested-access`      | access-requests                                                                                                                                                   |
+| `public/access/remove-member-grants`        | member-lifecycle                                                                                                                                                  |
+| `public/space/find-favorite-spaces`         | favorites, notification-visibility, tasks                                                                                                                         |
+| `public/space/resolve-task-template-space`  | task-templates                                                                                                                                                    |
+| `public/space/resolve-custom-field-space`   | tasks                                                                                                                                                             |
+| `public/space/resolve-import-space`         | imports                                                                                                                                                           |
+| `public/list/create-imported-list`          | imports                                                                                                                                                           |
+| `public/reporting/list-prior-sprints`       | tasks                                                                                                                                                             |
+| `public/reporting/resolve-sprint-lifetimes` | tasks                                                                                                                                                             |
+| `public/intake/resolve-intake-placement`    | intake, tasks                                                                                                                                                     |
 
 `SpacesModule` exports these providers. They join the caller's tenant transaction or open one for
 the batches of the clean-up job. Inputs carry the organization and, for the readings, the member
@@ -359,7 +361,7 @@ Appended to the outbox in the transaction of the change (`asyncapi/task-service.
 - `space.created.v1`, `space.updated.v1` (with `changed`), `list.created.v1` (with
   `organizationAccess`), `list.updated.v1` (with `changed`). A space creation emits
   `space.created.v1` then the `list.created.v1` of its "Première liste". A patch that changes
-  nothing emits nothing.
+  nothing emits nothing. A list created by an import (`CreateImportedList`) carries `importId`.
 - `space.access-changed.v1` (`grants` after the change in the order first given,
   `changedUserIds`) when a grant of a space is given, changed or removed;
   `list.access-changed.v1` (`organizationAccess`, `grants`, `changed`, `changedUserIds`) with

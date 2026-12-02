@@ -150,7 +150,7 @@ export class CreateList {
         throw new SpaceRefusal(checked.refusal);
       }
       const list: TaskList = await store.lists.insert(this.draft(input));
-      await store.events.listCreated(list, { type: 'user', id: input.actorUserId });
+      await store.events.listCreated(list, { type: 'user', id: input.actorUserId }, input.importId);
       return { list: list.snapshot, callerRole: 'edit' };
     });
   }

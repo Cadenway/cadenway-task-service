@@ -32,6 +32,7 @@ import type { SubtaskParent } from '../../value-objects/subtask/subtask-parent.v
 import { CANCEL_REASONS } from '../../value-objects/task/cancel-reason.value-object.js';
 import type { ChecklistItemDraft } from '../../value-objects/task/checklist-item-draft.value-object.js';
 import type { ChecklistItemState } from '../../value-objects/task/checklist-item-state.value-object.js';
+import type { ImportedChecklistItem } from '../../value-objects/task/imported-checklist-item.value-object.js';
 import { labelKey, normalizeLabelName } from '../../value-objects/task/label-name.value-object.js';
 import type { MilestoneFields } from '../../value-objects/task/milestone-fields.value-object.js';
 import type { NextOccurrenceSchedule } from '../../value-objects/task/next-occurrence-schedule.value-object.js';
@@ -1092,6 +1093,26 @@ export class Task {
     return texts.map((text: string, position: number): ChecklistItemDraft => ({
       text: normalizeChecklistText(text),
       done: false,
+      position,
+    }));
+  }
+
+  /**
+   * Drafts the initial checklist of an imported task in source order, each item keeping its tick
+   * (`openapi/public/imports.yaml`, "Trello": "ticked when complete; 100 items of 300 characters").
+   *
+   * @throws {InvalidTaskError} When a text is empty or longer than 300 characters once trimmed.
+   * @throws {ChecklistLimitReachedError} When more than 100 items are given.
+   */
+  public static draftImportedChecklist(
+    items: readonly { readonly text: string; readonly done: boolean }[],
+  ): readonly ImportedChecklistItem[] {
+    if (items.length > MAX_CHECKLIST_ITEMS) {
+      throw new ChecklistLimitReachedError();
+    }
+    return items.map((item, position): ImportedChecklistItem => ({
+      text: normalizeChecklistText(item.text),
+      done: item.done,
       position,
     }));
   }

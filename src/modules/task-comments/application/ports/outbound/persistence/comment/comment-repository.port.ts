@@ -8,6 +8,12 @@ export interface CommentRepository {
   /** Inserts a comment and returns the database-assigned state. */
   insert(draft: CommentDraft): Promise<Comment>;
 
+  /**
+   * Inserts comments in bounded multi-row statements and returns their ids in the order of the
+   * drafts; each statement gives increasing UUIDv7 ids in that order.
+   */
+  insertMany(drafts: readonly CommentDraft[]): Promise<readonly string[]>;
+
   /** Reads a comment of a task, including a tombstone when requested. */
   find(
     organizationId: string,

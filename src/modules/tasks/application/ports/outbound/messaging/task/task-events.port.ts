@@ -32,9 +32,10 @@ export interface TaskEvents {
    *
    * @param {Task} task - The stored task.
    * @param {EventActor} actor - Its creator.
+   * @param {string} [importId] - The import that created it, absent for every other creation.
    * @returns {Promise<void>} Resolves once appended.
    */
-  taskCreated(task: Task, actor: EventActor): Promise<void>;
+  taskCreated(task: Task, actor: EventActor, importId?: string): Promise<void>;
 
   /**
    * Method taskUpdated

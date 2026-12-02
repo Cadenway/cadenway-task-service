@@ -30,6 +30,10 @@ import { setSpaceGrantProvider } from './composition/providers/use-cases/access/
 import { archiveListProvider } from './composition/providers/use-cases/list/archive-list.provider.js';
 import { createListProvider } from './composition/providers/use-cases/list/create-list.provider.js';
 import { createListCopyProvider } from './composition/providers/use-cases/list/create-list-copy.provider.js';
+import { createImportedListProvider } from './composition/providers/use-cases/list/create-imported-list.provider.js';
+import { resolveImportSpaceProvider } from './composition/providers/use-cases/space/resolve-import-space.provider.js';
+import { CreateImportedList } from './public/list/create-imported-list.js';
+import { ResolveImportSpace } from './public/space/resolve-import-space.js';
 import { CreateListCopy } from './public/list/create-list-copy.js';
 import { deleteListProvider } from './composition/providers/use-cases/list/delete-list.provider.js';
 import { findTrashListProvider } from './composition/providers/use-cases/list/find-trash-list.provider.js';
@@ -195,6 +199,8 @@ markIdempotent(SpaceListsController.prototype, 'create');
     handOverAwaitingSpacesProvider,
     createListProvider,
     createListCopyProvider,
+    createImportedListProvider,
+    resolveImportSpaceProvider,
     listListsProvider,
     getListProvider,
     updateListProvider,
@@ -245,6 +251,8 @@ markIdempotent(SpaceListsController.prototype, 'create');
     FindFavoriteSpaces,
     ResolveGoalSpaces,
     CreateListCopy,
+    CreateImportedList,
+    ResolveImportSpace,
     HandOverPrivateSpaces,
     HandOverAwaitingSpaces,
     RemoveMemberGrants,

@@ -47,9 +47,10 @@ export interface SpaceEvents {
    *
    * @param {TaskList} list - The stored list.
    * @param {EventActor} actor - Its creator.
+   * @param {string} [importId] - The import that created it, absent for every other creation.
    * @returns {Promise<void>} Resolves once appended.
    */
-  listCreated(list: TaskList, actor: EventActor): Promise<void>;
+  listCreated(list: TaskList, actor: EventActor, importId?: string): Promise<void>;
 
   /**
    * Method listUpdated

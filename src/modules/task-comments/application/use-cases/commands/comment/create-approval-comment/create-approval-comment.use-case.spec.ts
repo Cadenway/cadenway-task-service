@@ -39,7 +39,14 @@ describe('CreateApprovalComment', () => {
     const created = vi.fn().mockResolvedValue(undefined);
     const record = vi.fn().mockResolvedValue(undefined);
     const store: CommentWriteStore = {
-      comments: { insert, find: vi.fn(), list: vi.fn(), count: vi.fn(), update: vi.fn() },
+      comments: {
+        insert,
+        insertMany: vi.fn(),
+        find: vi.fn(),
+        list: vi.fn(),
+        count: vi.fn(),
+        update: vi.fn(),
+      },
       events: { created, updated: vi.fn(), deleted: vi.fn() },
     };
     const unit: CommentUnitOfWork = { read: vi.fn(), write: async (work) => work(store) };
