@@ -94,6 +94,9 @@ const publicTables = [
   'favorites',
   'goals',
   'idempotency_keys',
+  'import_report_rows',
+  'import_uploads',
+  'imports',
   'intake_attachment_drafts',
   'intake_attachment_reservations',
   'intake_contacts',
@@ -143,7 +146,7 @@ const publicTables = [
  * Git activity attribution, membership-scoped grants, bulk receipt scopes, template provenance, the
  * trash child index, outbox leases, the organization deletions and the reconciliation of their stops.
  */
-const appliedMigrations = 29;
+const appliedMigrations = 30;
 
 /**
  * Runs `docker compose` on the throwaway project.
@@ -505,7 +508,8 @@ describe('task-service wiring', () => {
       }>(
         `select relname, relrowsecurity, relforcerowsecurity from pg_class
           where relnamespace = 'public'::regnamespace
-            and relname in ('favorites', 'goals', 'intake_contacts', 'intake_forms',
+            and relname in ('favorites', 'goals', 'import_report_rows', 'import_uploads', 'imports',
+                            'intake_contacts', 'intake_forms',
                             'intake_publications', 'intake_submissions',
                             'notification_delivery_authorization_decisions', 'onboarding_states',
                             'organization_deletion_recovery', 'organization_deletions',
@@ -522,6 +526,9 @@ describe('task-service wiring', () => {
       expect(security.rows).toEqual([
         { relname: 'favorites', relrowsecurity: true, relforcerowsecurity: true },
         { relname: 'goals', relrowsecurity: true, relforcerowsecurity: true },
+        { relname: 'import_report_rows', relrowsecurity: true, relforcerowsecurity: true },
+        { relname: 'import_uploads', relrowsecurity: true, relforcerowsecurity: true },
+        { relname: 'imports', relrowsecurity: true, relforcerowsecurity: true },
         { relname: 'intake_contacts', relrowsecurity: true, relforcerowsecurity: true },
         { relname: 'intake_forms', relrowsecurity: true, relforcerowsecurity: true },
         { relname: 'intake_publications', relrowsecurity: true, relforcerowsecurity: true },
@@ -670,8 +677,11 @@ describe('task-service wiring', () => {
     );
 
     expect(schema.rows).toEqual([{ owner: 'task_migrator' }]);
-    // Member, trash, intake, HTTP receipt cleanup and organization deletion queues.
+    // Member, trash, intake, HTTP receipt cleanup, organization deletion and import queues.
     const names = [
+      'task.analyze-import',
+      'task.run-import',
+      'task.delete-import-source',
       'task.clean-up-removed-member',
       'task.drop-trashed-task-requests',
       'task.erase-organization',
@@ -922,6 +932,9 @@ describe('task-service wiring', () => {
       { relname: 'favorites', relrowsecurity: true, relforcerowsecurity: true },
       { relname: 'goals', relrowsecurity: true, relforcerowsecurity: true },
       { relname: 'idempotency_keys', relrowsecurity: true, relforcerowsecurity: true },
+      { relname: 'import_report_rows', relrowsecurity: true, relforcerowsecurity: true },
+      { relname: 'import_uploads', relrowsecurity: true, relforcerowsecurity: true },
+      { relname: 'imports', relrowsecurity: true, relforcerowsecurity: true },
       { relname: 'intake_attachment_drafts', relrowsecurity: true, relforcerowsecurity: true },
       {
         relname: 'intake_attachment_reservations',
@@ -985,6 +998,12 @@ describe('task-service wiring', () => {
       { tablename: 'favorites', policyname: 'favorites_organization_isolation' },
       { tablename: 'goals', policyname: 'goals_organization_isolation' },
       { tablename: 'idempotency_keys', policyname: 'idempotency_keys_organization_isolation' },
+      {
+        tablename: 'import_report_rows',
+        policyname: 'import_report_rows_organization_isolation',
+      },
+      { tablename: 'import_uploads', policyname: 'import_uploads_organization_isolation' },
+      { tablename: 'imports', policyname: 'imports_organization_isolation' },
       {
         tablename: 'intake_attachment_drafts',
         policyname: 'intake_attachment_drafts_organization_isolation',
