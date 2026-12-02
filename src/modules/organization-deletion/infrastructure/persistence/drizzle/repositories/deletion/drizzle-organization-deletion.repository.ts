@@ -1,5 +1,5 @@
 import type { TransactionDatabase } from '@cadenway/nest-common/database';
-import { and, asc, eq, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, ne, or, sql } from 'drizzle-orm';
 
 import type { OrganizationDeletionRepository } from '../../../../../application/ports/outbound/persistence/deletion/organization-deletion-repository.port.js';
 import { OrganizationDeletion } from '../../../../../domain/aggregates/deletion/organization-deletion.aggregate.js';
@@ -23,6 +23,8 @@ function toState(row: OrganizationDeletionRow): OrganizationDeletion {
       row.intakeStopped && row.deletedAt === null && row.stopSequence === row.appliedSequence
         ? row.stopDeleteAt
         : null,
+    finalDeletionObserved: row.finalDeletionObserved,
+    finalSequence: row.finalSequence,
     deletedAt: row.deletedAt,
     erasedAt: row.erasedAt,
   });
@@ -112,8 +114,16 @@ export class DrizzleOrganizationDeletionRepository implements OrganizationDeleti
 
   /** Writes the state of a locked row. */
   public async save(state: OrganizationDeletion): Promise<void> {
-    const { organizationId, appliedSequence, intakeStopped, stopDeleteAt, deletedAt, erasedAt } =
-      state.snapshot;
+    const {
+      organizationId,
+      appliedSequence,
+      intakeStopped,
+      stopDeleteAt,
+      finalDeletionObserved,
+      finalSequence,
+      deletedAt,
+      erasedAt,
+    } = state.snapshot;
     await this.db
       .update(organizationDeletions)
       .set({
@@ -121,6 +131,8 @@ export class DrizzleOrganizationDeletionRepository implements OrganizationDeleti
         intakeStopped,
         stopDeleteAt,
         stopSequence: stopDeleteAt === null ? null : appliedSequence,
+        finalDeletionObserved,
+        finalSequence,
         deletedAt,
         erasedAt,
         updatedAt: sql`now()`,
@@ -128,27 +140,41 @@ export class DrizzleOrganizationDeletionRepository implements OrganizationDeleti
       .where(eq(organizationDeletions.organizationId, organizationId));
   }
 
+  /** Stamps the row, locked by `lock`, with the start of the full scan that listed it. */
+  public async markListedAsPending(organizationId: string, scanStartedAt: Date): Promise<void> {
+    await this.db
+      .update(organizationDeletions)
+      .set({ pendingScanStartedAt: scanStartedAt })
+      .where(eq(organizationDeletions.organizationId, organizationId));
+  }
+
   /**
-   * Lists the stops of a scheduling without tombstone whose `deleteAt` is at or before `before`,
-   * the oldest first, on the partial index of `stop_delete_at`. Reads without lock: the caller locks
-   * each one and checks it again.
+   * Pages the stops without tombstone nor fence that the pending-deletion export of the full scan
+   * did not stamp, by ascending organization, on the partial index of the open stops.
    */
-  public async listReleasableStops(before: Date, limit: number): Promise<readonly string[]> {
+  public async listUnlistedStops(
+    scanStartedAt: Date,
+    after: string | null,
+    limit: number,
+  ): Promise<readonly string[]> {
     const rows = await this.db
       .select({ organizationId: organizationDeletions.organizationId })
       .from(organizationDeletions)
       .where(
         and(
-          isNotNull(organizationDeletions.stopDeleteAt),
-          lte(organizationDeletions.stopDeleteAt, before),
-          eq(organizationDeletions.stopSequence, organizationDeletions.appliedSequence),
           eq(organizationDeletions.intakeStopped, true),
           isNull(organizationDeletions.deletedAt),
+          eq(organizationDeletions.finalDeletionObserved, false),
+          or(
+            isNull(organizationDeletions.pendingScanStartedAt),
+            ne(organizationDeletions.pendingScanStartedAt, scanStartedAt),
+          ),
+          after === null ? undefined : gt(organizationDeletions.organizationId, after),
         ),
       )
-      .orderBy(asc(organizationDeletions.stopDeleteAt), asc(organizationDeletions.organizationId))
+      .orderBy(asc(organizationDeletions.organizationId))
       .limit(limit);
-    return rows.map((row: { organizationId: string }) => row.organizationId);
+    return rows.map((row) => row.organizationId);
   }
   // #endregion
 }

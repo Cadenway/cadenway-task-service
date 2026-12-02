@@ -181,8 +181,20 @@ Before setting `TASK_ORGANIZATION_DELETION_ENABLED=true` in an environment:
   `task-service__organization-deleted` (`evt.organization.deleted.v1`), with the four subjects of
   each as `compose.dev.yaml` lists them; a missing grant fails the start-up;
 - configure `ORGANIZATION_SERVICE_URL` and `TASK_SERVICE_INTERNAL_TOKEN_PRIVATE_JWK`, and have
-  organization-service trust the `task-service` issuer for `GET /internal/v1/deleted-organizations`;
-  without them the recovery reads nothing.
+  organization-service trust the `task-service` issuer for `GET /internal/v1/deleted-organizations`,
+  `GET /internal/v1/pending-organization-deletions` and
+  `POST /internal/v1/organization-deletion-states/lookup`; without them the recovery reads nothing.
+  Against a release of organization-service that does not serve the last two yet (`404`), the
+  daily reconciliation of the intake stops keeps every stop and tries again on the next run.
+
+`migrations/0028_organization_deletion_stop_reconciliation.sql` only adds nullable or
+constant-default columns and checks on the recovery row; the migrator then builds the partial index
+of the open stops concurrently. The previous release can still run on it: it ignores the new columns,
+none of its writes can break the new checks, and every row this release writes keeps the invariants
+it checks when it loads a state; this release reads what the previous one leaves behind (a deadline
+not cleared at a cancellation, a cursor moved during a reconciliation). The previous release
+checks no terminal fence and reconciles no stop, though: once `TASK_ORGANIZATION_DELETION_ENABLED` is
+`true` in an environment, this release is its minimum rollback target.
 
 organization-service enables the scheduling of deletions only once every consumer listed in its
 "Rollout of the deletion" runs with its handlers on.

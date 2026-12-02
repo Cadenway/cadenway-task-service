@@ -16,6 +16,9 @@ export interface DeletionMemory {
   /** The organizations whose erasure was enqueued, once each while kept. */
   readonly erasures: Set<string>;
 
+  /** The start of the full scan whose pending-deletion export last listed each organization. */
+  readonly pendingMarks: Map<string, number>;
+
   /** The stored recovery position. */
   position: DeletionRecoveryPosition;
 
@@ -35,7 +38,14 @@ export function deletionMemory(): DeletionMemory {
   const memory: DeletionMemory = {
     states: new Map(),
     erasures: new Set(),
-    position: { cursor: null, fullScanStartedAt: null, lastFullScanAt: null },
+    pendingMarks: new Map(),
+    position: {
+      cursor: null,
+      fullScanStartedAt: null,
+      lastFullScanAt: null,
+      reconciliationPhase: null,
+      reconciliationCursor: null,
+    },
     transactions: [],
     locks: [],
     work: {
@@ -50,6 +60,7 @@ export function deletionMemory(): DeletionMemory {
     memory.transactions.push(kind);
     const states = new Map(memory.states);
     const erasures = new Set(memory.erasures);
+    const pendingMarks = new Map(memory.pendingMarks);
     let position: DeletionRecoveryPosition = memory.position;
     const result: T = await work({
       deletions: {
@@ -71,15 +82,24 @@ export function deletionMemory(): DeletionMemory {
           states.set(state.snapshot.organizationId, state.snapshot);
           return Promise.resolve();
         },
-        listReleasableStops: (before: Date, limit: number) =>
+        markListedAsPending: (organizationId: string, scanStartedAt: Date) => {
+          pendingMarks.set(organizationId, scanStartedAt.getTime());
+          return Promise.resolve();
+        },
+        listUnlistedStops: (scanStartedAt: Date, after: string | null, limit: number) =>
           Promise.resolve(
             [...states.values()]
               .filter(
                 (state) =>
-                  state.stopDeleteAt !== null && state.stopDeleteAt.getTime() <= before.getTime(),
+                  state.intakeStopped &&
+                  state.deletedAt === null &&
+                  !state.finalDeletionObserved &&
+                  pendingMarks.get(state.organizationId) !== scanStartedAt.getTime() &&
+                  (after === null || state.organizationId > after),
               )
-              .map((state) => state.organizationId)
-              .slice(0, limit),
+              .sort((a, b) => a.organizationId.localeCompare(b.organizationId))
+              .slice(0, limit)
+              .map((state) => state.organizationId),
           ),
       },
       erasures: {
@@ -91,6 +111,7 @@ export function deletionMemory(): DeletionMemory {
       },
       recovery: {
         read: () => Promise.resolve(position),
+        lock: () => Promise.resolve(position),
         save: (next: DeletionRecoveryPosition) => {
           position = next;
           return Promise.resolve();
@@ -101,6 +122,8 @@ export function deletionMemory(): DeletionMemory {
     for (const [key, value] of states) memory.states.set(key, value);
     memory.erasures.clear();
     for (const value of erasures) memory.erasures.add(value);
+    memory.pendingMarks.clear();
+    for (const [key, value] of pendingMarks) memory.pendingMarks.set(key, value);
     memory.position = position;
     return result;
   }

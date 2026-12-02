@@ -17,15 +17,16 @@ interface ConcurrentIndex {
  * @description
  * The indexes a migration declares (in the Drizzle schema and its snapshot) but leaves out of its
  * SQL, so that building them never blocks the writes of the running version: the partial index of
- * the intake stops the recovery of missed deletions releases (migration 0028).
+ * the open intake stops the reconciliation of the recovery of missed deletions confirms (migration
+ * 0028).
  *
  * @type {readonly ConcurrentIndex[]}
  */
 const concurrentIndexes: readonly ConcurrentIndex[] = [
   {
-    name: 'organization_deletions_stop_delete_at_index',
-    definition: `on public.organization_deletions using btree (stop_delete_at, organization_id)
-      where stop_delete_at is not null`,
+    name: 'organization_deletions_open_stop_index',
+    definition: `on public.organization_deletions using btree (organization_id)
+      where intake_stopped and deleted_at is null and not final_deletion_observed`,
   },
 ];
 

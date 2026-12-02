@@ -1,4 +1,5 @@
 import { OrganizationDeletionError } from '../../errors/deletion/organization-deletion.error.js';
+import type { OrganizationDeletionLookup } from '../../value-objects/deletion/organization-deletion-lookup.value-object.js';
 import type { OrganizationDeletionOutcome } from '../../value-objects/deletion/organization-deletion-outcome.value-object.js';
 import type { OrganizationDeletionSnapshot } from '../../value-objects/deletion/organization-deletion-snapshot.value-object.js';
 
@@ -17,27 +18,25 @@ import type { OrganizationDeletionSnapshot } from '../../value-objects/deletion/
  * - the only state effect of task-service is its public intake forms (the `x-consumers` entry of
  *   task-service there): stopped at the scheduling and at the final deletion, started again at a
  *   cancellation;
- * - a cancellation this service missed must not stop the intake for good: once a full scan of the
- *   tombstone export that started a day or more after the `deleteAt` of the scheduling found no
- *   tombstone of the organization, the deletion was cancelled (or is no longer pending) and the
- *   intake starts again (`releaseExpiredStop`), keeping the sequence applied; a late tombstone
- *   still applies, being final.
+ * - a stop whose events were missed is reconciled from organization-service ("Reconciliation of the
+ *   stops" there): a pending deletion of the export is applied as its scheduling, and a lookup
+ *   answer is applied by `reconcile`. A `deleted` answer records the terminal fence, which drops
+ *   every later scheduling and cancellation whatever its sequence but not the final deletion,
+ *   which alone records the tombstone.
  *
  * Immutable: each transition returns the next state.
  */
 export class OrganizationDeletion {
   // #region Properties
-  /** Time after the `deleteAt` of a scheduling from which a full scan may release its stop. */
-  private static readonly stopGraceMs: number = 24 * 60 * 60 * 1_000;
-
   /** The state, as stored. */
   public readonly snapshot: OrganizationDeletionSnapshot;
   // #endregion
 
   // #region Constructor
   /**
-   * Checks the stored invariants: a tombstone stops the intake, an erasure needs a tombstone, and
-   * the `deleteAt` of a stop is kept only while a scheduling stops the intake.
+   * Checks the stored invariants: a tombstone stops the intake, an erasure needs a tombstone, the
+   * `deleteAt` of a stop is kept only while a scheduling stops the intake, and a final sequence
+   * belongs to an observed final deletion.
    */
   private constructor(snapshot: OrganizationDeletionSnapshot) {
     if (!Number.isInteger(snapshot.appliedSequence) || snapshot.appliedSequence < 0) {
@@ -55,6 +54,10 @@ export class OrganizationDeletion {
     ) {
       throw new OrganizationDeletionError('invalid-state');
     }
+    if (snapshot.finalSequence !== null) {
+      OrganizationDeletion.check(snapshot.finalSequence);
+      if (!snapshot.finalDeletionObserved) throw new OrganizationDeletionError('invalid-state');
+    }
     this.snapshot = snapshot;
   }
   // #endregion
@@ -67,6 +70,8 @@ export class OrganizationDeletion {
       appliedSequence: 0,
       intakeStopped: false,
       stopDeleteAt: null,
+      finalDeletionObserved: false,
+      finalSequence: null,
       deletedAt: null,
       erasedAt: null,
     });
@@ -75,14 +80,6 @@ export class OrganizationDeletion {
   /** Rebuilds a stored state, refusing one that breaks an invariant. */
   public static restore(snapshot: OrganizationDeletionSnapshot): OrganizationDeletion {
     return new OrganizationDeletion(snapshot);
-  }
-
-  /**
-   * The latest `deleteAt` of a stop that a full scan of the tombstone export started at
-   * `scanStartedAt` may release: a day before it.
-   */
-  public static releasableBefore(scanStartedAt: Date): Date {
-    return new Date(scanStartedAt.getTime() - OrganizationDeletion.stopGraceMs);
   }
 
   /** Whether the organization is deleted for good (its tombstone exists). */
@@ -96,8 +93,8 @@ export class OrganizationDeletion {
   }
 
   /**
-   * Applies `organization.deletion-scheduled.v1`: the intake stops, until a newer cancellation or
-   * the release of a stop whose deletion never came (`releaseExpiredStop`).
+   * Applies `organization.deletion-scheduled.v1`, or a scheduling of the pending-deletion export
+   * or of a `pending-deletion` lookup answer: the intake stops, until a newer cancellation.
    *
    * @param sequence - Its `deletionSequence`.
    * @param deleteAt - Its `deleteAt`, when the organization was to be deleted.
@@ -116,7 +113,8 @@ export class OrganizationDeletion {
 
   /**
    * Applies `organization.deleted.v1`, or its tombstone found in the export of organization-service:
-   * final whatever the sequence applied; a second one changes nothing.
+   * final whatever the sequence applied and whatever the terminal fence; a second one changes
+   * nothing.
    *
    * @param sequence - Its `deletionSequence`, or `null` for a tombstone of the export, which has
    * none.
@@ -135,23 +133,51 @@ export class OrganizationDeletion {
         appliedSequence: Math.max(this.snapshot.appliedSequence, sequence ?? 0),
         intakeStopped: true,
         stopDeleteAt: null,
+        finalDeletionObserved: true,
+        finalSequence: sequence ?? this.snapshot.finalSequence,
         deletedAt: at,
       }),
     ];
   }
 
   /**
-   * Starts the intake again when a scheduling whose `deleteAt` is a day or more before
-   * `scanStartedAt` stops it, `scanStartedAt` being the start of a full scan of the tombstone export
-   * that found no tombstone of the organization: its cancellation was missed, or the deletion is no
-   * longer pending. The sequence applied is kept, so a newer event still applies. Returns the state
-   * unchanged otherwise.
+   * Applies the answer of organization-service's lookup to a stop the pending-deletion export did
+   * not list (step 2 of "Reconciliation of the stops" of `asyncapi/organization-service.yaml`),
+   * against the sequence applied now, so an event applied since the stop was listed wins:
+   *
+   * - `active` with a sequence at least the applied one releases the stop and records that
+   *   sequence as the cancellation;
+   * - `pending-deletion` with a greater sequence is applied as its scheduling;
+   * - `deleted` keeps the stop and records the terminal fence with its sequence, when not `null`;
+   * - anything else, and any answer once the tombstone or the fence is recorded, changes nothing.
+   *
+   * Returns this same instance when nothing changes.
    */
-  public releaseExpiredStop(scanStartedAt: Date): OrganizationDeletion {
-    const { stopDeleteAt } = this.snapshot;
-    if (stopDeleteAt === null) return this;
-    if (stopDeleteAt > OrganizationDeletion.releasableBefore(scanStartedAt)) return this;
-    return new OrganizationDeletion({ ...this.snapshot, intakeStopped: false, stopDeleteAt: null });
+  public reconcile(lookup: OrganizationDeletionLookup): OrganizationDeletion {
+    if (this.isDeleted() || this.snapshot.finalDeletionObserved) return this;
+    switch (lookup.status) {
+      case 'active':
+        if (!Number.isInteger(lookup.deletionSequence) || lookup.deletionSequence < 0) {
+          throw new OrganizationDeletionError('invalid-sequence');
+        }
+        if (!this.snapshot.intakeStopped || lookup.deletionSequence < this.snapshot.appliedSequence)
+          return this;
+        return new OrganizationDeletion({
+          ...this.snapshot,
+          appliedSequence: lookup.deletionSequence,
+          intakeStopped: false,
+          stopDeleteAt: null,
+        });
+      case 'pending-deletion':
+        return this.schedule(lookup.deletionSequence, lookup.deleteAt)[1];
+      case 'deleted':
+        if (lookup.deletionSequence !== null) OrganizationDeletion.check(lookup.deletionSequence);
+        return new OrganizationDeletion({
+          ...this.snapshot,
+          finalDeletionObserved: true,
+          finalSequence: lookup.deletionSequence,
+        });
+    }
   }
 
   /** Records the end of the erasure; it needs the tombstone. */
@@ -161,13 +187,16 @@ export class OrganizationDeletion {
     return new OrganizationDeletion({ ...this.snapshot, erasedAt: at });
   }
 
-  /** Applies a scheduling (with its `deleteAt`) or a cancellation (`null`) by its sequence. */
+  /**
+   * Applies a scheduling (with its `deleteAt`) or a cancellation (`null`) by its sequence; after
+   * the tombstone or the terminal fence it is `dropped` whatever its sequence.
+   */
   private transition(
     sequence: number,
     stopDeleteAt: Date | null,
   ): readonly [OrganizationDeletionOutcome, OrganizationDeletion] {
     OrganizationDeletion.check(sequence);
-    if (this.isDeleted()) return ['dropped', this];
+    if (this.isDeleted() || this.snapshot.finalDeletionObserved) return ['dropped', this];
     if (sequence <= this.snapshot.appliedSequence) return ['stale', this];
     return [
       'applied',

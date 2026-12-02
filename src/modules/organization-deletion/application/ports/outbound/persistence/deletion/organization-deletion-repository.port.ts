@@ -24,9 +24,21 @@ export interface OrganizationDeletionRepository {
   save(state: OrganizationDeletion): Promise<void>;
 
   /**
-   * Lists up to `limit` organizations whose intake a scheduling stops, without tombstone, whose`n   * `deleteAt` is at or before `before`, the oldest first. Needs a system transaction: it spans
-   * organizations.
+   * Records that the pending-deletion export of the full scan started at `scanStartedAt` listed
+   * the organization, whose row `lock` holds.
    */
-  listReleasableStops(before: Date, limit: number): Promise<readonly string[]>;
+  markListedAsPending(organizationId: string, scanStartedAt: Date): Promise<void>;
+
+  /**
+   * Lists, in a system transaction, up to `limit` organizations after `after` (by ascending id)
+   * whose intake is stopped without tombstone nor terminal fence and that the pending-deletion
+   * export of the full scan started at `scanStartedAt` did not list, a stop without a recorded
+   * `deleteAt` included.
+   */
+  listUnlistedStops(
+    scanStartedAt: Date,
+    after: string | null,
+    limit: number,
+  ): Promise<readonly string[]>;
   // #endregion
 }
