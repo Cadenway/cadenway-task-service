@@ -28,6 +28,7 @@ import { DeletionLifecycleModule } from './modules/deletion-lifecycle/deletion-l
 import { FavoritesModule } from './modules/favorites/favorites.module.js';
 import { IntakeModule } from './modules/intake/intake.module.js';
 import { GoalsModule } from './modules/goals/goals.module.js';
+import { ImportsModule } from './modules/imports/imports.module.js';
 import {
   MemberLifecycleModule,
   MembershipRebuildModule,
@@ -193,6 +194,11 @@ const health = HealthModule.forRootAsync({
  *   tombstone to `MemberLifecycleModule`, which drops the member events of a deleted organization,
  *   and the intake state to `IntakeModule`. It also serves the counts of the deletion impact.
  *
+ * - `ImportsModule`: the imports of Trello, Jira and CSV exports behind `TASK_IMPORTS_ENABLED`,
+ *   with their analysis, run and file deletion jobs; a run writes its lists, tasks and comments
+ *   through `SpacesModule`, `TasksModule` and `TaskCommentsModule` in one tenant transaction and
+ *   reads and deletes the uploaded files from storage-service.
+ *
  * Business modules under `src/modules/` are registered here as they are created.
  */
 @Module({
@@ -244,6 +250,7 @@ const health = HealthModule.forRootAsync({
     IntakeModule,
     GoalsModule,
     OrganizationDeletionModule,
+    ImportsModule,
   ],
 })
 export class AppModule {}

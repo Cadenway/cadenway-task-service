@@ -47,6 +47,33 @@ describe('appConfigSchema', () => {
       TRASH_WRITES_ENABLED: false,
       TASK_SERVICE_OUTBOX_MODE: 'legacy',
       TASK_ORGANIZATION_DELETION_ENABLED: false,
+      TASK_IMPORTS_ENABLED: false,
+    });
+  });
+
+  it('serves the imports only when asked, with the Storage origin and the Task key', () => {
+    expect(() =>
+      loadConfig(appConfigSchema, { ...complete, TASK_IMPORTS_ENABLED: 'true' }),
+    ).toThrow(/STORAGE_SERVICE_URL/u);
+    expect(() =>
+      loadConfig(appConfigSchema, {
+        ...complete,
+        TASK_IMPORTS_ENABLED: 'true',
+        STORAGE_SERVICE_URL: 'http://storage-service:3015',
+      }),
+    ).toThrow(/TASK_SERVICE_INTERNAL_TOKEN_PRIVATE_JWK/u);
+    const key = generateKeyPairSync('ed25519').privateKey.export({ format: 'jwk' });
+    expect(
+      loadConfig(appConfigSchema, {
+        ...complete,
+        TASK_IMPORTS_ENABLED: 'true',
+        STORAGE_SERVICE_URL: 'http://storage-service:3015',
+        ORGANIZATION_SERVICE_URL: 'http://organization-service:3011',
+        TASK_SERVICE_INTERNAL_TOKEN_PRIVATE_JWK: JSON.stringify({ ...key, kid: 'task-fixture' }),
+      }),
+    ).toMatchObject({
+      TASK_IMPORTS_ENABLED: true,
+      STORAGE_SERVICE_URL: 'http://storage-service:3015',
     });
   });
 
