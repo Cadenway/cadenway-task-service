@@ -32,6 +32,7 @@ import {
   MemberLifecycleModule,
   MembershipRebuildModule,
 } from './modules/member-lifecycle/member-lifecycle.module.js';
+import { OrganizationDeletionModule } from './modules/organization-deletion/organization-deletion.module.js';
 import { OrganizationMembersModule } from './modules/organization-members/organization-members.module.js';
 import { outboxRelayIndicator, PlatformModule } from './modules/platform/platform.module.js';
 import { SavedViewsModule } from './modules/saved-views/saved-views.module.js';
@@ -182,6 +183,15 @@ const health = HealthModule.forRootAsync({
  *   enqueue is a system transaction that inserts job rows only, enqueue `task.purge-trash`, whose
  *   worker erases the entries handed over or due, then the tombstones left without a task, batch
  *   after batch. None of these modules depends on it.
+ * - `OrganizationDeletionModule`: the deletion of an organization by organization-service. Behind
+ *   `TASK_ORGANIZATION_DELETION_ENABLED`, the consumers of `organization.deletion-scheduled.v1`,
+ *   `organization.deletion-cancelled.v1` and `organization.deleted.v1` keep the deletion state of
+ *   each organization by `deletionSequence` (the public intake forms stopped or started again) and
+ *   its tombstone, whose transaction enqueues `task.erase-organization`, the worker that erases
+ *   every tenant table batch after batch; `task.recover-deleted-organizations` records the
+ *   deletions missed from the tombstone export of organization-service. Its state module gives the
+ *   tombstone to `MemberLifecycleModule`, which drops the member events of a deleted organization,
+ *   and the intake state to `IntakeModule`. It also serves the counts of the deletion impact.
  *
  * Business modules under `src/modules/` are registered here as they are created.
  */
@@ -233,6 +243,7 @@ const health = HealthModule.forRootAsync({
     DeletionLifecycleModule,
     IntakeModule,
     GoalsModule,
+    OrganizationDeletionModule,
   ],
 })
 export class AppModule {}

@@ -27,6 +27,10 @@ It also consumes `organization.ownership-transferred.v1` and applies it as the t
 the previous owner `admin`, each at its `membershipVersion`, both in one tenant transaction with the
 owner-handover job of the new owner.
 
+An event of an organization deleted for good (its tombstone, `IsOrganizationDeleted` of
+organization-deletion, read `FOR SHARE` in the transaction of the event) is dropped: nothing is
+applied and no job is enqueued, so the erasure of the organization never sees the copy come back.
+
 It owns no data, no route and no event of its own, and one job queue,
 `task.clean-up-removed-member`, with its dead-letter queue (`src/config/job-queues.ts`). A module of its own rather than a part of
 organization-members: the spaces, tasks and access-requests modules read the copy, so the copy

@@ -3,6 +3,7 @@ import { SystemTransactionRunner, TenantTransactionRunner } from '@cadenway/nest
 import { OutboxWriter } from '@cadenway/nest-messaging/outbox';
 import type { FactoryProvider } from '@nestjs/common';
 
+import { IsOrganizationIntakeStopped } from '../../../../../organization-deletion/public/deletion/is-organization-intake-stopped.js';
 import { FindOrganizationMember } from '../../../../../organization-members/public/membership/find-organization-member.js';
 import { ResolveIntakePlacement } from '../../../../../spaces/public/intake/resolve-intake-placement.js';
 import { CreateIntakeTask } from '../../../../../tasks/public/intake/create-intake-task.js';
@@ -23,7 +24,10 @@ function inIntakeTenant<T>(organizationId: string, work: () => Promise<T>): Prom
   throw new Error('Intake requires a matching organization or an unscoped system actor.');
 }
 
-/** Connects system lookup and tenant storage without nesting their transactions. */
+/**
+ * Connects system lookup and tenant storage without nesting their transactions. A public key of an
+ * organization whose intake the deletion stopped resolves to nothing.
+ */
 export const intakeUnitOfWorkProvider: FactoryProvider<IntakeUnitOfWork> = {
   provide: INTAKE_UNIT_OF_WORK,
   inject: [
@@ -34,6 +38,7 @@ export const intakeUnitOfWorkProvider: FactoryProvider<IntakeUnitOfWork> = {
     CreateIntakeTask,
     ResolveIntakeContactTask,
     OutboxWriter,
+    IsOrganizationIntakeStopped,
   ],
   useFactory: (
     system: SystemTransactionRunner,
@@ -43,6 +48,7 @@ export const intakeUnitOfWorkProvider: FactoryProvider<IntakeUnitOfWork> = {
     tasks: CreateIntakeTask,
     contactTask: ResolveIntakeContactTask,
     outbox: OutboxWriter,
+    intakeStopped: Pick<IsOrganizationIntakeStopped, 'execute'>,
   ): IntakeUnitOfWork => {
     const lookup = new IntakePublicationLookup(system);
     const directories = { members, placement, tasks, contactTask };
@@ -52,7 +58,15 @@ export const intakeUnitOfWorkProvider: FactoryProvider<IntakeUnitOfWork> = {
         if (context?.organizationId !== null || context.actor.type !== 'system') {
           throw new Error('Intake publication lookup requires an unscoped system actor.');
         }
-        return lookup.resolve(key);
+        // An organization whose deletion is pending or done refuses its applicants as an unknown
+        // key (`intake-form.not-found`), after the lookup transaction closed.
+        return lookup.resolve(key).then(async (target) => {
+          if (target === null) return null;
+          const stopped = await intakeStopped.execute({
+            organizationId: target.organizationId.toLowerCase(),
+          });
+          return stopped ? null : target;
+        });
       },
       run<T>(organizationId: string, work: (store: IntakeStore) => Promise<T>): Promise<T> {
         const normalizedId = organizationId.toLowerCase();

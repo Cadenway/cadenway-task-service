@@ -16,7 +16,8 @@ and their normal task activity and events. Attachments belong to storage.
 | `public/form/purge-intake-contacts`         | tasks         |
 
 The intake module exports only these lifecycle operations. Each joins the transaction of its
-resource owner.
+resource owner. It reads `IsOrganizationIntakeStopped` of organization-deletion through
+`OrganizationDeletionStateModule`.
 
 ## Owned tables
 
@@ -56,6 +57,10 @@ release path.
 
 ## Invariants
 
+The public forms of an organization whose deletion organization-service scheduled, or carried out,
+refuse their applicants: the key lookup resolves to nothing once `IsOrganizationIntakeStopped`
+says so, so the form read, the submission and the attachment routes answer
+`404 intake-form.not-found` like an unknown key, until a newer cancellation of the deletion.
 The management actor must be an active member with list edit access. A published form can be used
 only while its list is active and its defaults are eligible. A default assignee must be eligible
 for assignment and able to read the list. Contact reads require edit access to the task's current

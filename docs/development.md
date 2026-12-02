@@ -114,6 +114,7 @@ each value comes from on a server.
 | `TASK_SERVICE_OUTBOX_MODE`                                            | The API process       | `legacy` by default. `dedicated` keeps writing outbox rows and handling durable events, but stops in-process publication.                                 |
 | `TASK_SERVICE_RELAY_REPLICAS`                                         | Compose               | Number of standalone relay replicas. Defaults to zero.                                                                                                    |
 | `TRASH_WRITES_ENABLED`                                                | The service           | `false` when unset: the writes of the trash answer `404` ("Trash writes" below); `true` to serve them                                                     |
+| `TASK_ORGANIZATION_DELETION_ENABLED`                                  | The service           | `false` when unset: no deletion consumer and no recovery ("Organization deletion" below); `true` once the NATS grants exist                               |
 
 In limited mode without the origin and key, operations requiring a current Organization membership
 proof return an unavailable response. Ordinary local operations still use their usual projection.
@@ -164,6 +165,27 @@ an entry, the trash page and the jobs are always served. The release before igno
   worker that supports this migration.
 
 Turn it on locally to try the trash; the integration tests of the trash run with it on.
+
+### Organization deletion
+
+`migrations/0027_organization_deletions.sql` adds the deletion state and its tombstones; the
+release before ignores both, so it stays a rollback target. While `TASK_ORGANIZATION_DELETION_ENABLED`
+is `false` (the default), the service subscribes to none of the three deletion events of
+organization-service and removes the schedule of `task.recover-deleted-organizations`; the counts
+route, the intake check and the erasure worker are always on and change nothing without a tombstone.
+Before setting `TASK_ORGANIZATION_DELETION_ENABLED=true` in an environment:
+
+- grant the `task` NATS user, in cadenway-ops, the consumers
+  `task-service__organization-deletion-scheduled` (`evt.organization.deletion-scheduled.v1`),
+  `task-service__organization-deletion-cancelled` (`evt.organization.deletion-cancelled.v1`) and
+  `task-service__organization-deleted` (`evt.organization.deleted.v1`), with the four subjects of
+  each as `compose.dev.yaml` lists them; a missing grant fails the start-up;
+- configure `ORGANIZATION_SERVICE_URL` and `TASK_SERVICE_INTERNAL_TOKEN_PRIVATE_JWK`, and have
+  organization-service trust the `task-service` issuer for `GET /internal/v1/deleted-organizations`;
+  without them the recovery reads nothing.
+
+organization-service enables the scheduling of deletions only once every consumer listed in its
+"Rollout of the deletion" runs with its handlers on.
 
 ### Comment activity rollout
 

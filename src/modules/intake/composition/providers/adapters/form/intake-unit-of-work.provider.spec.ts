@@ -25,10 +25,11 @@ const editor: OrganizationContext = {
   scopes: [],
 };
 
-async function setup() {
+async function setup(stopped = false) {
   const system = {
     run: vi.fn().mockResolvedValue({ organizationId, listId }),
   };
+  const intakeStopped = { execute: vi.fn().mockResolvedValue(stopped) };
   const tenant = {
     run: vi.fn(async (work: (scope: TransactionScope) => Promise<unknown>) =>
       work({ db: {} } as TransactionScope),
@@ -43,9 +44,12 @@ async function setup() {
       delegate,
       delegate,
       delegate,
+      {},
+      intakeStopped,
     ),
     system,
     tenant,
+    intakeStopped,
   };
 }
 
@@ -80,5 +84,15 @@ describe('Intake unit of work', () => {
     expect(system.run.mock.invocationCallOrder[0]).toBeLessThan(
       tenant.run.mock.invocationCallOrder[0] ?? 0,
     );
+  });
+
+  it('resolves no publication for an organization whose deletion stopped its intake', async () => {
+    const { unit, tenant, intakeStopped } = await setup(true);
+    await runWithOrganizationContext(applicant, async () => {
+      await expect(unit.resolvePublicKey(publicKey)).resolves.toBeNull();
+    });
+
+    expect(intakeStopped.execute).toHaveBeenCalledWith({ organizationId });
+    expect(tenant.run).not.toHaveBeenCalled();
   });
 });

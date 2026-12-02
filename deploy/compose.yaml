@@ -37,6 +37,9 @@ services:
       SEARCH_PROJECTION_CURSOR_SECRET: ${TASK_SEARCH_PROJECTION_CURSOR_SECRET:-}
       # Off until the release that turns the trash on (docs/development.md, "Trash writes").
       TRASH_WRITES_ENABLED: ${TASK_SERVICE_TRASH_WRITES_ENABLED:-false}
+      # Off until the NATS grants of the three deletion consumers reach the broker
+      # (docs/development.md, "Organization deletion").
+      TASK_ORGANIZATION_DELETION_ENABLED: ${TASK_ORGANIZATION_DELETION_ENABLED:-false}
       INTERNAL_TOKEN_TRUSTED_ISSUERS: >-
         {"api-gateway": [${API_GATEWAY_INTERNAL_TOKEN_PUBLIC_JWKS}],
         "realtime-gateway": [${REALTIME_GATEWAY_INTERNAL_TOKEN_PUBLIC_JWKS}],

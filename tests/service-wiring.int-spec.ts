@@ -104,6 +104,8 @@ const publicTables = [
   'lists',
   'notification_delivery_authorization_decisions',
   'onboarding_states',
+  'organization_deletion_recovery',
+  'organization_deletions',
   'organization_members',
   'outbox_events',
   'processed_events',
@@ -138,9 +140,10 @@ const publicTables = [
  * the lists and the access requests, then the archives of lists and tasks, then the trash and the
  * deletion of lists and spaces, then the trash root snapshot, collaboration, planning and the
  * task library, P3c-1 capabilities, goals, sprint reporting history, intake, delivery decisions
- * Git activity attribution and membership-scoped grants.
+ * Git activity attribution, membership-scoped grants, bulk receipt scopes, template provenance, the
+ * trash child index, outbox leases and the organization deletions.
  */
-const appliedMigrations = 27;
+const appliedMigrations = 28;
 
 /**
  * Runs `docker compose` on the throwaway project.
@@ -505,6 +508,7 @@ describe('task-service wiring', () => {
             and relname in ('favorites', 'goals', 'intake_contacts', 'intake_forms',
                             'intake_publications', 'intake_submissions',
                             'notification_delivery_authorization_decisions', 'onboarding_states',
+                            'organization_deletion_recovery', 'organization_deletions',
                             'saved_views', 'space_custom_fields',
                             'sprint_field_history', 'sprint_history_coverage', 'sprint_list_history',
                             'sprint_task_history', 'sprint_value_history',
@@ -528,6 +532,12 @@ describe('task-service wiring', () => {
           relforcerowsecurity: true,
         },
         { relname: 'onboarding_states', relrowsecurity: true, relforcerowsecurity: true },
+        {
+          relname: 'organization_deletion_recovery',
+          relrowsecurity: false,
+          relforcerowsecurity: false,
+        },
+        { relname: 'organization_deletions', relrowsecurity: true, relforcerowsecurity: true },
         { relname: 'saved_views', relrowsecurity: true, relforcerowsecurity: true },
         { relname: 'space_custom_fields', relrowsecurity: true, relforcerowsecurity: true },
         { relname: 'sprint_field_history', relrowsecurity: true, relforcerowsecurity: true },
@@ -660,10 +670,12 @@ describe('task-service wiring', () => {
     );
 
     expect(schema.rows).toEqual([{ owner: 'task_migrator' }]);
-    // Member, trash, intake and HTTP receipt cleanup queues.
+    // Member, trash, intake, HTTP receipt cleanup and organization deletion queues.
     const names = [
       'task.clean-up-removed-member',
       'task.drop-trashed-task-requests',
+      'task.erase-organization',
+      'task.recover-deleted-organizations',
       'task.expire-intake-attachment-drafts',
       'task.decide-notification-delivery',
       PURGE_IDEMPOTENCY_RECEIPTS_QUEUE,
@@ -928,6 +940,12 @@ describe('task-service wiring', () => {
         relforcerowsecurity: true,
       },
       { relname: 'onboarding_states', relrowsecurity: true, relforcerowsecurity: true },
+      {
+        relname: 'organization_deletion_recovery',
+        relrowsecurity: false,
+        relforcerowsecurity: false,
+      },
+      { relname: 'organization_deletions', relrowsecurity: true, relforcerowsecurity: true },
       { relname: 'organization_members', relrowsecurity: true, relforcerowsecurity: true },
       { relname: 'outbox_events', relrowsecurity: true, relforcerowsecurity: true },
       { relname: 'processed_events', relrowsecurity: false, relforcerowsecurity: false },
@@ -989,6 +1007,10 @@ describe('task-service wiring', () => {
         policyname: 'notification_delivery_decisions_organization_isolation',
       },
       { tablename: 'onboarding_states', policyname: 'onboarding_states_organization_isolation' },
+      {
+        tablename: 'organization_deletions',
+        policyname: 'organization_deletions_organization_isolation',
+      },
       {
         tablename: 'organization_members',
         policyname: 'organization_members_organization_isolation',

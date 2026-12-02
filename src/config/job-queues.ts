@@ -86,6 +86,22 @@ export const EXPIRE_INTAKE_ATTACHMENT_DRAFTS_QUEUE: string = 'task.expire-intake
 export const DECIDE_NOTIFICATION_DELIVERY_QUEUE: string = 'task.decide-notification-delivery';
 
 /**
+ * Queue of the erasure of every tenant table of an organization deleted for good
+ * (`EraseOrganization` of the organization-deletion module), enqueued with its tombstone, in the
+ * tenant transaction of `organization.deleted.v1` or in the system transaction of the recovery,
+ * once per organization (occurrence key `erase`). Its handler commits batch after batch, starts no
+ * batch once its signal aborts and resumes from what is left.
+ */
+export const ERASE_ORGANIZATION_QUEUE: string = 'task.erase-organization';
+
+/**
+ * System-only queue of the recovery of missed deletions: every ten minutes, while
+ * `TASK_ORGANIZATION_DELETION_ENABLED` is on, it pages the tombstone export of
+ * organization-service from the stored cursor and records each organization it lists as deleted.
+ */
+export const RECOVER_DELETED_ORGANIZATIONS_QUEUE: string = 'task.recover-deleted-organizations';
+
+/**
  * Constant jobQueues
  *
  * @description
@@ -121,6 +137,10 @@ export const DECIDE_NOTIFICATION_DELIVERY_QUEUE: string = 'task.decide-notificat
  * that, plus the archived subtasks of its entries, which the product does not limit), are idempotent, start no batch once their signal
  * aborts and resume from what is left; their dead letters are described in the MODULE.md of the
  * deletion-lifecycle module.
+ * `task.erase-organization` takes them too: each batch removes at most 500 rows of one table in its
+ * own tenant transaction and the retry resumes from what is left; its dead letter is described in
+ * the MODULE.md of the organization-deletion module. `task.recover-deleted-organizations` reads at
+ * most 20 pages of the tombstone export per run.
  * Receipt cleanup uses the same retries and deletes batches of at most 500 rows per
  * system transaction. Its next occurrence also picks up receipts skipped by a concurrent writer.
  *
@@ -136,6 +156,8 @@ export const jobQueues: readonly JobQueueDeclaration[] = [
   PURGE_IDEMPOTENCY_RECEIPTS_QUEUE,
   EXPIRE_INTAKE_ATTACHMENT_DRAFTS_QUEUE,
   DECIDE_NOTIFICATION_DELIVERY_QUEUE,
+  ERASE_ORGANIZATION_QUEUE,
+  RECOVER_DELETED_ORGANIZATIONS_QUEUE,
 ].map((name: string): JobQueueDeclaration => ({
   name,
   retryLimit: 8,

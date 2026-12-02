@@ -168,7 +168,22 @@ configs:
                   "$$JS.API.CONSUMER.CREATE.EVENTS.task-service__verify-intake-attachment.evt.intake.attachment-verified.v1",
                   "$$JS.API.CONSUMER.INFO.EVENTS.task-service__verify-intake-attachment",
                   "$$JS.API.CONSUMER.MSG.NEXT.EVENTS.task-service__verify-intake-attachment",
-                  "$$JS.ACK.EVENTS.task-service__verify-intake-attachment.>"
+                  "$$JS.ACK.EVENTS.task-service__verify-intake-attachment.>",
+
+                  "$$JS.API.CONSUMER.CREATE.EVENTS.task-service__organization-deletion-scheduled.evt.organization.deletion-scheduled.v1",
+                  "$$JS.API.CONSUMER.INFO.EVENTS.task-service__organization-deletion-scheduled",
+                  "$$JS.API.CONSUMER.MSG.NEXT.EVENTS.task-service__organization-deletion-scheduled",
+                  "$$JS.ACK.EVENTS.task-service__organization-deletion-scheduled.>",
+
+                  "$$JS.API.CONSUMER.CREATE.EVENTS.task-service__organization-deletion-cancelled.evt.organization.deletion-cancelled.v1",
+                  "$$JS.API.CONSUMER.INFO.EVENTS.task-service__organization-deletion-cancelled",
+                  "$$JS.API.CONSUMER.MSG.NEXT.EVENTS.task-service__organization-deletion-cancelled",
+                  "$$JS.ACK.EVENTS.task-service__organization-deletion-cancelled.>",
+
+                  "$$JS.API.CONSUMER.CREATE.EVENTS.task-service__organization-deleted.evt.organization.deleted.v1",
+                  "$$JS.API.CONSUMER.INFO.EVENTS.task-service__organization-deleted",
+                  "$$JS.API.CONSUMER.MSG.NEXT.EVENTS.task-service__organization-deleted",
+                  "$$JS.ACK.EVENTS.task-service__organization-deleted.>"
                 ]
               }
               subscribe: { allow: ["_INBOX.task.>", "rebuild.task.>"] }

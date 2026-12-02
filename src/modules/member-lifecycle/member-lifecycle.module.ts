@@ -10,6 +10,7 @@ import { NestFactory } from '@nestjs/core';
 import { jobQueues } from '../../config/job-queues.js';
 import { AccessRequestsModule } from '../access-requests/access-requests.module.js';
 import { FavoritesModule } from '../favorites/favorites.module.js';
+import { OrganizationDeletionStateModule } from '../organization-deletion/composition/modules/organization-deletion-state.module.js';
 import { OrganizationMembersModule } from '../organization-members/organization-members.module.js';
 import { ScanMembershipRebuild } from '../organization-members/public/membership/scan-membership-rebuild.js';
 import { SpacesModule } from '../spaces/spaces.module.js';
@@ -25,6 +26,7 @@ import { memberEventsHandlerProvider } from './composition/providers/adapters/me
 import { memberEventsRedeliveryProvider } from './composition/providers/adapters/membership/member-events-redelivery.provider.js';
 import { memberEventUnitOfWorkProvider } from './composition/providers/adapters/membership/member-event-unit-of-work.provider.js';
 import { membershipCopyProvider } from './composition/providers/adapters/membership/membership-copy.provider.js';
+import { deletedOrganizationsProvider } from './composition/providers/adapters/organization/deleted-organizations.provider.js';
 import { ownershipTransferredHandlerProvider } from './composition/providers/adapters/organization/ownership-transferred-handler.provider.js';
 import { privateSpaceHandoverProvider } from './composition/providers/adapters/space/private-space-handover.provider.js';
 import { applyMemberEventProvider } from './composition/providers/use-cases/membership/apply-member-event.provider.js';
@@ -50,12 +52,14 @@ import { readMembershipSnapshot } from './infrastructure/adapters/membership-sna
  * `AccessRequestsModule`), then clears their task assignments and watcher overrides through
  * `TasksModule`, batch after batch. It orchestrates these modules so
  * that none calls another: `SpacesModule`, `TasksModule` and `AccessRequestsModule` already read the
- * copy, so the copy calling them would close a module cycle. It owns no table, no route and no
- * export.
+ * copy, so the copy calling them would close a module cycle. An event of an organization deleted
+ * for good (`IsOrganizationDeleted` of the organization-deletion module) is dropped. It owns no
+ * table, no route and no export.
  */
 @Module({
   imports: [
     OrganizationMembersModule,
+    OrganizationDeletionStateModule,
     SpacesModule,
     TasksModule,
     AccessRequestsModule,
@@ -64,6 +68,7 @@ import { readMembershipSnapshot } from './infrastructure/adapters/membership-sna
   providers: [
     memberEventUnitOfWorkProvider,
     membershipCopyProvider,
+    deletedOrganizationsProvider,
     privateSpaceHandoverProvider,
     memberGrantsProvider,
     memberAccessRequestsProvider,
@@ -83,8 +88,13 @@ export class MemberLifecycleModule {}
 
 /** Reconstitutes the membership lifecycle with a transactional job writer and no workers. */
 @Module({
-  imports: [OrganizationMembersModule],
-  providers: [memberEventUnitOfWorkProvider, membershipCopyProvider, applyMemberEventProvider],
+  imports: [OrganizationMembersModule, OrganizationDeletionStateModule],
+  providers: [
+    memberEventUnitOfWorkProvider,
+    membershipCopyProvider,
+    deletedOrganizationsProvider,
+    applyMemberEventProvider,
+  ],
 })
 export class MembershipRebuildModule {
   // #region Methods

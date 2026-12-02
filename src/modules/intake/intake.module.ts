@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { OrganizationDeletionStateModule } from '../organization-deletion/composition/modules/organization-deletion-state.module.js';
 import { OrganizationMembersModule } from '../organization-members/organization-members.module.js';
 import { SpacesModule } from '../spaces/spaces.module.js';
 import { TasksModule } from '../tasks/tasks.module.js';
@@ -13,7 +14,7 @@ import { IntakeController } from './presentation/http/controllers/form/intake.co
 
 /** Wires list intake to the public operations of the modules that own membership and tasks. */
 @Module({
-  imports: [OrganizationMembersModule, SpacesModule, TasksModule],
+  imports: [OrganizationMembersModule, SpacesModule, TasksModule, OrganizationDeletionStateModule],
   controllers: [IntakeController],
   providers: [
     intakeUnitOfWorkProvider,
