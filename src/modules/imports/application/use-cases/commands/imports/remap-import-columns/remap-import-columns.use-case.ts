@@ -6,6 +6,7 @@ import { toImportView } from '../../../../mappers/imports/import-view.mapper.js'
 import { ImportRefusal } from '../../../../models/imports/import-refusal.model.js';
 import type { ImportMembers } from '../../../../ports/outbound/members/imports/import-members.port.js';
 import type { ImportsUnitOfWork } from '../../../../ports/outbound/transactions/imports/imports-unit-of-work.port.js';
+import { refusingImports } from '../../../../services/imports/import-refusals.service.js';
 import { ImportAccess } from '../../../../services/imports/import-access.service.js';
 import { ImportLifecycle } from '../../../../services/imports/import-lifecycle.service.js';
 import type { RemapImportColumnsInput } from './remap-import-columns.input.js';
@@ -43,34 +44,36 @@ export class RemapImportColumns {
    *
    * @throws {ImportRefusal} `organization-not-found`, `role-forbidden`, `import-not-found`,
    * `version-mismatch` or `mapping-invalid`.
-   * @throws {ImportStateError} `not-ready`, `already-started` or `ended`.
+   * @throws {ImportRefusal} `not-ready`, `already-started` or `ended`.
    */
   public async execute(input: RemapImportColumnsInput): Promise<RemapImportColumnsOutput> {
-    return this.work.run(async (store): Promise<RemapImportColumnsOutput> => {
-      await this.access.require(input.organizationId, input.actorUserId, true);
-      const now = await store.clock.now();
-      const current = await this.lifecycle.load(
-        store,
-        input.organizationId,
-        input.actorUserId,
-        input.importId,
-        now,
-      );
-      this.lifecycle.checkVersion(current, input.expectedVersions);
-      current.requireReady();
-      const columns = current.snapshot.analysis?.columns ?? [];
-      const issues = checkColumnMapping(current.snapshot.source, columns, input.columnMapping);
-      if (issues.length > 0) throw new ImportRefusal({ reason: 'mapping-invalid', issues });
-      if (sameColumnFields(columns, input.columnMapping)) return toImportView(current);
-      const next = current.remapColumns(input.columnMapping, now);
-      await this.lifecycle.persist(store, current, next);
-      await store.jobs.enqueueAnalysis(
-        input.organizationId,
-        next.snapshot.id,
-        next.snapshot.analysisGeneration,
-      );
-      return toImportView(next);
-    });
+    return refusingImports(() =>
+      this.work.run(async (store): Promise<RemapImportColumnsOutput> => {
+        await this.access.require(input.organizationId, input.actorUserId, true);
+        const now = await store.clock.now();
+        const current = await this.lifecycle.load(
+          store,
+          input.organizationId,
+          input.actorUserId,
+          input.importId,
+          now,
+        );
+        this.lifecycle.checkVersion(current, input.expectedVersions);
+        current.requireReady();
+        const columns = current.snapshot.analysis?.columns ?? [];
+        const issues = checkColumnMapping(current.snapshot.source, columns, input.columnMapping);
+        if (issues.length > 0) throw new ImportRefusal({ reason: 'mapping-invalid', issues });
+        if (sameColumnFields(columns, input.columnMapping)) return toImportView(current);
+        const next = current.remapColumns(input.columnMapping, now);
+        await this.lifecycle.persist(store, current, next);
+        await store.jobs.enqueueAnalysis(
+          input.organizationId,
+          next.snapshot.id,
+          next.snapshot.analysisGeneration,
+        );
+        return toImportView(next);
+      }),
+    );
   }
   // #endregion
 }

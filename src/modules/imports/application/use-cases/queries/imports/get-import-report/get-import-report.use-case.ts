@@ -1,6 +1,7 @@
 import { renderReport } from '../../../../../domain/policies/report/import-report.policy.js';
 import type { ImportMembers } from '../../../../ports/outbound/members/imports/import-members.port.js';
 import type { ImportsUnitOfWork } from '../../../../ports/outbound/transactions/imports/imports-unit-of-work.port.js';
+import { refusingImports } from '../../../../services/imports/import-refusals.service.js';
 import { ImportAccess } from '../../../../services/imports/import-access.service.js';
 import { ImportLifecycle } from '../../../../services/imports/import-lifecycle.service.js';
 import type { GetImportReportInput } from './get-import-report.input.js';
@@ -34,23 +35,25 @@ export class GetImportReport {
    * Writes the report.
    *
    * @throws {ImportRefusal} `organization-not-found` or `import-not-found`.
-   * @throws {ImportStateError} `report-unavailable` for an import not `completed`.
+   * @throws {ImportRefusal} `report-unavailable` for an import not `completed`.
    */
   public async execute(input: GetImportReportInput): Promise<GetImportReportOutput> {
-    return this.work.run(async (store): Promise<GetImportReportOutput> => {
-      await this.access.require(input.organizationId, input.actorUserId, false);
-      const now = await store.clock.now();
-      const current = await this.lifecycle.load(
-        store,
-        input.organizationId,
-        input.actorUserId,
-        input.importId,
-        now,
-        false,
-      );
-      current.requireReport();
-      return renderReport(await store.imports.readReport(input.organizationId, input.importId));
-    });
+    return refusingImports(() =>
+      this.work.run(async (store): Promise<GetImportReportOutput> => {
+        await this.access.require(input.organizationId, input.actorUserId, false);
+        const now = await store.clock.now();
+        const current = await this.lifecycle.load(
+          store,
+          input.organizationId,
+          input.actorUserId,
+          input.importId,
+          now,
+          false,
+        );
+        current.requireReport();
+        return renderReport(await store.imports.readReport(input.organizationId, input.importId));
+      }),
+    );
   }
   // #endregion
 }

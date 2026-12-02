@@ -4,7 +4,6 @@ import { UNCHANGED_SPACE_STATUSES } from '../../domain/value-objects/import/impo
 import type { ImportSpaceStatuses } from '../../domain/value-objects/import/import-space-statuses.value-object.js';
 import type { ImportUploadState } from '../../domain/value-objects/import/import-upload-state.value-object.js';
 import type { ReportEntry } from '../../domain/value-objects/import/report-entry.value-object.js';
-import { ImportWriteFailure } from '../models/imports/import-write-failure.model.js';
 import type { ImportPagePosition } from '../models/imports/import-page-position.model.js';
 import type { ImportSourceContent } from '../models/imports/import-source-content.model.js';
 import type { ImportSpace } from '../models/imports/import-space.model.js';
@@ -227,8 +226,8 @@ export class FakeMembers implements ImportMembers {
   public rolesOf(
     _organizationId: string,
     userIds: readonly string[],
-  ): Promise<ReadonlyMap<string, 'owner' | 'admin' | 'member' | 'guest' | null>> {
-    if (this.unavailable) return Promise.reject(new ImportWriteFailure('membership-unavailable'));
+  ): Promise<ReadonlyMap<string, 'owner' | 'admin' | 'member' | 'guest' | null> | null> {
+    if (this.unavailable) return Promise.resolve(null);
     return Promise.resolve(
       new Map(userIds.map((userId) => [userId, this.roles.get(userId) ?? null])),
     );
@@ -325,8 +324,8 @@ export class FakeWriter implements ImportWriter {
   /** Records a list. */
   public createList(
     input: Parameters<ImportWriter['createList']>[0],
-  ): Promise<{ readonly listId: string; readonly name: string }> {
-    if (this.spaceGone) return Promise.reject(new ImportWriteFailure('space-unavailable'));
+  ): Promise<{ readonly listId: string; readonly name: string } | null> {
+    if (this.spaceGone) return Promise.resolve(null);
     this.lists.push({ name: input.name, importId: input.importId });
     return Promise.resolve({ listId: `list-${String(this.lists.length)}`, name: input.name });
   }

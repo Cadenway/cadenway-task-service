@@ -1,6 +1,7 @@
 import { toImportView } from '../../../../mappers/imports/import-view.mapper.js';
 import type { ImportMembers } from '../../../../ports/outbound/members/imports/import-members.port.js';
 import type { ImportsUnitOfWork } from '../../../../ports/outbound/transactions/imports/imports-unit-of-work.port.js';
+import { refusingImports } from '../../../../services/imports/import-refusals.service.js';
 import { ImportAccess } from '../../../../services/imports/import-access.service.js';
 import { ImportLifecycle } from '../../../../services/imports/import-lifecycle.service.js';
 import type { GetImportInput } from './get-import.input.js';
@@ -37,20 +38,22 @@ export class GetImport {
    * @throws {ImportRefusal} `organization-not-found` or `import-not-found`.
    */
   public async execute(input: GetImportInput): Promise<GetImportOutput> {
-    return this.work.run(async (store): Promise<GetImportOutput> => {
-      await this.access.require(input.organizationId, input.actorUserId, false);
-      const now = await store.clock.now();
-      return toImportView(
-        await this.lifecycle.load(
-          store,
-          input.organizationId,
-          input.actorUserId,
-          input.importId,
-          now,
-          false,
-        ),
-      );
-    });
+    return refusingImports(() =>
+      this.work.run(async (store): Promise<GetImportOutput> => {
+        await this.access.require(input.organizationId, input.actorUserId, false);
+        const now = await store.clock.now();
+        return toImportView(
+          await this.lifecycle.load(
+            store,
+            input.organizationId,
+            input.actorUserId,
+            input.importId,
+            now,
+            false,
+          ),
+        );
+      }),
+    );
   }
   // #endregion
 }

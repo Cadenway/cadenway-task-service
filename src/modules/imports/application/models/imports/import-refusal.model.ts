@@ -18,6 +18,13 @@ type Refusal =
       readonly reason: 'status-hidden';
       readonly statuses: readonly string[];
       readonly values: readonly string[];
+    }
+  | { readonly reason: 'file-too-large' }
+  | { readonly reason: 'file-type-unsupported' }
+  | {
+      readonly reason:
+        'not-ready' | 'already-started' | 'ended' | 'not-cancellable' | 'report-unavailable';
+      readonly status: string;
     };
 
 /**

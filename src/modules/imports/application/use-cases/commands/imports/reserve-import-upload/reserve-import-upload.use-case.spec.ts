@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { ImportUploadError } from '../../../../../domain/errors/import/import-upload.error.js';
 import { ATELIER_NORD, CAMILLE, HUGO, ImportScenario, LEA } from '../../../imports.fixture.js';
 
 const declared = {
@@ -51,9 +50,9 @@ describe('ReserveImportUpload', () => {
 
   it('refuses a file that does not fit its source', async () => {
     const scenario = new ImportScenario();
-    await expect(
-      scenario.reserve.execute({ ...declared, source: 'trello' }),
-    ).rejects.toBeInstanceOf(ImportUploadError);
+    await expect(scenario.reserve.execute({ ...declared, source: 'trello' })).rejects.toMatchObject(
+      { refusal: { reason: 'file-type-unsupported' } },
+    );
     expect(scenario.work.uploads.size).toBe(0);
   });
 });

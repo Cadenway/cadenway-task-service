@@ -12,13 +12,12 @@ export interface ImportMembers {
   ): Promise<'owner' | 'admin' | 'member' | 'guest' | null>;
 
   /**
-   * The role of each account, `null` for one that is not a current member, locked `FOR SHARE`.
-   *
-   * @throws {ImportWriteFailure} `membership-unavailable` when the state cannot be read.
+   * The role of each account, `null` for one that is not a current member, locked `FOR SHARE`;
+   * `null` instead of the map when the membership state cannot be read.
    */
   rolesOf(
     organizationId: string,
     userIds: readonly string[],
-  ): Promise<ReadonlyMap<string, 'owner' | 'admin' | 'member' | 'guest' | null>>;
+  ): Promise<ReadonlyMap<string, 'owner' | 'admin' | 'member' | 'guest' | null> | null>;
   // #endregion
 }

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { ImportStateError } from '../../../../../domain/errors/import/import-state.error.js';
 import { ATELIER_NORD, CAMILLE, INES, ImportScenario } from '../../../imports.fixture.js';
 
 const CSV = 'id;Titre\n=1+1;Refondre\n';
@@ -89,9 +88,9 @@ describe('ListImports, GetImport, RemapImportColumns, CancelImport and GetImport
   it('writes the report of a completed import and refuses it otherwise', async () => {
     const scenario = new ImportScenario();
     const importId = await scenario.ready('csv', CSV);
-    await expect(scenario.report.execute({ ...person, importId })).rejects.toBeInstanceOf(
-      ImportStateError,
-    );
+    await expect(scenario.report.execute({ ...person, importId })).rejects.toMatchObject({
+      refusal: { reason: 'report-unavailable', status: 'ready' },
+    });
     await scenario.start.execute({
       ...person,
       importId,
@@ -104,8 +103,6 @@ describe('ListImports, GetImport, RemapImportColumns, CancelImport and GetImport
     );
     await expect(
       scenario.cancel.execute({ ...person, importId, expectedVersions: null }),
-    ).rejects.toMatchObject({
-      reason: 'not-cancellable',
-    });
+    ).rejects.toMatchObject({ refusal: { reason: 'not-cancellable' } });
   });
 });

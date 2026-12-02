@@ -8,10 +8,8 @@ import type { PlannedTask } from '../../../../../domain/value-objects/import/pla
 export interface ImportWriter {
   // #region Methods
   /**
-   * Creates a list at the end of the space, its fact carrying `importId`.
-   *
-   * @throws {ImportWriteFailure} `space-unavailable` when the space is gone or the importer lost
-   * `edit` on it.
+   * Creates a list at the end of the space, its fact carrying `importId`; `null` when the space
+   * is gone or the importer lost `edit` on it.
    */
   createList(input: {
     readonly organizationId: string;
@@ -19,7 +17,7 @@ export interface ImportWriter {
     readonly spaceId: string;
     readonly name: string;
     readonly importId: string;
-  }): Promise<{ readonly listId: string; readonly name: string }>;
+  }): Promise<{ readonly listId: string; readonly name: string } | null>;
 
   /** Creates the tasks in order with the next keys of the space; returns their ids and keys. */
   createTasks(input: {

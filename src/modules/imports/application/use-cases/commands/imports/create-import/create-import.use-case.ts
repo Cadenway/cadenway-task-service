@@ -5,6 +5,7 @@ import { ImportRefusal } from '../../../../models/imports/import-refusal.model.j
 import type { ImportMembers } from '../../../../ports/outbound/members/imports/import-members.port.js';
 import type { ImportSpaces } from '../../../../ports/outbound/spaces/imports/import-spaces.port.js';
 import type { ImportsUnitOfWork } from '../../../../ports/outbound/transactions/imports/imports-unit-of-work.port.js';
+import { refusingImports } from '../../../../services/imports/import-refusals.service.js';
 import { ImportAccess } from '../../../../services/imports/import-access.service.js';
 import { ImportLifecycle } from '../../../../services/imports/import-lifecycle.service.js';
 import type { CreateImportInput } from './create-import.input.js';
@@ -47,55 +48,58 @@ export class CreateImport {
    * `role-insufficient`, `upload-not-found`, `upload-used` or `already-active`.
    */
   public async execute(input: CreateImportInput): Promise<CreateImportOutput> {
-    return this.work.run(async (store): Promise<CreateImportOutput> => {
-      const { organizationId, actorUserId } = input;
-      const role = await this.access.require(organizationId, actorUserId, true);
-      const space = await this.spaces.resolve(
-        organizationId,
-        { userId: actorUserId, role },
-        input.spaceId,
-        false,
-      );
-      if (space.outcome === 'unseen') throw new ImportRefusal({ reason: 'space-not-found' });
-      if (space.role !== 'edit') {
-        throw new ImportRefusal({ reason: 'role-insufficient', role: space.role });
-      }
-      await store.imports.lockActor(organizationId, actorUserId);
-      const now = await store.clock.now();
-      const upload = await store.imports.findUpload(organizationId, input.uploadId, true);
-      if (
-        upload?.createdBy !== actorUserId ||
-        (upload.importId === null && upload.createdAt.getTime() + UPLOAD_LAPSE_MS <= now.getTime())
-      ) {
-        throw new ImportRefusal({ reason: 'upload-not-found' });
-      }
-      if (upload.importId !== null) throw new ImportRefusal({ reason: 'upload-used' });
-      for (const active of await store.imports.lockActive(organizationId, actorUserId)) {
-        const settled = await this.lifecycle.settle(store, active, now);
-        if (!settled.terminal) {
-          throw new ImportRefusal({ reason: 'already-active', importId: settled.snapshot.id });
+    return refusingImports(() =>
+      this.work.run(async (store): Promise<CreateImportOutput> => {
+        const { organizationId, actorUserId } = input;
+        const role = await this.access.require(organizationId, actorUserId, true);
+        const space = await this.spaces.resolve(
+          organizationId,
+          { userId: actorUserId, role },
+          input.spaceId,
+          false,
+        );
+        if (space.outcome === 'unseen') throw new ImportRefusal({ reason: 'space-not-found' });
+        if (space.role !== 'edit') {
+          throw new ImportRefusal({ reason: 'role-insufficient', role: space.role });
         }
-      }
-      const created = await store.imports.insert(
-        Import.create(
-          {
-            organizationId,
-            createdBy: actorUserId,
-            uploadId: upload.id,
-            source: upload.source,
-            fileName: upload.fileName,
-            sizeBytes: upload.sizeBytes,
-            spaceId: input.spaceId,
-            timeZone: input.timeZone,
-            dateOrder: input.dateOrder,
-          },
-          now,
-        ),
-      );
-      await store.imports.markUploadUsed(organizationId, upload.id, created.snapshot.id);
-      await store.jobs.enqueueAnalysis(organizationId, created.snapshot.id, 1);
-      return toImportView(created);
-    });
+        await store.imports.lockActor(organizationId, actorUserId);
+        const now = await store.clock.now();
+        const upload = await store.imports.findUpload(organizationId, input.uploadId, true);
+        if (
+          upload?.createdBy !== actorUserId ||
+          (upload.importId === null &&
+            upload.createdAt.getTime() + UPLOAD_LAPSE_MS <= now.getTime())
+        ) {
+          throw new ImportRefusal({ reason: 'upload-not-found' });
+        }
+        if (upload.importId !== null) throw new ImportRefusal({ reason: 'upload-used' });
+        for (const active of await store.imports.lockActive(organizationId, actorUserId)) {
+          const settled = await this.lifecycle.settle(store, active, now);
+          if (!settled.terminal) {
+            throw new ImportRefusal({ reason: 'already-active', importId: settled.snapshot.id });
+          }
+        }
+        const created = await store.imports.insert(
+          Import.create(
+            {
+              organizationId,
+              createdBy: actorUserId,
+              uploadId: upload.id,
+              source: upload.source,
+              fileName: upload.fileName,
+              sizeBytes: upload.sizeBytes,
+              spaceId: input.spaceId,
+              timeZone: input.timeZone,
+              dateOrder: input.dateOrder,
+            },
+            now,
+          ),
+        );
+        await store.imports.markUploadUsed(organizationId, upload.id, created.snapshot.id);
+        await store.jobs.enqueueAnalysis(organizationId, created.snapshot.id, 1);
+        return toImportView(created);
+      }),
+    );
   }
   // #endregion
 }

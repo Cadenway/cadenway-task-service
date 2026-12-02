@@ -159,6 +159,7 @@ export class RunImport {
       ...new Set(state.mapping.memberMapping.map((entry) => entry.userId.toLowerCase())),
     ];
     const roles = await this.members.rolesOf(organizationId, accounts);
+    if (roles === null) throw new ImportWriteFailure('membership-unavailable');
     const plan = planImport(document, state.analysis, state.mapping, {
       source: state.source,
       statuses: space.statuses,
@@ -169,15 +170,15 @@ export class RunImport {
 
     const lists: { readonly listId: string; readonly name: string }[] = [];
     for (const list of plan.lists) {
-      lists.push(
-        await this.writer.createList({
-          organizationId,
-          actorUserId,
-          spaceId,
-          name: list.name,
-          importId: state.id,
-        }),
-      );
+      const created = await this.writer.createList({
+        organizationId,
+        actorUserId,
+        spaceId,
+        name: list.name,
+        importId: state.id,
+      });
+      if (created === null) throw new ImportWriteFailure('space-unavailable');
+      lists.push(created);
     }
     const tasks = await this.writer.createTasks({
       organizationId,

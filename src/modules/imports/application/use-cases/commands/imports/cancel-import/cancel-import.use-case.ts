@@ -1,6 +1,7 @@
 import { toImportView } from '../../../../mappers/imports/import-view.mapper.js';
 import type { ImportMembers } from '../../../../ports/outbound/members/imports/import-members.port.js';
 import type { ImportsUnitOfWork } from '../../../../ports/outbound/transactions/imports/imports-unit-of-work.port.js';
+import { refusingImports } from '../../../../services/imports/import-refusals.service.js';
 import { ImportAccess } from '../../../../services/imports/import-access.service.js';
 import { ImportLifecycle } from '../../../../services/imports/import-lifecycle.service.js';
 import type { CancelImportInput } from './cancel-import.input.js';
@@ -38,24 +39,26 @@ export class CancelImport {
    *
    * @throws {ImportRefusal} `organization-not-found`, `role-forbidden`, `import-not-found` or
    * `version-mismatch`.
-   * @throws {ImportStateError} `not-cancellable`.
+   * @throws {ImportRefusal} `not-cancellable`.
    */
   public async execute(input: CancelImportInput): Promise<CancelImportOutput> {
-    return this.work.run(async (store): Promise<CancelImportOutput> => {
-      await this.access.require(input.organizationId, input.actorUserId, true);
-      const now = await store.clock.now();
-      const current = await this.lifecycle.load(
-        store,
-        input.organizationId,
-        input.actorUserId,
-        input.importId,
-        now,
-      );
-      this.lifecycle.checkVersion(current, input.expectedVersions);
-      const next = current.cancel(now);
-      await this.lifecycle.persist(store, current, next);
-      return toImportView(next);
-    });
+    return refusingImports(() =>
+      this.work.run(async (store): Promise<CancelImportOutput> => {
+        await this.access.require(input.organizationId, input.actorUserId, true);
+        const now = await store.clock.now();
+        const current = await this.lifecycle.load(
+          store,
+          input.organizationId,
+          input.actorUserId,
+          input.importId,
+          now,
+        );
+        this.lifecycle.checkVersion(current, input.expectedVersions);
+        const next = current.cancel(now);
+        await this.lifecycle.persist(store, current, next);
+        return toImportView(next);
+      }),
+    );
   }
   // #endregion
 }

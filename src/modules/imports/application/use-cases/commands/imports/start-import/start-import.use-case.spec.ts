@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { ImportStateError } from '../../../../../domain/errors/import/import-state.error.js';
 import { UNCHANGED_SPACE_STATUSES } from '../../../../../domain/value-objects/import/import-space-statuses.value-object.js';
 import {
   ATELIER_NORD,
@@ -50,7 +49,7 @@ describe('StartImport', () => {
       version: 3,
     });
     await expect(scenario.start.execute(start(importId))).rejects.toMatchObject({
-      reason: 'already-started',
+      refusal: { reason: 'already-started' },
     });
   });
 
@@ -110,7 +109,9 @@ describe('StartImport', () => {
   it('refuses an import still analyzing, and a stale If-Match', async () => {
     const scenario = new ImportScenario();
     const importId = await scenario.created('csv', CSV);
-    await expect(scenario.start.execute(start(importId))).rejects.toBeInstanceOf(ImportStateError);
+    await expect(scenario.start.execute(start(importId))).rejects.toMatchObject({
+      refusal: { reason: expect.any(String) as string },
+    });
     await expect(
       scenario.start.execute({ ...start(importId), expectedVersions: [7] }),
     ).rejects.toMatchObject({ refusal: { reason: 'version-mismatch', version: 1 } });
