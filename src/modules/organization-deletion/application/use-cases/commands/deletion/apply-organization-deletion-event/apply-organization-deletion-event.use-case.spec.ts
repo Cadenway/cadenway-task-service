@@ -30,6 +30,7 @@ describe('ApplyOrganizationDeletionEvent', () => {
       intakeStopped: false,
     });
     expect(memory.transactions).toEqual(['tenant', 'tenant']);
+    expect(memory.locks).toEqual([`exclusive:${atelierNord}`, `exclusive:${atelierNord}`]);
   });
 
   it('keeps the intake open when the scheduling arrives after its own cancellation', async () => {

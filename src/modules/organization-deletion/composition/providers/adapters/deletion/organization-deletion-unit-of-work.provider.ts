@@ -12,8 +12,8 @@ import { DrizzleDeletionRecoveryCursor } from '../../../../infrastructure/persis
 import { ORGANIZATION_DELETION_UNIT_OF_WORK } from '../../../tokens/deletion/organization-deletion-unit-of-work.token.js';
 
 /**
- * Binds the deletion state to the tenant runner (joined by event and member transactions) and to
- * the system runner (the recovery and the public intake lookup), each store bound to the one
+ * Binds the deletion state to the tenant runner (joined by event, member and intake transactions)
+ * and to the system runner (the recovery), each store bound to the one
  * transaction it runs in, the erasure jobs included.
  */
 export const organizationDeletionUnitOfWorkProvider: FactoryProvider<OrganizationDeletionUnitOfWork> =

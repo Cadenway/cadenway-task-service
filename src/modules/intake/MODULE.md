@@ -58,9 +58,11 @@ release path.
 ## Invariants
 
 The public forms of an organization whose deletion organization-service scheduled, or carried out,
-refuse their applicants: the key lookup resolves to nothing once `IsOrganizationIntakeStopped`
-says so, so the form read, the submission and the attachment routes answer
-`404 intake-form.not-found` like an unknown key, until a newer cancellation of the deletion.
+refuse their applicants: every applicant tenant transaction first asks
+`IsOrganizationIntakeStopped`, under the shared deletion lock of the organization, so the form
+read, the submission and the attachment routes answer `404 intake-form.not-found` like an unknown
+key, until a newer cancellation of the deletion; a write that commits before the scheduling is
+kept, one that waits for it is refused.
 The management actor must be an active member with list edit access. A published form can be used
 only while its list is active and its defaults are eligible. A default assignee must be eligible
 for assignment and able to read the list. Contact reads require edit access to the task's current

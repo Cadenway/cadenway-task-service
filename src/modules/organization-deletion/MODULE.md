@@ -29,12 +29,21 @@ organization in a way the owner sees, so the intake forms are the only activity 
 | `public/deletion/is-organization-deleted`                | member-lifecycle         |
 | `public/deletion/is-organization-intake-stopped`         | intake                   |
 
-- `IsOrganizationDeleted` (`{ organizationId }` to `boolean`) joins the open tenant transaction
-  and holds the state `FOR SHARE`: the member lifecycle drops a member event or a transfer of a
-  deleted organization, so the erasure never sees the copy of the memberships come back.
-- `IsOrganizationIntakeStopped` (`{ organizationId }` to `boolean`) reads in a read-only system
-  transaction of its own; intake answers a public key of a stopped organization as an unknown
-  key (`404 intake-form.not-found`) on every applicant route.
+- `IsOrganizationDeleted` (`{ organizationId }` to `boolean`) joins the open tenant transaction,
+  takes the deletion lock of the organization shared, then reads the tombstone: the member
+  lifecycle drops a member event or a transfer of a deleted organization, so the erasure never
+  sees the copy of the memberships come back.
+- `IsOrganizationIntakeStopped` (`{ organizationId }` to `boolean`) joins the open tenant
+  transaction the same way; intake calls it first in every applicant transaction (the one that
+  writes the submission or the attachment decision) and answers a stopped organization as an
+  unknown key (`404 intake-form.not-found`).
+
+The deletion lock is a transaction-scoped advisory lock keyed by
+`hashtextextended('organization-deletion:<organization>', 0)`. Every deletion transition (the
+three events and the recovery) takes it exclusively before its row; the readers above take it
+shared before their read, in read committed, so a write either commits before the transition,
+whose erasure then removes it, or waits for it and reads the new state. A row lock could not do
+this for an organization no event reached yet, which has no row.
 
 `OrganizationDeletionStateModule` exports these two providers; it needs no messaging and no
 worker, so the offline membership rebuild imports it too.

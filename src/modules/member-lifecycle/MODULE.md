@@ -28,7 +28,8 @@ the previous owner `admin`, each at its `membershipVersion`, both in one tenant 
 owner-handover job of the new owner.
 
 An event of an organization deleted for good (its tombstone, `IsOrganizationDeleted` of
-organization-deletion, read `FOR SHARE` in the transaction of the event) is dropped: nothing is
+organization-deletion, read under the shared deletion lock of the organization in the transaction
+of the event) is dropped: nothing is
 applied and no job is enqueued, so the erasure of the organization never sees the copy come back.
 
 It owns no data, no route and no event of its own, and one job queue,

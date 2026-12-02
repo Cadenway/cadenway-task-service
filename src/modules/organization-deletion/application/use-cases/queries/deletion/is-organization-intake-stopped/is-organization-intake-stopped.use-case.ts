@@ -10,9 +10,13 @@ import type { IsOrganizationIntakeStoppedInput } from './is-organization-intake-
  * Whether the public intake forms of the organization refuse their applicants: from the
  * application of `organization.deletion-scheduled.v1` until a newer
  * `organization.deletion-cancelled.v1`, and for good from `organization.deleted.v1` (the
- * `x-consumers` entry of task-service in `asyncapi/organization-service.yaml`). It reads in a
- * short read-only system transaction of its own, since the applicant has no organization before
- * the key resolves, so it must run outside any transaction.
+ * `x-consumers` entry of task-service in `asyncapi/organization-service.yaml`).
+ *
+ * It joins the open tenant transaction of the caller, the one that writes the submission or the
+ * attachment decision, and takes the deletion lock of the organization shared until its commit
+ * before reading: a scheduling or a final deletion committing meanwhile waits for that write, or
+ * the write waits for it and reads the stopped intake. A repeatable-read caller took its snapshot
+ * before the wait and may read the state before it; such a caller only reads.
  */
 export class IsOrganizationIntakeStopped {
   // #region Constructor
@@ -21,15 +25,15 @@ export class IsOrganizationIntakeStopped {
   // #endregion
 
   // #region Methods
-  /** Reads the intake state of the organization. */
+  /** Reads the intake state of the organization in the caller's transaction. */
   public execute(input: IsOrganizationIntakeStoppedInput): Promise<boolean> {
-    return this.work.inSystem(async (store: OrganizationDeletionStore): Promise<boolean> => {
+    return this.work.inTenant(async (store: OrganizationDeletionStore): Promise<boolean> => {
       const state: OrganizationDeletion | null = await store.deletions.find(
         input.organizationId,
-        'none',
+        'shared',
       );
       return state?.snapshot.intakeStopped === true;
-    }, true);
+    });
   }
   // #endregion
 }

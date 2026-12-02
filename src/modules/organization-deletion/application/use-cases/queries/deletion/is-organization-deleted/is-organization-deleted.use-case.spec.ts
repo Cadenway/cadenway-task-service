@@ -15,7 +15,8 @@ describe('IsOrganizationDeleted and IsOrganizationIntakeStopped', () => {
     await expect(
       new IsOrganizationIntakeStopped(memory.work).execute({ organizationId: atelierNord }),
     ).resolves.toBe(false);
-    expect(memory.transactions).toEqual(['tenant', 'system-read']);
+    expect(memory.transactions).toEqual(['tenant', 'tenant']);
+    expect(memory.locks).toEqual([`shared:${atelierNord}`, `shared:${atelierNord}`]);
   });
 
   it('stop the intake during the grace period without a tombstone', async () => {

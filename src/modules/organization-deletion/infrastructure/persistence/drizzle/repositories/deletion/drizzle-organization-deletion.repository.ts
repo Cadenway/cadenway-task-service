@@ -20,9 +20,25 @@ function toState(row: OrganizationDeletionRow): OrganizationDeletion {
 }
 
 /**
+ * The key of the transaction-scoped advisory lock that serializes the deletion of an organization
+ * with the writes that must not outlive it: `hashtextextended` of this text, the organization in
+ * lower case.
+ */
+function deletionLockKey(organizationId: string): string {
+  return `organization-deletion:${organizationId.toLowerCase()}`;
+}
+
+/**
  * `OrganizationDeletionRepository` on Drizzle, bound to one transaction: a tenant one, where
  * row-level security limits the rows to the organization of the context, or a system one for the
  * recovery. Every statement filters on the organization explicitly.
+ *
+ * A row lock cannot hold an organization no event reached yet (there is no row to lock), so every
+ * deletion transition takes the transaction-scoped advisory lock of the organization exclusively
+ * before its row, and every write that must not outlive the deletion (a member event, a public
+ * intake write) takes it shared before reading the state: the reader either commits before the
+ * transition, which then sees and erases what it wrote, or waits for its commit and reads it. In
+ * read committed, the read after the wait sees the committed transition.
  */
 export class DrizzleOrganizationDeletionRepository implements OrganizationDeletionRepository {
   // #region Constructor
@@ -31,8 +47,14 @@ export class DrizzleOrganizationDeletionRepository implements OrganizationDeleti
   // #endregion
 
   // #region Methods
-  /** Inserts the initial row when missing, then locks it. */
+  /**
+   * Takes the deletion lock of the organization exclusively, inserts the initial row when missing,
+   * then locks the row.
+   */
   public async lock(organizationId: string): Promise<OrganizationDeletion> {
+    await this.db.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${deletionLockKey(organizationId)}, 0))`,
+    );
     await this.db
       .insert(organizationDeletions)
       .values({ organizationId })
@@ -46,16 +68,20 @@ export class DrizzleOrganizationDeletionRepository implements OrganizationDeleti
     return toState(row);
   }
 
-  /** Reads the state, `FOR SHARE` when asked. */
+  /** Reads the state, after taking the deletion lock of the organization shared when asked. */
   public async find(
     organizationId: string,
-    lock: 'share' | 'none',
+    lock: 'shared' | 'none',
   ): Promise<OrganizationDeletion | null> {
-    const query = this.db
+    if (lock === 'shared') {
+      await this.db.execute(
+        sql`select pg_advisory_xact_lock_shared(hashtextextended(${deletionLockKey(organizationId)}, 0))`,
+      );
+    }
+    const [row] = await this.db
       .select()
       .from(organizationDeletions)
       .where(eq(organizationDeletions.organizationId, organizationId));
-    const [row] = lock === 'share' ? await query.for('share') : await query;
     return row === undefined ? null : toState(row);
   }
 

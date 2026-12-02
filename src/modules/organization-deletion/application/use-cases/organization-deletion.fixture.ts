@@ -21,6 +21,9 @@ export interface DeletionMemory {
   /** The transactions opened, by kind. */
   readonly transactions: string[];
 
+  /** The deletion locks taken, `exclusive:<organization>` or `shared:<organization>`. */
+  readonly locks: string[];
+
   /** The unit of work over this memory. */
   readonly work: OrganizationDeletionUnitOfWork;
   // #endregion
@@ -33,6 +36,7 @@ export function deletionMemory(): DeletionMemory {
     erasures: new Set(),
     cursor: null,
     transactions: [],
+    locks: [],
     work: {
       inTenant: (work) => run('tenant', work),
       inSystem: (work, readOnly) => run(readOnly ? 'system-read' : 'system', work),
@@ -49,6 +53,7 @@ export function deletionMemory(): DeletionMemory {
     const result: T = await work({
       deletions: {
         lock: (organizationId: string) => {
+          memory.locks.push(`exclusive:${organizationId}`);
           const state = states.get(organizationId);
           return Promise.resolve(
             state === undefined
@@ -56,7 +61,8 @@ export function deletionMemory(): DeletionMemory {
               : OrganizationDeletion.restore(state),
           );
         },
-        find: (organizationId: string) => {
+        find: (organizationId: string, lock: 'shared' | 'none') => {
+          if (lock === 'shared') memory.locks.push(`shared:${organizationId}`);
           const state = states.get(organizationId);
           return Promise.resolve(state === undefined ? null : OrganizationDeletion.restore(state));
         },

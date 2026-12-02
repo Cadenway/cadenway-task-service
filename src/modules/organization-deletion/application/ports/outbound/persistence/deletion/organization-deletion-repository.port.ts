@@ -4,17 +4,19 @@ import type { OrganizationDeletion } from '../../../../../domain/aggregates/dele
 export interface OrganizationDeletionRepository {
   // #region Methods
   /**
-   * Locks the state of the organization `FOR UPDATE`, creating its initial row first when no event
-   * reached it yet, so two deletion events of one organization apply one after the other.
+   * Takes the deletion lock of the organization exclusively until the commit (a transaction-scoped
+   * advisory lock, which holds even an organization no event reached yet), creates its initial row
+   * when missing and locks it `FOR UPDATE`: deletion transitions of one organization apply one
+   * after the other, and wait for, or are waited by, every shared holder.
    */
   lock(organizationId: string): Promise<OrganizationDeletion>;
 
   /**
-   * Reads the state, `null` when no event reached the organization. With `share`, holds it
-   * `FOR SHARE` until the commit, so a concurrent final deletion waits for the reader or the
-   * reader sees its tombstone.
+   * Reads the state, `null` when no event reached the organization. With `shared`, takes the
+   * deletion lock of the organization shared until the commit first, so a transition committing
+   * meanwhile either waits for this transaction or is seen by the read.
    */
-  find(organizationId: string, lock: 'share' | 'none'): Promise<OrganizationDeletion | null>;
+  find(organizationId: string, lock: 'shared' | 'none'): Promise<OrganizationDeletion | null>;
 
   /** Writes a state read with `lock`. */
   save(state: OrganizationDeletion): Promise<void>;

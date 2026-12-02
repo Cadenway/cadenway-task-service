@@ -9,6 +9,7 @@ import { ResolveIntakePlacement } from '../../../../../spaces/public/intake/reso
 import { CreateIntakeTask } from '../../../../../tasks/public/intake/create-intake-task.js';
 import { ResolveIntakeContactTask } from '../../../../../tasks/public/intake/resolve-intake-contact-task.js';
 import type { IntakeStore } from '../../../../application/models/form/intake-store.model.js';
+import { IntakeFormError } from '../../../../domain/errors/form/intake-form.error.js';
 import type { IntakeUnitOfWork } from '../../../../application/ports/outbound/transactions/form/intake-unit-of-work.port.js';
 import { IntakePublicationLookup } from '../../../../infrastructure/persistence/drizzle/repositories/form/intake-publication-lookup.repository.js';
 import { INTAKE_UNIT_OF_WORK } from '../../../tokens/form/intake-unit-of-work.token.js';
@@ -24,9 +25,16 @@ function inIntakeTenant<T>(organizationId: string, work: () => Promise<T>): Prom
   throw new Error('Intake requires a matching organization or an unscoped system actor.');
 }
 
+/** Whether the caller is the gateway's unscoped system actor relaying an applicant. */
+function isApplicant(): boolean {
+  const context = getOrganizationContext();
+  return context?.organizationId === null && context.actor.type === 'system';
+}
+
 /**
- * Connects system lookup and tenant storage without nesting their transactions. A public key of an
- * organization whose intake the deletion stopped resolves to nothing.
+ * Connects system lookup and tenant storage without nesting their transactions. In an applicant's
+ * transaction, an organization whose intake the deletion stopped refuses the operation as an
+ * unknown key, under the shared deletion lock of the organization.
  */
 export const intakeUnitOfWorkProvider: FactoryProvider<IntakeUnitOfWork> = {
   provide: INTAKE_UNIT_OF_WORK,
@@ -52,35 +60,44 @@ export const intakeUnitOfWorkProvider: FactoryProvider<IntakeUnitOfWork> = {
   ): IntakeUnitOfWork => {
     const lookup = new IntakePublicationLookup(system);
     const directories = { members, placement, tasks, contactTask };
+    // First statement of an applicant's tenant transaction: the deletion lock of the organization,
+    // taken shared until the commit, then its intake state. A scheduling or a final deletion
+    // (exclusive) waits for the submission or attachment decision to commit, or the write waits for
+    // it and is refused like an unknown key (`intake-form.not-found`).
+    const refuseStoppedIntake = async (organizationId: string): Promise<void> => {
+      if (await intakeStopped.execute({ organizationId })) {
+        throw new IntakeFormError({ kind: 'unavailable' });
+      }
+    };
     return {
       resolvePublicKey(key) {
         const context = getOrganizationContext();
         if (context?.organizationId !== null || context.actor.type !== 'system') {
           throw new Error('Intake publication lookup requires an unscoped system actor.');
         }
-        // An organization whose deletion is pending or done refuses its applicants as an unknown
-        // key (`intake-form.not-found`), after the lookup transaction closed.
-        return lookup.resolve(key).then(async (target) => {
-          if (target === null) return null;
-          const stopped = await intakeStopped.execute({
-            organizationId: target.organizationId.toLowerCase(),
-          });
-          return stopped ? null : target;
-        });
+        return lookup.resolve(key);
       },
       run<T>(organizationId: string, work: (store: IntakeStore) => Promise<T>): Promise<T> {
         const normalizedId = organizationId.toLowerCase();
+        const applicant = isApplicant();
         return inIntakeTenant(normalizedId, () =>
-          tenant.run((scope) => work(createIntakeStore(scope, normalizedId, directories, outbox))),
+          tenant.run(async (scope) => {
+            if (applicant) await refuseStoppedIntake(normalizedId);
+            return work(createIntakeStore(scope, normalizedId, directories, outbox));
+          }),
         );
       },
       read<T>(organizationId: string, work: (store: IntakeStore) => Promise<T>): Promise<T> {
         const normalizedId = organizationId.toLowerCase();
+        const applicant = isApplicant();
         return inIntakeTenant(normalizedId, () =>
-          tenant.run((scope) => work(createIntakeStore(scope, normalizedId, directories, outbox)), {
-            readOnly: true,
-            isolationLevel: 'repeatable read',
-          }),
+          tenant.run(
+            async (scope) => {
+              if (applicant) await refuseStoppedIntake(normalizedId);
+              return work(createIntakeStore(scope, normalizedId, directories, outbox));
+            },
+            { readOnly: true, isolationLevel: 'repeatable read' },
+          ),
         );
       },
     };

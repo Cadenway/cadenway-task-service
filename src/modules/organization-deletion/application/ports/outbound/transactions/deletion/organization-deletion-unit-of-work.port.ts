@@ -11,8 +11,7 @@ export interface OrganizationDeletionUnitOfWork {
 
   /**
    * Runs `work` in a system transaction of its own, outside any organization: the recovery, which
-   * records the tombstones of several organizations, and the public intake lookup, which knows no
-   * organization before its key resolves. It cannot run inside a tenant transaction.
+   * records the tombstones of several organizations. It cannot run inside a tenant transaction.
    */
   inSystem<TResult>(
     work: (store: OrganizationDeletionStore) => Promise<TResult>,

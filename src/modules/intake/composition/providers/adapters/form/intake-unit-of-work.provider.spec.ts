@@ -3,6 +3,7 @@ import type { OrganizationContext } from '@cadenway/nest-common';
 import type { TransactionScope } from '@cadenway/nest-common/database';
 import { describe, expect, it, vi } from 'vitest';
 
+import { IntakeFormError } from '../../../../domain/errors/form/intake-form.error.js';
 import { intakeUnitOfWorkProvider } from './intake-unit-of-work.provider.js';
 
 const organizationId = '019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01';
@@ -86,13 +87,43 @@ describe('Intake unit of work', () => {
     );
   });
 
-  it('resolves no publication for an organization whose deletion stopped its intake', async () => {
-    const { unit, tenant, intakeStopped } = await setup(true);
+  it.each(['run', 'read'] as const)(
+    'refuses an applicant %s inside its tenant transaction once the deletion stopped the intake',
+    async (method) => {
+      const { unit, tenant, intakeStopped } = await setup(true);
+      const work = vi.fn();
+      await runWithOrganizationContext(applicant, async () => {
+        await expect(unit[method](organizationId, work)).rejects.toEqual(
+          new IntakeFormError({ kind: 'unavailable' }),
+        );
+      });
+
+      expect(tenant.run).toHaveBeenCalledOnce();
+      expect(intakeStopped.execute).toHaveBeenCalledExactlyOnceWith({ organizationId });
+      expect(work).not.toHaveBeenCalled();
+    },
+  );
+
+  it('checks the intake of an applicant first in its transaction, and never for an editor', async () => {
+    const { unit, intakeStopped } = await setup(false);
+    const order: string[] = [];
+    intakeStopped.execute.mockImplementation(() => {
+      order.push('check');
+      return Promise.resolve(false);
+    });
     await runWithOrganizationContext(applicant, async () => {
-      await expect(unit.resolvePublicKey(publicKey)).resolves.toBeNull();
+      await unit.run(organizationId, () => {
+        order.push('work');
+        return Promise.resolve();
+      });
+    });
+    await runWithOrganizationContext(editor, async () => {
+      await unit.run(organizationId, () => {
+        order.push('editor');
+        return Promise.resolve();
+      });
     });
 
-    expect(intakeStopped.execute).toHaveBeenCalledWith({ organizationId });
-    expect(tenant.run).not.toHaveBeenCalled();
+    expect(order).toEqual(['check', 'work', 'editor']);
   });
 });

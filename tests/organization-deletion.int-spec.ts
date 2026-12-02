@@ -50,6 +50,10 @@ const studioPivot = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e20';
 const resumedOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e30';
 /** An organization whose deletion only the tombstone export reports. */
 const recoveredOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e40';
+/** An organization whose public form races the scheduling of its deletion. */
+const intakeRaceOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e50';
+/** An organization whose member event races its final deletion. */
+const memberRaceOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e60';
 
 /** Camille Martin (CM), owner of every organization of the spec. */
 const camille = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e11';
@@ -305,7 +309,13 @@ describe('organization deletion with PostgreSQL and NATS', () => {
       log.mockRestore();
     }
     db = new pg.Pool({ connectionString: migrationUrl });
-    for (const org of [atelierNord, studioPivot, resumedOrganization, recoveredOrganization]) {
+    for (const org of [
+      atelierNord,
+      studioPivot,
+      resumedOrganization,
+      recoveredOrganization,
+      intakeRaceOrganization,
+    ]) {
       await query(
         `insert into organization_members (organization_id,id,user_id,role,version)
          values ($1,$2,$3,'owner',1)`,
@@ -587,6 +597,128 @@ describe('organization deletion with PostgreSQL and NATS', () => {
         ),
       ).resolves.toEqual({ outcome: 'not-deleted' });
       expect(await rowsOf(studioPivot)).toEqual(before);
+    });
+  });
+
+  describe('the deletion lock against concurrent writes', () => {
+    /**
+     * Opens a transaction that plays a deletion transition still running: it holds the deletion
+     * lock of the organization exclusively, as `ApplyOrganizationDeletionEvent` does, and writes
+     * the state, uncommitted.
+     */
+    async function transition(org: string, state: string): Promise<pg.PoolClient> {
+      if (db === undefined) throw new Error('Database did not start');
+      const client = await db.connect();
+      await client.query('begin');
+      await client.query("select set_config('app.system_access', 'on', true)");
+      await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        `organization-deletion:${org}`,
+      ]);
+      await client.query(
+        `insert into organization_deletions (organization_id, applied_sequence, intake_stopped, deleted_at)
+         values ($1, 1, true, ${state})`,
+        [org],
+      );
+      return client;
+    }
+
+    /** Waits until a transaction waits for an advisory lock. */
+    async function someoneWaits(): Promise<void> {
+      await vi.waitFor(async () => {
+        const [waiting] = await query<{ count: number }>(
+          `select count(*)::int as count from pg_locks where locktype = 'advisory' and not granted`,
+        );
+        expect(waiting?.count).toBeGreaterThan(0);
+      }, waitOptions);
+    }
+
+    it('refuses a submission that waited for a scheduling committing meanwhile', async () => {
+      const raceList = await seed(intakeRaceOrganization, 'RAC');
+      const published = await send('post', `/internal/v1/lists/${raceList}/intake-form/publish`, {
+        org: intakeRaceOrganization,
+      });
+      expect(published.status, published.text).toBe(200);
+      const form = GetIntakeFormConfigurationInternalResponse.parse(published.body as unknown);
+      if (form.publicKey === null) throw new Error('Publication has no public key');
+      const path = `/internal/v1/intake-forms/${form.publicKey}/submissions`;
+      const body = { title: 'Accès SSO', contactEmail: 'prenom.nom@example.com' };
+      const accepted = await send('post', path, { system: true, body });
+      expect(accepted.status, accepted.text).toBe(200);
+      const [before] = await query<{ count: number }>(
+        'select count(*)::int as count from tasks where organization_id = $1',
+        [intakeRaceOrganization],
+      );
+
+      const scheduling = await transition(intakeRaceOrganization, 'null');
+      let committed = false;
+      try {
+        const pending = send('post', path, {
+          system: true,
+          body: { ...body, title: 'Accès SSO pendant la suppression' },
+        });
+        await someoneWaits();
+        await scheduling.query('commit');
+        committed = true;
+        const refused = await pending;
+        expect(refused.status, refused.text).toBe(404);
+        expect(refused.body).toMatchObject({ code: 'intake-form.not-found' });
+      } finally {
+        if (!committed) await scheduling.query('rollback');
+        scheduling.release();
+      }
+      expect(
+        await query<{ count: number }>(
+          'select count(*)::int as count from tasks where organization_id = $1',
+          [intakeRaceOrganization],
+        ),
+      ).toEqual([before]);
+    });
+
+    it('drops a member event that waited for a final deletion committing meanwhile', async () => {
+      const deletion = await transition(memberRaceOrganization, 'now()');
+      let committed = false;
+      try {
+        const before = consumerInfo('project-member-joined').delivered.consumer_seq;
+        compose(
+          'exec',
+          '-T',
+          'nats-streams',
+          'nats',
+          'pub',
+          '--jetstream',
+          '--header',
+          `Nats-Msg-Id:${randomUUID()}`,
+          'evt.member.joined.v1',
+          JSON.stringify({
+            id: randomUUID(),
+            occurredAt: new Date().toISOString(),
+            organizationId: memberRaceOrganization,
+            actor: { type: 'user', id: camille },
+            version: 1,
+            memberId: randomUUID(),
+            userId: camille,
+            role: 'owner',
+            invitationId: null,
+          }),
+        );
+        await someoneWaits();
+        await deletion.query('commit');
+        committed = true;
+        await vi.waitFor(() => {
+          const info = consumerInfo('project-member-joined');
+          expect(info.delivered.consumer_seq).toBeGreaterThan(before);
+          expect(info.ack_floor.consumer_seq).toBe(info.delivered.consumer_seq);
+          expect(info.num_ack_pending).toBe(0);
+        }, waitOptions);
+      } finally {
+        if (!committed) await deletion.query('rollback');
+        deletion.release();
+      }
+      expect(
+        await query('select id from organization_members where organization_id = $1', [
+          memberRaceOrganization,
+        ]),
+      ).toEqual([]);
     });
   });
 
