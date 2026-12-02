@@ -1,7 +1,7 @@
 /**
  * One deletion event of organization-service (`asyncapi/organization-service.yaml`), reduced to
  * what orders it: which transition, the organization of its envelope in lower case, its
- * `deletionSequence` and when it was committed.
+ * `deletionSequence`, when it was committed and, for a scheduling, its `deleteAt`.
  */
 export interface ApplyOrganizationDeletionEventInput {
   // #region Properties
@@ -16,5 +16,8 @@ export interface ApplyOrganizationDeletionEventInput {
 
   /** The `occurredAt` of the event: the time of the tombstone for a final deletion. */
   readonly occurredAt: Date;
+
+  /** The `deleteAt` of a scheduling, `null` for the other two events. */
+  readonly deleteAt: Date | null;
   // #endregion
 }

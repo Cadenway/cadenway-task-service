@@ -1,4 +1,7 @@
-import type { OrganizationDeletedV1 } from '@cadenway/contracts/events/organization-service';
+import type {
+  OrganizationDeletedV1,
+  OrganizationDeletionScheduledV1,
+} from '@cadenway/contracts/events/organization-service';
 import type { EventConsumers, EventContext } from '@cadenway/nest-messaging';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -68,6 +71,44 @@ describe('OrganizationDeletionEventsHandler', () => {
       organizationId: '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f',
       deletionSequence: 3,
       occurredAt: new Date('2027-01-01T10:00:00Z'),
+      deleteAt: null,
+    });
+  });
+
+  it('applies a scheduling with its deleteAt, kept with the stop of the intake', async () => {
+    const { subscribe, execute, handler } = setup(true);
+    await handler.onApplicationBootstrap();
+    const scheduled = subscribe.mock.calls[0]?.[0] as unknown as
+      | {
+          handle: (
+            payload: OrganizationDeletionScheduledV1,
+            context: EventContext,
+          ) => Promise<void>;
+        }
+      | undefined;
+    const context = { signal: new AbortController().signal } as EventContext;
+
+    await scheduled?.handle(
+      {
+        id: '019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f21',
+        occurredAt: '2027-01-01T10:00:00Z',
+        organizationId: '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f',
+        actor: { type: 'user', id: '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30' },
+        version: 5,
+        deletionId: '019a7a10-2b3c-7d4e-8f5a-6b7c8d9e0f11',
+        deletionSequence: 1,
+        deleteAt: '2027-01-31T10:00:00Z',
+        organization: { name: 'Atelier Nord' },
+      },
+      context,
+    );
+
+    expect(execute).toHaveBeenCalledExactlyOnceWith({
+      kind: 'scheduled',
+      organizationId: '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f',
+      deletionSequence: 1,
+      occurredAt: new Date('2027-01-01T10:00:00Z'),
+      deleteAt: new Date('2027-01-31T10:00:00Z'),
     });
   });
 });

@@ -25,7 +25,7 @@ const SCHEDULE_KEY: string = 'every-ten-minutes';
  */
 export class RecoverDeletedOrganizationsHandler implements OnApplicationBootstrap {
   // #region Properties
-  /** Reports counts only. */
+  /** Reports counts, and each organization whose intake starts again, by id. */
   private readonly logger: Logger = new Logger(RecoverDeletedOrganizationsHandler.name);
   // #endregion
 
@@ -67,6 +67,12 @@ export class RecoverDeletedOrganizationsHandler implements OnApplicationBootstra
       this.logger.log(
         { jobId: job.id, pages: output.pages, recorded: output.recorded },
         'Missed organization deletions recorded',
+      );
+    }
+    for (const organizationId of output.released) {
+      this.logger.warn(
+        { jobId: job.id, organizationId },
+        'Intake released after a missed deletion cancellation',
       );
     }
   }

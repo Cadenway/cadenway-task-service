@@ -54,6 +54,12 @@ const recoveredOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e40';
 const intakeRaceOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e50';
 /** An organization whose member event races its final deletion. */
 const memberRaceOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e60';
+/** An organization whose cancellation was missed two days after its deletion was due. */
+const missedCancellationOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e70';
+/** An organization whose deletion was due less than a day ago. */
+const recentlyDueOrganization = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e80';
+
+const dayMs = 86_400_000;
 
 /** Camille Martin (CM), owner of every organization of the spec. */
 const camille = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e11';
@@ -130,6 +136,7 @@ function deletionEvent(
   kind: 'scheduled' | 'cancelled' | 'deleted',
   organizationId: string,
   deletionSequence: number,
+  deleteAt: Date = new Date(Date.now() + 30 * dayMs),
 ): readonly [string, string, object] {
   const common = {
     id: randomUUID(),
@@ -147,7 +154,7 @@ function deletionEvent(
         {
           ...common,
           actor: { type: 'user', id: camille },
-          deleteAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+          deleteAt: deleteAt.toISOString(),
           organization: { name: 'Atelier Nord' },
         },
       ];
@@ -798,6 +805,7 @@ describe('organization deletion with PostgreSQL and NATS', () => {
         outcome: 'recovered',
         pages: 2,
         recorded: 1,
+        released: [],
       });
       await erased(recoveredOrganization);
       expect(await query('select cursor from organization_deletion_recovery')).toEqual([
@@ -813,6 +821,7 @@ describe('organization deletion with PostgreSQL and NATS', () => {
         outcome: 'recovered',
         pages: 1,
         recorded: 0,
+        released: [],
       });
       expect(exportCalls.map((call) => call.cursor)).toEqual(['after-first']);
       const token = exportCalls[0]?.authorization?.replace(/^Bearer /u, '') ?? '';
@@ -820,6 +829,73 @@ describe('organization deletion with PostgreSQL and NATS', () => {
         Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8'),
       ) as { iss?: string; aud?: string };
       expect(claims).toMatchObject({ iss: 'task-service', aud: 'organization-service' });
+    });
+
+    it('starts again, after a full scan without its tombstone, an intake stopped a day past its deletion', async () => {
+      if (app === undefined) throw new Error('Application did not start');
+      await deliver(
+        ...deletionEvent(
+          'scheduled',
+          missedCancellationOrganization,
+          1,
+          new Date(Date.now() - 2 * dayMs),
+        ),
+      );
+      await deliver(
+        ...deletionEvent('scheduled', recentlyDueOrganization, 1, new Date(Date.now() - dayMs / 2)),
+      );
+      await query(
+        `update organization_deletion_recovery set last_full_scan_at = now() - interval '2 days'`,
+      );
+      exportCalls.length = 0;
+
+      await expect(app.get(RecoverDeletedOrganizations).execute()).resolves.toEqual({
+        outcome: 'recovered',
+        pages: 2,
+        recorded: 0,
+        released: [missedCancellationOrganization],
+      });
+      expect(exportCalls.map((call) => call.cursor)).toEqual([null, 'after-first']);
+      expect(
+        await query(
+          `select organization_id, applied_sequence, intake_stopped, stop_delete_at is null as released
+             from organization_deletions where organization_id = any($1) order by organization_id`,
+          [[missedCancellationOrganization, recentlyDueOrganization]],
+        ),
+      ).toEqual([
+        {
+          organization_id: missedCancellationOrganization,
+          applied_sequence: 1,
+          intake_stopped: false,
+          released: true,
+        },
+        {
+          organization_id: recentlyDueOrganization,
+          applied_sequence: 1,
+          intake_stopped: true,
+          released: false,
+        },
+      ]);
+      expect(
+        await query<{ full_scan_started_at: Date | null }>(
+          'select full_scan_started_at from organization_deletion_recovery',
+        ),
+      ).toEqual([{ full_scan_started_at: null }]);
+    });
+
+    it('still applies a final deletion that arrives after the release of the stop', async () => {
+      await deliver(...deletionEvent('deleted', missedCancellationOrganization, 2));
+      await erased(missedCancellationOrganization);
+
+      expect(
+        await query(
+          `select applied_sequence, intake_stopped, stop_delete_at, deleted_at is not null as deleted
+             from organization_deletions where organization_id = $1`,
+          [missedCancellationOrganization],
+        ),
+      ).toEqual([
+        { applied_sequence: 2, intake_stopped: true, stop_delete_at: null, deleted: true },
+      ]);
     });
   });
 });

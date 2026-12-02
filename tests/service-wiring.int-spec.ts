@@ -143,7 +143,7 @@ const publicTables = [
  * Git activity attribution, membership-scoped grants, bulk receipt scopes, template provenance, the
  * trash child index, outbox leases and the organization deletions.
  */
-const appliedMigrations = 28;
+const appliedMigrations = 29;
 
 /**
  * Runs `docker compose` on the throwaway project.

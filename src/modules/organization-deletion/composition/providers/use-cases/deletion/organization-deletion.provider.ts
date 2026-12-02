@@ -67,6 +67,7 @@ export const organizationDeletionProviders: readonly FactoryProvider[] = [
       return new RecoverDeletedOrganizations(
         work,
         new OrganizationDeletedOrganizations(connection),
+        () => new Date(),
       );
     },
   },

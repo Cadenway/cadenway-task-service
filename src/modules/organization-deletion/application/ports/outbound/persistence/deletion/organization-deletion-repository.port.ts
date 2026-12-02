@@ -22,5 +22,11 @@ export interface OrganizationDeletionRepository {
 
   /** Writes a state read with `lock`. */
   save(state: OrganizationDeletion): Promise<void>;
+
+  /**
+   * Lists up to `limit` organizations whose intake a scheduling stops, without tombstone, whose`n   * `deleteAt` is at or before `before`, the oldest first. Needs a system transaction: it spans
+   * organizations.
+   */
+  listReleasableStops(before: Date, limit: number): Promise<readonly string[]>;
   // #endregion
 }

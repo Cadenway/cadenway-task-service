@@ -1,5 +1,5 @@
 import type { TransactionDatabase } from '@cadenway/nest-common/database';
-import { eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 
 import type { OrganizationDeletionRepository } from '../../../../../application/ports/outbound/persistence/deletion/organization-deletion-repository.port.js';
 import { OrganizationDeletion } from '../../../../../domain/aggregates/deletion/organization-deletion.aggregate.js';
@@ -8,12 +8,17 @@ import { organizationDeletions } from '../../schemas/deletion/organization-delet
 /** The row of `organization_deletions` the repository maps. */
 type OrganizationDeletionRow = typeof organizationDeletions.$inferSelect;
 
-/** Maps a stored row to the aggregate, which refuses a row that breaks an invariant. */
+/**
+ * Maps a stored row to the aggregate, which refuses a row that breaks an invariant. `stop_delete_at`
+ * counts only while the intake is stopped without tombstone: the version before it was kept leaves
+ * it behind when it cancels or deletes, so it holds no database check.
+ */
 function toState(row: OrganizationDeletionRow): OrganizationDeletion {
   return OrganizationDeletion.restore({
     organizationId: row.organizationId,
     appliedSequence: row.appliedSequence,
     intakeStopped: row.intakeStopped,
+    stopDeleteAt: row.intakeStopped && row.deletedAt === null ? row.stopDeleteAt : null,
     deletedAt: row.deletedAt,
     erasedAt: row.erasedAt,
   });
@@ -103,11 +108,41 @@ export class DrizzleOrganizationDeletionRepository implements OrganizationDeleti
 
   /** Writes the state of a locked row. */
   public async save(state: OrganizationDeletion): Promise<void> {
-    const { organizationId, appliedSequence, intakeStopped, deletedAt, erasedAt } = state.snapshot;
+    const { organizationId, appliedSequence, intakeStopped, stopDeleteAt, deletedAt, erasedAt } =
+      state.snapshot;
     await this.db
       .update(organizationDeletions)
-      .set({ appliedSequence, intakeStopped, deletedAt, erasedAt, updatedAt: sql`now()` })
+      .set({
+        appliedSequence,
+        intakeStopped,
+        stopDeleteAt,
+        deletedAt,
+        erasedAt,
+        updatedAt: sql`now()`,
+      })
       .where(eq(organizationDeletions.organizationId, organizationId));
+  }
+
+  /**
+   * Lists the stops of a scheduling without tombstone whose `deleteAt` is at or before `before`,
+   * the oldest first, on the partial index of `stop_delete_at`. Reads without lock: the caller locks
+   * each one and checks it again.
+   */
+  public async listReleasableStops(before: Date, limit: number): Promise<readonly string[]> {
+    const rows = await this.db
+      .select({ organizationId: organizationDeletions.organizationId })
+      .from(organizationDeletions)
+      .where(
+        and(
+          isNotNull(organizationDeletions.stopDeleteAt),
+          lte(organizationDeletions.stopDeleteAt, before),
+          eq(organizationDeletions.intakeStopped, true),
+          isNull(organizationDeletions.deletedAt),
+        ),
+      )
+      .orderBy(asc(organizationDeletions.stopDeleteAt), asc(organizationDeletions.organizationId))
+      .limit(limit);
+    return rows.map((row: { organizationId: string }) => row.organizationId);
   }
   // #endregion
 }

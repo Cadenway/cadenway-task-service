@@ -14,7 +14,7 @@ deletion events" and "Rollout of the deletion"):
 - the erasure of every tenant table of a deleted organization, in resumable batches, without any
   event (no `task.purged.v1`);
 - the recovery of missed deletions from `GET /internal/v1/deleted-organizations` of
-  organization-service;
+  organization-service, which also starts again the intake a missed cancellation left stopped;
 - `GET /internal/v1/organizations/current/counts`, the spaces and tasks the deletion removes.
 
 It does not cut the access during the grace period: organization-service's membership proof
@@ -62,11 +62,13 @@ worker, so the offline membership rebuild imports it too.
 ## Owned tables
 
 - `organization_deletions`, keyed by `organization_id`, with forced row-level security: the
-  highest `applied_sequence`, `intake_stopped`, the tombstone `deleted_at` and the end of the
-  erasure `erased_at`. A tombstone always stops the intake and is never removed. The recovery
-  writes it in a system transaction.
-- `organization_deletion_recovery`, one row without organization: the opaque cursor of the next
-  page of the tombstone export.
+  highest `applied_sequence`, `intake_stopped`, the `deleteAt` of the scheduling that stopped the
+  intake (`stop_delete_at`, migration `0028`, read only while the intake is stopped without
+  tombstone), the tombstone `deleted_at` and the end of the erasure `erased_at`. A tombstone always
+  stops the intake and is never removed. The recovery writes it in a system transaction.
+- `organization_deletion_recovery`, one row without organization: the opaque cursor of the page to
+  read in the tombstone export (null for the first page), the start of the full scan in progress
+  (`full_scan_started_at`) and the start of the last one that reached the end (`last_full_scan_at`).
 
 The erasure also removes the rows of the organization from every other tenant table, listed in
 `SqlOrganizationDataEraser.order`, and its waiting jobs from `pgboss.job`. It keeps
@@ -113,6 +115,11 @@ deletion is still caught by the recovery.
 - A scheduling or a cancellation changes the state only when its `deletionSequence` is greater
   than the highest applied; the final deletion wins whatever was applied; after the tombstone
   every deletion event and member event of the organization changes nothing.
+- A missed cancellation does not stop the intake for good: once a full scan of the tombstone export
+  that started a day or more after the `deleteAt` of the scheduling ends without a tombstone of the
+  organization, the intake starts again, keeping the sequence applied, so a newer event still
+  applies and a later final deletion or tombstone still wins. A stop recorded before
+  `stop_delete_at` existed is never released this way.
 - Nothing is erased without the tombstone: an erasure job of an organization that is not deleted
   ends at once.
 - The erasure removes tasks leaves first (no child, no archive member) and the rows that reference
@@ -133,11 +140,16 @@ deletion is still caught by the recovery.
   `task.erase-organization.dead-letter` is requeued as the other queues' dead letters are
   (`deletion-lifecycle` MODULE.md); running it again is harmless.
 - `task.recover-deleted-organizations`, every ten minutes in UTC while enabled, reads the stored
-  cursor, fetches up to 20 pages of 100 tombstones outside any transaction with the system actor
+  position, fetches up to 20 pages of 100 tombstones outside any transaction with the system actor
   `task-service`, and records each page in one system transaction (tombstone, erasure job, then
-  the cursor of the next page). The last page ends with `nextCursor: null`, so the next run reads
-  it again from the stored cursor, harmlessly. Without the origin and the signing key of
-  organization-service it reads nothing.
+  the position reached). The last page ends with `nextCursor: null`, so the next run reads it again
+  from the stored cursor, harmlessly. Once a day a full scan reads the export again from its first
+  page, over several runs if needed, since a deletion that commits during a read can sort behind
+  the cursor. The page that finishes a full scan also starts again, in its transaction and under
+  the deletion lock of each, the intake of up to 100 organizations stopped by a scheduling whose
+  `deleteAt` is a day or more before the start of that scan; the next full scan releases the
+  others, and each release is logged as a warning with the organization id. Without the origin and
+  the signing key of organization-service it reads nothing.
 
 ## Decisions
 
@@ -146,5 +158,8 @@ deletion is still caught by the recovery.
   to emit, and one ordered list keeps the foreign key order and the coverage check in one place.
 - `organization_members` goes last, so the copy of the memberships disappears only once nothing
   else is left; the tombstone then keeps late member events out.
+- `stop_delete_at` has no database check tying it to `intake_stopped`: the previous version,
+  during a rolling deployment or after a rollback, cancels or deletes without clearing it, so the
+  mapper and the release query read it only while the intake is stopped without tombstone.
 - The switch gates the consumers and the recovery only. The counts route, the intake check and the
   erasure worker are always on: without tombstones they change nothing.

@@ -13,6 +13,12 @@ export interface OrganizationDeletionSnapshot {
   /** Whether the public intake forms of the organization refuse their applicants. */
   readonly intakeStopped: boolean;
 
+  /**
+   * The `deleteAt` of the scheduling that stopped the intake, while it is stopped and no tombstone is
+   * recorded; `null` otherwise, and for a stop recorded before this was kept.
+   */
+  readonly stopDeleteAt: Date | null;
+
   /** The tombstone: when the organization was deleted for good, `null` while it lives. */
   readonly deletedAt: Date | null;
 

@@ -5,12 +5,19 @@ import type { ApplyOrganizationDeletionEventInput } from './apply-organization-d
 import { ApplyOrganizationDeletionEvent } from './apply-organization-deletion-event.use-case.js';
 
 const occurredAt = new Date('2027-01-01T10:00:00.000Z');
+const deleteAt = new Date('2027-01-31T10:00:00.000Z');
 
 function event(
   kind: ApplyOrganizationDeletionEventInput['kind'],
   deletionSequence: number,
 ): ApplyOrganizationDeletionEventInput {
-  return { kind, organizationId: atelierNord, deletionSequence, occurredAt };
+  return {
+    kind,
+    organizationId: atelierNord,
+    deletionSequence,
+    occurredAt,
+    deleteAt: kind === 'scheduled' ? deleteAt : null,
+  };
 }
 
 describe('ApplyOrganizationDeletionEvent', () => {
@@ -22,12 +29,16 @@ describe('ApplyOrganizationDeletionEvent', () => {
       outcome: 'applied',
       erasureEnqueued: false,
     });
-    expect(memory.states.get(atelierNord)?.intakeStopped).toBe(true);
+    expect(memory.states.get(atelierNord)).toMatchObject({
+      intakeStopped: true,
+      stopDeleteAt: deleteAt,
+    });
     await apply.execute(event('cancelled', 2));
 
     expect(memory.states.get(atelierNord)).toMatchObject({
       appliedSequence: 2,
       intakeStopped: false,
+      stopDeleteAt: null,
     });
     expect(memory.transactions).toEqual(['tenant', 'tenant']);
     expect(memory.locks).toEqual([`exclusive:${atelierNord}`, `exclusive:${atelierNord}`]);

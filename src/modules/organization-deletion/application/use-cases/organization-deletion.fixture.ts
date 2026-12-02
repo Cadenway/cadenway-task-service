@@ -1,5 +1,6 @@
 import { OrganizationDeletion } from '../../domain/aggregates/deletion/organization-deletion.aggregate.js';
 import type { OrganizationDeletionSnapshot } from '../../domain/value-objects/deletion/organization-deletion-snapshot.value-object.js';
+import type { DeletionRecoveryPosition } from '../models/recovery/deletion-recovery-position.model.js';
 import type { OrganizationDeletionStore } from '../models/transactions/organization-deletion-store.model.js';
 import type { OrganizationDeletionUnitOfWork } from '../ports/outbound/transactions/deletion/organization-deletion-unit-of-work.port.js';
 
@@ -15,8 +16,8 @@ export interface DeletionMemory {
   /** The organizations whose erasure was enqueued, once each while kept. */
   readonly erasures: Set<string>;
 
-  /** The stored recovery cursor. */
-  cursor: string | null;
+  /** The stored recovery position. */
+  position: DeletionRecoveryPosition;
 
   /** The transactions opened, by kind. */
   readonly transactions: string[];
@@ -34,7 +35,7 @@ export function deletionMemory(): DeletionMemory {
   const memory: DeletionMemory = {
     states: new Map(),
     erasures: new Set(),
-    cursor: null,
+    position: { cursor: null, fullScanStartedAt: null, lastFullScanAt: null },
     transactions: [],
     locks: [],
     work: {
@@ -49,7 +50,7 @@ export function deletionMemory(): DeletionMemory {
     memory.transactions.push(kind);
     const states = new Map(memory.states);
     const erasures = new Set(memory.erasures);
-    let cursor: string | null = memory.cursor;
+    let position: DeletionRecoveryPosition = memory.position;
     const result: T = await work({
       deletions: {
         lock: (organizationId: string) => {
@@ -70,6 +71,16 @@ export function deletionMemory(): DeletionMemory {
           states.set(state.snapshot.organizationId, state.snapshot);
           return Promise.resolve();
         },
+        listReleasableStops: (before: Date, limit: number) =>
+          Promise.resolve(
+            [...states.values()]
+              .filter(
+                (state) =>
+                  state.stopDeleteAt !== null && state.stopDeleteAt.getTime() <= before.getTime(),
+              )
+              .map((state) => state.organizationId)
+              .slice(0, limit),
+          ),
       },
       erasures: {
         enqueue: (organizationId: string) => {
@@ -79,9 +90,9 @@ export function deletionMemory(): DeletionMemory {
         },
       },
       recovery: {
-        read: () => Promise.resolve(cursor),
-        save: (next: string) => {
-          cursor = next;
+        read: () => Promise.resolve(position),
+        save: (next: DeletionRecoveryPosition) => {
+          position = next;
           return Promise.resolve();
         },
       },
@@ -90,7 +101,7 @@ export function deletionMemory(): DeletionMemory {
     for (const [key, value] of states) memory.states.set(key, value);
     memory.erasures.clear();
     for (const value of erasures) memory.erasures.add(value);
-    memory.cursor = cursor;
+    memory.position = position;
     return result;
   }
   return memory;
