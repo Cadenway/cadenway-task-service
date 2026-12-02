@@ -47,6 +47,9 @@ import { z } from 'zod';
  * - `TRASH_WRITES_ENABLED` (`TrashConfig`): whether the writes that put something in the trash or
  *   make a tombstone are served ("Supprimer la tâche", `DELETE` of a list and of a space, "Vider la
  *   corbeille"); `false` by default.
+ * - `TASK_ORGANIZATION_DELETION_ENABLED`: whether the service consumes the deletion events of
+ *   organization-service and recovers missed deletions from its tombstone export; `false` by
+ *   default, so the NATS grants of the three consumers are only needed once it is turned on.
  *
  * `OTEL_EXPORTER_OTLP_ENDPOINT` is read by `telemetry.ts`, before the application exists.
  */
@@ -60,6 +63,7 @@ export type AppConfig = BaseConfig &
     readonly ORGANIZATION_SERVICE_URL?: string;
     readonly TASK_SERVICE_INTERNAL_TOKEN_PRIVATE_JWK?: Ed25519PrivateJwk;
     readonly TASK_SERVICE_OUTBOX_MODE: 'legacy' | 'dedicated';
+    readonly TASK_ORGANIZATION_DELETION_ENABLED: boolean;
   };
 
 /**
@@ -172,6 +176,7 @@ export const appConfigSchema: z.ZodType<AppConfig> = z
       internalTokenSignerConfigShape.INTERNAL_TOKEN_PRIVATE_JWK.optional(),
     ),
     TRASH_WRITES_ENABLED: z.stringbool().default(false),
+    TASK_ORGANIZATION_DELETION_ENABLED: z.stringbool().default(false),
   })
   .superRefine((config, context) => {
     const { ORGANIZATION_SERVICE_URL: origin, TASK_SERVICE_INTERNAL_TOKEN_PRIVATE_JWK: key } =

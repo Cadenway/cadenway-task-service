@@ -1,5 +1,6 @@
 import type { NotificationDeliveryAuthorizationInput } from '../../../../models/delivery-authorization/notification-delivery-authorization.model.js';
 import type { NotificationDeliveryDecision } from '../../../../models/delivery-authorization/notification-delivery-decision.model.js';
+import type { NotificationDeletedOrganizations } from '../../../../ports/outbound/organizations/deletion/notification-deleted-organizations.port.js';
 import type { NotificationDeliveryDecisionStore } from '../../../../ports/outbound/persistence/delivery-authorization/notification-delivery-decision-store.port.js';
 import type { ResolveNotificationSubjects } from '../../../queries/subject/resolve-notification-subjects/resolve-notification-subjects.use-case.js';
 
@@ -21,11 +22,15 @@ export class DecideNotificationDeliveryAuthorization {
     ) => Promise<void>,
     private readonly visibility: Pick<ResolveNotificationSubjects, 'execute'>,
     private readonly now: () => number,
+    private readonly organizations: NotificationDeletedOrganizations,
   ) {}
   // #endregion
 
   // #region Methods
-  /** Emits one generic decision for a correlation. Later requests keep the original binding. */
+  /**
+   * Emits one generic decision for a correlation. Later requests keep the original binding. A
+   * request of an organization deleted for good writes nothing, checked first in the transaction.
+   */
   public execute(
     input: NotificationDeliveryAuthorizationInput,
     signal: AbortSignal,
@@ -34,6 +39,7 @@ export class DecideNotificationDeliveryAuthorization {
     return this.inTransaction(async (repository, publish) => {
       signal.throwIfAborted();
       const { organizationId, authorizationRequestId, recipientId, subject, expiresAt } = input;
+      if (await this.organizations.isDeleted(organizationId)) return;
       await repository.lock(organizationId, authorizationRequestId);
       if ((await repository.find(organizationId, authorizationRequestId)) !== null) return;
       signal.throwIfAborted();

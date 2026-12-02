@@ -57,7 +57,12 @@ export class OrganizationMembershipAuthority {
       });
       const mediaType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
       if (response.status === 200 && mediaType === 'application/json') {
-        return GetSearchMembershipInternalResponse.parse(await readBody(response));
+        // The proof also carries `apiTokenGeneration` (identity-service's concern): the stamp keeps
+        // the membership, its version and its role only.
+        const { memberId, version, role } = GetSearchMembershipInternalResponse.parse(
+          await readBody(response),
+        );
+        return { memberId, version, role };
       }
       if (response.status === 404 && mediaType === 'application/problem+json') {
         noMembership.parse(await readBody(response));

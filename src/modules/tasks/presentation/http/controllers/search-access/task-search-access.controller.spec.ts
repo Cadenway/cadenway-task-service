@@ -15,6 +15,7 @@ const membership = {
   memberId: '019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e03',
   version: 4,
   role: 'guest',
+  apiTokenGeneration: 0,
 } as const;
 const space = { kind: 'space', id: spaceId } as const;
 const body = { membership, candidates: [space] };

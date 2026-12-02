@@ -1,6 +1,7 @@
 import type { OwnershipTransferMembership } from '../../../../models/membership/ownership-transfer-membership.model.js';
 import type { MemberEventStore } from '../../../../models/transactions/member-event-store.model.js';
 import type { MembershipCopy } from '../../../../ports/outbound/members/membership/membership-copy.port.js';
+import type { DeletedOrganizations } from '../../../../ports/outbound/organizations/deletion/deleted-organizations.port.js';
 import type { MemberEventUnitOfWork } from '../../../../ports/outbound/transactions/membership/member-event-unit-of-work.port.js';
 import type { ApplyMemberEventInput } from '../apply-member-event/apply-member-event.input.js';
 import type { ApplyOwnershipTransferInput } from './apply-ownership-transfer.input.js';
@@ -75,6 +76,17 @@ export class ApplyOwnershipTransfer {
    * @readonly
    */
   private readonly memberships: MembershipCopy;
+
+  /**
+   * Property organizations
+   *
+   * @description
+   * The tombstones of the organizations deleted for good, whose events are dropped.
+   *
+   * @type {DeletedOrganizations}
+   * @readonly
+   */
+  private readonly organizations: DeletedOrganizations;
   // #endregion
 
   // #region Constructor
@@ -86,11 +98,17 @@ export class ApplyOwnershipTransfer {
    *
    * @param {MemberEventUnitOfWork} unitOfWork - The tenant transaction of the event.
    * @param {MembershipCopy} memberships - The copy of the memberships.
+   * @param {DeletedOrganizations} organizations - The tombstones of the deleted organizations.
    * @constructor
    */
-  public constructor(unitOfWork: MemberEventUnitOfWork, memberships: MembershipCopy) {
+  public constructor(
+    unitOfWork: MemberEventUnitOfWork,
+    memberships: MembershipCopy,
+    organizations: DeletedOrganizations,
+  ) {
     this.unitOfWork = unitOfWork;
     this.memberships = memberships;
+    this.organizations = organizations;
   }
   // #endregion
 
@@ -99,7 +117,8 @@ export class ApplyOwnershipTransfer {
    * Method execute
    *
    * @description
-   * Applies both role changes to the copy, in the order of their `memberId` (the first change takes
+   * Drops the transfer of an organization deleted for good. Otherwise applies both role changes to
+   * the copy, in the order of their `memberId` (the first change takes
    * the ownership lock of the organization, which the second already holds), so that two transfers
    * of the same organization handled at once lock the two rows in the same order. Then enqueues the
    * owner-handover job, once per transfer (`owner-transfer:<transferId>`), a key no membership
@@ -121,6 +140,7 @@ export class ApplyOwnershipTransfer {
       left.memberId < right.memberId ? -1 : left.memberId > right.memberId ? 1 : 0,
     );
     await this.unitOfWork.run(async (store: MemberEventStore): Promise<void> => {
+      if (await this.organizations.isDeleted(input.organizationId)) return;
       for (const change of changes) {
         await this.memberships.apply(change);
       }

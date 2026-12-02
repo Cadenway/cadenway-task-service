@@ -3,6 +3,7 @@ import type { OrganizationContext } from '@cadenway/nest-common';
 import type { TransactionScope } from '@cadenway/nest-common/database';
 import { describe, expect, it, vi } from 'vitest';
 
+import { IntakeFormError } from '../../../../domain/errors/form/intake-form.error.js';
 import { intakeUnitOfWorkProvider } from './intake-unit-of-work.provider.js';
 
 const organizationId = '019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01';
@@ -25,10 +26,11 @@ const editor: OrganizationContext = {
   scopes: [],
 };
 
-async function setup() {
+async function setup(stopped = false) {
   const system = {
     run: vi.fn().mockResolvedValue({ organizationId, listId }),
   };
+  const intakeStopped = { execute: vi.fn().mockResolvedValue(stopped) };
   const tenant = {
     run: vi.fn(async (work: (scope: TransactionScope) => Promise<unknown>) =>
       work({ db: {} } as TransactionScope),
@@ -43,9 +45,12 @@ async function setup() {
       delegate,
       delegate,
       delegate,
+      {},
+      intakeStopped,
     ),
     system,
     tenant,
+    intakeStopped,
   };
 }
 
@@ -80,5 +85,63 @@ describe('Intake unit of work', () => {
     expect(system.run.mock.invocationCallOrder[0]).toBeLessThan(
       tenant.run.mock.invocationCallOrder[0] ?? 0,
     );
+  });
+
+  it.each(['run', 'read'] as const)(
+    'refuses an applicant %s inside its tenant transaction once the deletion stopped the intake',
+    async (method) => {
+      const { unit, tenant, intakeStopped } = await setup(true);
+      const work = vi.fn();
+      await runWithOrganizationContext(applicant, async () => {
+        await expect(unit[method](organizationId, work)).rejects.toEqual(
+          new IntakeFormError({ kind: 'unavailable' }),
+        );
+      });
+
+      expect(tenant.run).toHaveBeenCalledOnce();
+      expect(intakeStopped.execute).toHaveBeenCalledExactlyOnceWith({ organizationId });
+      expect(work).not.toHaveBeenCalled();
+    },
+  );
+
+  it('checks an applicant read in a read-committed transaction before its repeatable-read snapshot', async () => {
+    const { unit, tenant, intakeStopped } = await setup(false);
+    await runWithOrganizationContext(applicant, async () => {
+      await unit.read(organizationId, () => Promise.resolve('read'));
+    });
+
+    expect(tenant.run).toHaveBeenNthCalledWith(1, expect.any(Function), {
+      isolationLevel: 'read committed',
+    });
+    expect(tenant.run).toHaveBeenNthCalledWith(2, expect.any(Function), {
+      readOnly: true,
+      isolationLevel: 'repeatable read',
+    });
+    expect(intakeStopped.execute.mock.invocationCallOrder[0]).toBeLessThan(
+      tenant.run.mock.invocationCallOrder[1] ?? 0,
+    );
+  });
+
+  it('checks the intake of an applicant first in its transaction, and never for an editor', async () => {
+    const { unit, intakeStopped } = await setup(false);
+    const order: string[] = [];
+    intakeStopped.execute.mockImplementation(() => {
+      order.push('check');
+      return Promise.resolve(false);
+    });
+    await runWithOrganizationContext(applicant, async () => {
+      await unit.run(organizationId, () => {
+        order.push('work');
+        return Promise.resolve();
+      });
+    });
+    await runWithOrganizationContext(editor, async () => {
+      await unit.run(organizationId, () => {
+        order.push('editor');
+        return Promise.resolve();
+      });
+    });
+
+    expect(order).toEqual(['check', 'work', 'editor']);
   });
 });

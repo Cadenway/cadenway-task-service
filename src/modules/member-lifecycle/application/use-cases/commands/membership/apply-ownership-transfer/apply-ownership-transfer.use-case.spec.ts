@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { OwnerHandoverTrigger } from '../../../../models/clean-up/owner-handover-trigger.model.js';
 import type { MemberEventStore } from '../../../../models/transactions/member-event-store.model.js';
 import type { MembershipCopy } from '../../../../ports/outbound/members/membership/membership-copy.port.js';
+import type { DeletedOrganizations } from '../../../../ports/outbound/organizations/deletion/deleted-organizations.port.js';
 import type { MemberEventUnitOfWork } from '../../../../ports/outbound/transactions/membership/member-event-unit-of-work.port.js';
 import type { ApplyMemberEventInput } from '../apply-member-event/apply-member-event.input.js';
 import type { ApplyOwnershipTransferInput } from './apply-ownership-transfer.input.js';
@@ -69,7 +70,7 @@ interface Traced {
  * @param failingMemberId - A membership whose change the copy refuses, if any.
  * @returns The steps, the changes and the use case.
  */
-function traced(failingMemberId?: string): Traced {
+function traced(failingMemberId?: string, deleted = false): Traced {
   const steps: string[] = [];
   const changes: ApplyMemberEventInput[] = [];
   const store: MemberEventStore = {
@@ -111,8 +112,26 @@ function traced(failingMemberId?: string): Traced {
       return Promise.resolve();
     },
   };
-  return { steps, changes, useCase: new ApplyOwnershipTransfer(unitOfWork, memberships) };
+  const organizations: DeletedOrganizations = {
+    isDeleted: (): Promise<boolean> => Promise.resolve(deleted),
+  };
+  return {
+    steps,
+    changes,
+    useCase: new ApplyOwnershipTransfer(unitOfWork, memberships, organizations),
+  };
 }
+
+describe('ApplyOwnershipTransfer: a transfer of an organization deleted for good is dropped', () => {
+  it('changes no membership and enqueues no handover', async () => {
+    const { steps, changes, useCase } = traced(undefined, true);
+
+    await useCase.execute(transfer(CAMILLE, INES));
+
+    expect(changes).toEqual([]);
+    expect(steps).toEqual(['begin', 'commit']);
+  });
+});
 
 describe('ApplyOwnershipTransfer: both role changes in one transaction', () => {
   it('applies each membership as a role change of its membership version: owner for the new owner, admin for the previous one', async () => {

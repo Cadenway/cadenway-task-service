@@ -192,9 +192,30 @@ describe('intake reservation ownership and terminal decisions', () => {
     attachments.findByIdentity
       .mockResolvedValueOnce(reserved)
       .mockResolvedValueOnce(reserved.verify(fact, now));
-    const subject = new VerifyIntakeAttachment(work, () => now);
+    const subject = new VerifyIntakeAttachment(
+      work,
+      { isDeleted: () => Promise.resolve(false) },
+      () => now,
+    );
     await expect(subject.execute(fact)).resolves.toBe(true);
     await expect(subject.execute(fact)).resolves.toBe(false);
     expect(attachments.saveReservation).toHaveBeenCalledOnce();
+  });
+
+  it('drops a Storage verification of an organization deleted for good, reading nothing', async () => {
+    const { attachments, work } = fixture();
+    const isDeleted = vi.fn().mockResolvedValue(true);
+    const subject = new VerifyIntakeAttachment(work, { isDeleted }, () => now);
+
+    await expect(
+      subject.execute({
+        organizationId: binding.organizationId,
+        publicationId: binding.publicationId,
+        attachmentId: id,
+      }),
+    ).resolves.toBe(false);
+    expect(isDeleted).toHaveBeenCalledExactlyOnceWith(binding.organizationId);
+    expect(attachments.findByIdentity).not.toHaveBeenCalled();
+    expect(attachments.saveReservation).not.toHaveBeenCalled();
   });
 });

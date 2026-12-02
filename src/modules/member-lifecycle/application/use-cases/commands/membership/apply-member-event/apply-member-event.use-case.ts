@@ -1,5 +1,6 @@
 import type { MemberEventStore } from '../../../../models/transactions/member-event-store.model.js';
 import type { MembershipCopy } from '../../../../ports/outbound/members/membership/membership-copy.port.js';
+import type { DeletedOrganizations } from '../../../../ports/outbound/organizations/deletion/deleted-organizations.port.js';
 import type { MemberEventUnitOfWork } from '../../../../ports/outbound/transactions/membership/member-event-unit-of-work.port.js';
 import type { ApplyMemberEventInput } from './apply-member-event.input.js';
 import type { ApplyMemberEventOutput } from './apply-member-event.output.js';
@@ -50,6 +51,17 @@ export class ApplyMemberEvent {
    * @readonly
    */
   private readonly memberships: MembershipCopy;
+
+  /**
+   * Property organizations
+   *
+   * @description
+   * The tombstones of the organizations deleted for good, whose events are dropped.
+   *
+   * @type {DeletedOrganizations}
+   * @readonly
+   */
+  private readonly organizations: DeletedOrganizations;
   // #endregion
 
   // #region Constructor
@@ -61,11 +73,17 @@ export class ApplyMemberEvent {
    *
    * @param {MemberEventUnitOfWork} unitOfWork - The tenant transaction of the event.
    * @param {MembershipCopy} memberships - The copy of the memberships.
+   * @param {DeletedOrganizations} organizations - The tombstones of the deleted organizations.
    * @constructor
    */
-  public constructor(unitOfWork: MemberEventUnitOfWork, memberships: MembershipCopy) {
+  public constructor(
+    unitOfWork: MemberEventUnitOfWork,
+    memberships: MembershipCopy,
+    organizations: DeletedOrganizations,
+  ) {
     this.unitOfWork = unitOfWork;
     this.memberships = memberships;
+    this.organizations = organizations;
   }
   // #endregion
 
@@ -74,7 +92,8 @@ export class ApplyMemberEvent {
    * Method execute
    *
    * @description
-   * Applies the event to the copy, then:
+   * Drops the event of an organization deleted for good (its tombstone exists), changing nothing.
+   * Otherwise applies the event to the copy, then:
    *
    * - for a removal, enqueues the clean-up job of the former member, once per membership and
    *   version; the job runs after the commit. The removal always commits;
@@ -91,6 +110,9 @@ export class ApplyMemberEvent {
    */
   public async execute(input: ApplyMemberEventInput): Promise<ApplyMemberEventOutput> {
     return this.unitOfWork.run(async (store: MemberEventStore): Promise<ApplyMemberEventOutput> => {
+      if (await this.organizations.isDeleted(input.organizationId)) {
+        return { cleanUpEnqueued: false };
+      }
       await this.memberships.apply(input);
       if (input.kind === 'removed') {
         return {

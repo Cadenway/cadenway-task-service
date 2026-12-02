@@ -34,7 +34,10 @@ exclusive deadline. The recipient and resource remain in the binding.
 `notification.delivery-authorization-requested.v1` on `EVENTS`, through
 `task-service__decide-notification-delivery-authorization`. The consumer verifies the
 Notification system actor and transactionally schedules a tenant job for the correlation.
-The job retains the same decision on replay of a correlation.
+The job retains the same decision on replay of a correlation. A request of an organization
+deleted for good (`IsOrganizationDeleted` of organization-deletion, first in the event
+transaction and again first in the decision transaction, under the shared deletion lock) is
+acknowledged without a job, and its job writes no decision and emits nothing.
 
 ## Invariants
 

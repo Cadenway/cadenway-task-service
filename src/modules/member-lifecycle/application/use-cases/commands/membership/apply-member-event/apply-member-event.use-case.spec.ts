@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { OwnerHandoverTrigger } from '../../../../models/clean-up/owner-handover-trigger.model.js';
 import type { MemberEventStore } from '../../../../models/transactions/member-event-store.model.js';
 import type { MembershipCopy } from '../../../../ports/outbound/members/membership/membership-copy.port.js';
+import type { DeletedOrganizations } from '../../../../ports/outbound/organizations/deletion/deleted-organizations.port.js';
 import type { MemberEventUnitOfWork } from '../../../../ports/outbound/transactions/membership/member-event-unit-of-work.port.js';
 import type { ApplyMemberEventInput } from './apply-member-event.input.js';
 import { ApplyMemberEvent } from './apply-member-event.use-case.js';
@@ -62,7 +63,11 @@ interface Traced {
  * @param enqueued - What the queue answers: `false` for an occurrence already enqueued.
  * @returns The steps and the use case.
  */
-function traced(failures: Readonly<Partial<Record<Step, Error>>> = {}, enqueued = true): Traced {
+function traced(
+  failures: Readonly<Partial<Record<Step, Error>>> = {},
+  enqueued = true,
+  deleted = false,
+): Traced {
   const steps: string[] = [];
   const answer = <TResult>(step: Step, value: TResult): Promise<TResult> => {
     const failure: Error | undefined = failures[step];
@@ -103,8 +108,29 @@ function traced(failures: Readonly<Partial<Record<Step, Error>>> = {}, enqueued 
       return answer('apply', undefined);
     },
   };
-  return { steps, useCase: new ApplyMemberEvent(unitOfWork, memberships) };
+  const organizations: DeletedOrganizations = {
+    // Only a tombstone found is traced, so the other specs keep their steps.
+    isDeleted: (organizationId: string): Promise<boolean> => {
+      if (deleted) steps.push(`tombstone:${organizationId}`);
+      return Promise.resolve(deleted);
+    },
+  };
+  return { steps, useCase: new ApplyMemberEvent(unitOfWork, memberships, organizations) };
 }
+
+describe('ApplyMemberEvent: an event of an organization deleted for good is dropped', () => {
+  it.each(['joined', 'role-changed', 'removed'] as const)(
+    'changes nothing and enqueues nothing on a late %s event',
+    async (kind) => {
+      const { steps, useCase } = traced({}, true, true);
+
+      const output = await useCase.execute(memberEvent(kind, 4, 'owner'));
+
+      expect(output).toEqual({ cleanUpEnqueued: false });
+      expect(steps).toEqual(['begin', `tombstone:${ATELIER_NORD}`, 'commit']);
+    },
+  );
+});
 
 describe('ApplyMemberEvent: a removal commits the copy and the clean-up job, nothing else', () => {
   it('applies the removal to the copy first, then enqueues the clean-up of that membership at that version, in one transaction', async () => {

@@ -19,17 +19,17 @@ the removal committed.
 
 ## Public entry points
 
-| Entry point                                        | Consumers                                                                                                                    |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `organization-members.module`                      | access-requests, favorites, goals, intake, member-lifecycle, onboarding, saved-views, spaces, tasks, notification-visibility |
-| `public/membership/apply-membership-change`        | member-lifecycle                                                                                                             |
-| `public/membership/find-organization-member`       | access-requests, favorites, goals, intake, onboarding, saved-views, spaces, tasks, notification-visibility                   |
-| `public/membership/find-organization-member-roles` | tasks                                                                                                                        |
-| `public/membership/find-organization-owner`        | spaces                                                                                                                       |
-| `public/membership/list-active-members`            | tasks                                                                                                                        |
-| `public/membership/lock-organization-ownership`    | spaces                                                                                                                       |
-| `public/membership/read-current-membership`        | access-requests, goals, spaces, tasks                                                                                        |
-| `public/membership/scan-membership-rebuild`        | member-lifecycle                                                                                                             |
+| Entry point                                        | Consumers                                                                                                                                           |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `organization-members.module`                      | access-requests, favorites, goals, intake, member-lifecycle, onboarding, saved-views, spaces, tasks, notification-visibility, organization-deletion |
+| `public/membership/apply-membership-change`        | member-lifecycle                                                                                                                                    |
+| `public/membership/find-organization-member`       | access-requests, favorites, goals, intake, onboarding, saved-views, spaces, tasks, notification-visibility, organization-deletion                   |
+| `public/membership/find-organization-member-roles` | tasks                                                                                                                                               |
+| `public/membership/find-organization-owner`        | spaces                                                                                                                                              |
+| `public/membership/list-active-members`            | tasks                                                                                                                                               |
+| `public/membership/lock-organization-ownership`    | spaces                                                                                                                                              |
+| `public/membership/read-current-membership`        | access-requests, goals, spaces, tasks                                                                                                               |
+| `public/membership/scan-membership-rebuild`        | member-lifecycle                                                                                                                                    |
 
 `OrganizationMembersModule` exports each public provider with its input and output types.
 

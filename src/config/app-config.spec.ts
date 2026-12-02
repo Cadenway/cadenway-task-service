@@ -46,7 +46,15 @@ describe('appConfigSchema', () => {
       },
       TRASH_WRITES_ENABLED: false,
       TASK_SERVICE_OUTBOX_MODE: 'legacy',
+      TASK_ORGANIZATION_DELETION_ENABLED: false,
     });
+  });
+
+  it('turns the consumers of the organization deletion on only when asked', () => {
+    expect(
+      loadConfig(appConfigSchema, { ...complete, TASK_ORGANIZATION_DELETION_ENABLED: 'true' })
+        .TASK_ORGANIZATION_DELETION_ENABLED,
+    ).toBe(true);
   });
 
   it('accepts explicit dedicated outbox mode and rejects unknown modes', () => {
