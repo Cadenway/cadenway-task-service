@@ -12,9 +12,11 @@ export interface OrganizationDeletionRepository {
   lock(organizationId: string): Promise<OrganizationDeletion>;
 
   /**
-   * Reads the state, `null` when no event reached the organization. With `shared`, takes the
-   * deletion lock of the organization shared until the commit first, so a transition committing
-   * meanwhile either waits for this transaction or is seen by the read.
+   * Reads the state, `null` when no event reached the organization. With `shared`, for a writing
+   * transaction only, takes the deletion lock of the organization shared until the commit, creates
+   * the initial row when missing and holds it `FOR SHARE`, so a transition committing meanwhile
+   * either waits for this transaction or is seen by the read; in repeatable read, a transition
+   * committed after the snapshot fails the transaction with a serialization error to retry.
    */
   find(organizationId: string, lock: 'shared' | 'none'): Promise<OrganizationDeletion | null>;
 

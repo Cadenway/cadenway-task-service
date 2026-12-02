@@ -60,10 +60,10 @@ export const intakeUnitOfWorkProvider: FactoryProvider<IntakeUnitOfWork> = {
   ): IntakeUnitOfWork => {
     const lookup = new IntakePublicationLookup(system);
     const directories = { members, placement, tasks, contactTask };
-    // First statement of an applicant's tenant transaction: the deletion lock of the organization,
-    // taken shared until the commit, then its intake state. A scheduling or a final deletion
-    // (exclusive) waits for the submission or attachment decision to commit, or the write waits for
-    // it and is refused like an unknown key (`intake-form.not-found`).
+    // First statement of an applicant's read-committed tenant transaction: the deletion lock of the
+    // organization, taken shared until the commit, then its intake state. A scheduling or a final
+    // deletion (exclusive) waits for the submission or attachment decision to commit, or the write
+    // waits for it and is refused like an unknown key (`intake-form.not-found`).
     const refuseStoppedIntake = async (organizationId: string): Promise<void> => {
       if (await intakeStopped.execute({ organizationId })) {
         throw new IntakeFormError({ kind: 'unavailable' });
@@ -90,15 +90,20 @@ export const intakeUnitOfWorkProvider: FactoryProvider<IntakeUnitOfWork> = {
       read<T>(organizationId: string, work: (store: IntakeStore) => Promise<T>): Promise<T> {
         const normalizedId = organizationId.toLowerCase();
         const applicant = isApplicant();
-        return inIntakeTenant(normalizedId, () =>
-          tenant.run(
-            async (scope) => {
-              if (applicant) await refuseStoppedIntake(normalizedId);
-              return work(createIntakeStore(scope, normalizedId, directories, outbox));
-            },
+        return inIntakeTenant(normalizedId, async () => {
+          // A repeatable-read snapshot taken before a lock wait would miss the transition it
+          // waited for, so an applicant's read checks first in a short read-committed transaction
+          // of its own, then reads; it writes nothing.
+          if (applicant) {
+            await tenant.run(() => refuseStoppedIntake(normalizedId), {
+              isolationLevel: 'read committed',
+            });
+          }
+          return tenant.run(
+            (scope) => work(createIntakeStore(scope, normalizedId, directories, outbox)),
             { readOnly: true, isolationLevel: 'repeatable read' },
-          ),
-        );
+          );
+        });
       },
     };
   },

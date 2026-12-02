@@ -23,27 +23,38 @@ organization in a way the owner sees, so the intake forms are the only activity 
 
 ## Public entry points
 
-| Entry point                                              | Consumers                |
-| -------------------------------------------------------- | ------------------------ |
-| `composition/modules/organization-deletion-state.module` | intake, member-lifecycle |
-| `public/deletion/is-organization-deleted`                | member-lifecycle         |
-| `public/deletion/is-organization-intake-stopped`         | intake                   |
+| Entry point                                              | Consumers                                         |
+| -------------------------------------------------------- | ------------------------------------------------- |
+| `composition/modules/organization-deletion-state.module` | intake, member-lifecycle, notification-visibility |
+| `public/deletion/is-organization-deleted`                | intake, member-lifecycle, notification-visibility |
+| `public/deletion/is-organization-intake-stopped`         | intake                                            |
 
 - `IsOrganizationDeleted` (`{ organizationId }` to `boolean`) joins the open tenant transaction,
-  takes the deletion lock of the organization shared, then reads the tombstone: the member
-  lifecycle drops a member event or a transfer of a deleted organization, so the erasure never
-  sees the copy of the memberships come back.
+  takes the deletion lock of the organization shared, then reads the tombstone. Every consumer or
+  job that writes tenant rows from a fact alone calls it first in its writing transaction and
+  drops (acknowledges) the fact of a deleted organization: the member lifecycle (member events
+  and transfers), intake (`intake.attachment-verified.v1`) and notification-visibility (the
+  delivery authorization request and its decision job). Nothing can then be written after the
+  erasure.
 - `IsOrganizationIntakeStopped` (`{ organizationId }` to `boolean`) joins the open tenant
-  transaction the same way; intake calls it first in every applicant transaction (the one that
-  writes the submission or the attachment decision) and answers a stopped organization as an
-  unknown key (`404 intake-form.not-found`).
+  transaction the same way; intake calls it first in every applicant writing transaction, and in
+  a short read-committed transaction before an applicant's repeatable-read read, and answers a
+  stopped organization as an unknown key (`404 intake-form.not-found`).
 
 The deletion lock is a transaction-scoped advisory lock keyed by
 `hashtextextended('organization-deletion:<organization>', 0)`. Every deletion transition (the
-three events and the recovery) takes it exclusively before its row; the readers above take it
-shared before their read, in read committed, so a write either commits before the transition,
-whose erasure then removes it, or waits for it and reads the new state. A row lock could not do
-this for an organization no event reached yet, which has no row.
+three events and the recovery) takes it exclusively before its row. A reader takes it shared,
+creates the initial state row when missing and reads the row `FOR SHARE`: in read committed the
+read after a wait sees the committed transition; in repeatable read (the notification
+transactions), a transition committed after the snapshot fails the insert or the row lock with a
+serialization error and the transaction is retried or the event redelivered on a fresh snapshot.
+A write therefore either commits before the transition, whose erasure then removes it, or sees
+the new state. A row lock alone could not do this for an organization no event reached yet.
+
+The other jobs of the service only change or remove rows that already exist in the organization
+(tasks, spaces, grants, trash entries, reservations); the erasure removes their waiting jobs and
+ends only when a whole pass finds no row left, so a batch that commits during the erasure is
+erased by a later pass and none can write after it.
 
 `OrganizationDeletionStateModule` exports these two providers; it needs no messaging and no
 worker, so the offline membership rebuild imports it too.

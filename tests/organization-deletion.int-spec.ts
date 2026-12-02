@@ -541,6 +541,58 @@ describe('organization deletion with PostgreSQL and NATS', () => {
         ]),
       ).toEqual([]);
     });
+
+    it('acknowledges a late notification authorization request without a job or a decision', async () => {
+      await deliver(
+        'decide-notification-delivery-authorization',
+        'notification.delivery-authorization-requested.v1',
+        {
+          id: randomUUID(),
+          occurredAt: new Date().toISOString(),
+          organizationId: atelierNord,
+          actor: { type: 'system', id: 'notification-service' },
+          version: 1,
+          authorizationRequestId: randomUUID(),
+          recipientId: camille,
+          subject: { kind: 'task-key', taskKey: 'CAD-1' },
+          expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        },
+      );
+
+      expect(
+        await query<{ count: number }>(
+          `select count(*)::int as count from pgboss.job
+            where name = 'task.decide-notification-delivery'
+              and lower(data->>'organizationId') = $1`,
+          [atelierNord],
+        ),
+      ).toEqual([{ count: 0 }]);
+      expect(
+        await query(
+          'select authorization_request_id from notification_delivery_authorization_decisions where organization_id = $1',
+          [atelierNord],
+        ),
+      ).toEqual([]);
+    });
+
+    it('acknowledges a late Storage verification of an intake attachment without a row', async () => {
+      await deliver('verify-intake-attachment', 'intake.attachment-verified.v1', {
+        id: randomUUID(),
+        occurredAt: new Date().toISOString(),
+        organizationId: atelierNord,
+        actor: { type: 'system', id: 'storage-service' },
+        version: 1,
+        publicationId: randomUUID(),
+        attachmentId: randomUUID(),
+      });
+
+      expect(
+        await query(
+          'select attachment_id from intake_attachment_reservations where organization_id = $1',
+          [atelierNord],
+        ),
+      ).toEqual([]);
+    });
   });
 
   describe('the erasure job', () => {
@@ -616,7 +668,9 @@ describe('organization deletion with PostgreSQL and NATS', () => {
       ]);
       await client.query(
         `insert into organization_deletions (organization_id, applied_sequence, intake_stopped, deleted_at)
-         values ($1, 1, true, ${state})`,
+         values ($1, 1, true, ${state})
+         on conflict (organization_id) do update
+           set applied_sequence = 1, intake_stopped = true, deleted_at = ${state}`,
         [org],
       );
       return client;

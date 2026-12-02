@@ -68,20 +68,36 @@ export class DrizzleOrganizationDeletionRepository implements OrganizationDeleti
     return toState(row);
   }
 
-  /** Reads the state, after taking the deletion lock of the organization shared when asked. */
+  /**
+   * Reads the state. With `shared`, first takes the deletion lock of the organization shared,
+   * creates the initial row when missing and reads the row `FOR SHARE`: in read committed the read
+   * after a wait sees the committed transition; in repeatable read, a transition committed after
+   * the snapshot makes the insert or the row lock fail with a serialization error, so the caller's
+   * transaction is retried on a fresh snapshot instead of reading a stale state.
+   */
   public async find(
     organizationId: string,
     lock: 'shared' | 'none',
   ): Promise<OrganizationDeletion | null> {
-    if (lock === 'shared') {
-      await this.db.execute(
-        sql`select pg_advisory_xact_lock_shared(hashtextextended(${deletionLockKey(organizationId)}, 0))`,
-      );
+    if (lock === 'none') {
+      const [row] = await this.db
+        .select()
+        .from(organizationDeletions)
+        .where(eq(organizationDeletions.organizationId, organizationId));
+      return row === undefined ? null : toState(row);
     }
+    await this.db.execute(
+      sql`select pg_advisory_xact_lock_shared(hashtextextended(${deletionLockKey(organizationId)}, 0))`,
+    );
+    await this.db
+      .insert(organizationDeletions)
+      .values({ organizationId })
+      .onConflictDoNothing({ target: organizationDeletions.organizationId });
     const [row] = await this.db
       .select()
       .from(organizationDeletions)
-      .where(eq(organizationDeletions.organizationId, organizationId));
+      .where(eq(organizationDeletions.organizationId, organizationId))
+      .for('share');
     return row === undefined ? null : toState(row);
   }
 

@@ -104,6 +104,24 @@ describe('Intake unit of work', () => {
     },
   );
 
+  it('checks an applicant read in a read-committed transaction before its repeatable-read snapshot', async () => {
+    const { unit, tenant, intakeStopped } = await setup(false);
+    await runWithOrganizationContext(applicant, async () => {
+      await unit.read(organizationId, () => Promise.resolve('read'));
+    });
+
+    expect(tenant.run).toHaveBeenNthCalledWith(1, expect.any(Function), {
+      isolationLevel: 'read committed',
+    });
+    expect(tenant.run).toHaveBeenNthCalledWith(2, expect.any(Function), {
+      readOnly: true,
+      isolationLevel: 'repeatable read',
+    });
+    expect(intakeStopped.execute.mock.invocationCallOrder[0]).toBeLessThan(
+      tenant.run.mock.invocationCallOrder[1] ?? 0,
+    );
+  });
+
   it('checks the intake of an applicant first in its transaction, and never for an editor', async () => {
     const { unit, intakeStopped } = await setup(false);
     const order: string[] = [];

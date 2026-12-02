@@ -102,6 +102,7 @@ describe('notification delivery decision persistence', () => {
           }),
         { execute: () => Promise.resolve([{ visible: true }]) },
         () => Date.parse('2026-11-20T17:00:00.000Z'),
+        { isDeleted: () => Promise.resolve(false) },
       );
     };
     const begin = async (client: pg.PoolClient): Promise<void> => {

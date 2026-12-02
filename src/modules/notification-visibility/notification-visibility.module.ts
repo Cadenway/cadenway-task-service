@@ -5,6 +5,8 @@ import { OutboxWriter } from '@cadenway/nest-messaging/outbox';
 import { Module } from '@nestjs/common';
 
 import { DECIDE_NOTIFICATION_DELIVERY_QUEUE } from '../../config/job-queues.js';
+import { OrganizationDeletionStateModule } from '../organization-deletion/composition/modules/organization-deletion-state.module.js';
+import { IsOrganizationDeleted } from '../organization-deletion/public/deletion/is-organization-deleted.js';
 import { OrganizationMembersModule } from '../organization-members/organization-members.module.js';
 import { FindOrganizationMember } from '../organization-members/public/membership/find-organization-member.js';
 import { FindVisibleLists } from '../spaces/public/list/find-visible-lists.js';
@@ -29,7 +31,13 @@ const NOTIFICATION_SUBJECT_DIRECTORY: symbol = Symbol('NOTIFICATION_SUBJECT_DIRE
 
 /** Composes current resource visibility from the owning Task modules. */
 @Module({
-  imports: [OrganizationMembersModule, SpacesModule, TasksModule, TaskCommentsModule],
+  imports: [
+    OrganizationMembersModule,
+    OrganizationDeletionStateModule,
+    SpacesModule,
+    TasksModule,
+    TaskCommentsModule,
+  ],
   controllers: [NotificationSubjectsController],
   providers: [
     {
@@ -69,11 +77,17 @@ const NOTIFICATION_SUBJECT_DIRECTORY: symbol = Symbol('NOTIFICATION_SUBJECT_DIRE
     },
     {
       provide: DecideNotificationDeliveryAuthorization,
-      inject: [TenantTransactionRunner, OutboxWriter, NOTIFICATION_SUBJECT_DIRECTORY],
+      inject: [
+        TenantTransactionRunner,
+        OutboxWriter,
+        NOTIFICATION_SUBJECT_DIRECTORY,
+        IsOrganizationDeleted,
+      ],
       useFactory: (
         runner: TenantTransactionRunner,
         outbox: OutboxWriter,
         directory: NotificationSubjectDirectory,
+        deleted: IsOrganizationDeleted,
       ): DecideNotificationDeliveryAuthorization =>
         new DecideNotificationDeliveryAuthorization(
           (work) =>
@@ -88,15 +102,17 @@ const NOTIFICATION_SUBJECT_DIRECTORY: symbol = Symbol('NOTIFICATION_SUBJECT_DIRE
             ),
           new ResolveNotificationSubjects((work) => work(), directory),
           Date.now,
+          { isDeleted: (organizationId) => deleted.execute({ organizationId }) },
         ),
     },
     {
       provide: DecideNotificationDeliveryAuthorizationHandler,
-      inject: [EventConsumers, TenantTransactionRunner, JobProducer],
+      inject: [EventConsumers, TenantTransactionRunner, JobProducer, IsOrganizationDeleted],
       useFactory: (
         events: EventConsumers,
         runner: TenantTransactionRunner,
         jobs: JobProducer,
+        deleted: IsOrganizationDeleted,
       ): DecideNotificationDeliveryAuthorizationHandler =>
         new DecideNotificationDeliveryAuthorizationHandler(events, {
           execute: async (input, signal) => {
@@ -109,6 +125,8 @@ const NOTIFICATION_SUBJECT_DIRECTORY: symbol = Symbol('NOTIFICATION_SUBJECT_DIRE
                     'The notification request does not match its tenant transaction.',
                   );
                 }
+                // A request of an organization deleted for good is acknowledged without a job.
+                if (await deleted.execute({ organizationId })) return;
                 await jobs.enqueue(
                   scope,
                   DECIDE_NOTIFICATION_DELIVERY_QUEUE,

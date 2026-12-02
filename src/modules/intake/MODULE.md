@@ -50,7 +50,9 @@ task facts in that transaction too.
 
 `intake.attachment-verified.v1` moves an exact, pending and unexpired reservation to verified.
 The durable `task-service__verify-intake-attachment` replays retained Storage facts and joins
-their deduplication transaction. Terminal, missing and expired reservations leave no change.
+their deduplication transaction. Terminal, missing and expired reservations leave no change, and
+a fact of an organization deleted for good (`IsOrganizationDeleted` of organization-deletion,
+first in the transaction under the shared deletion lock) is acknowledged without reading any.
 The messaging kit retries transactional failures. At dead letter, inspect the failure and replay
 the original fact while the reservation is active. An expired reservation follows its normal
 release path.
@@ -58,8 +60,10 @@ release path.
 ## Invariants
 
 The public forms of an organization whose deletion organization-service scheduled, or carried out,
-refuse their applicants: every applicant tenant transaction first asks
-`IsOrganizationIntakeStopped`, under the shared deletion lock of the organization, so the form
+refuse their applicants: every applicant writing transaction first asks
+`IsOrganizationIntakeStopped`, under the shared deletion lock of the organization, and an
+applicant's repeatable-read read asks it in a short read-committed transaction before taking
+its snapshot, so the form
 read, the submission and the attachment routes answer `404 intake-form.not-found` like an unknown
 key, until a newer cancellation of the deletion; a write that commits before the scheduling is
 kept, one that waits for it is refused.
