@@ -4,6 +4,7 @@ description: "Use to change how cadenway-task-service runs: Dockerfile, deploy/c
 tools: Skill, Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 effort: medium
+color: orange
 ---
 
 ## Assignment and execution boundaries
