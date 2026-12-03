@@ -360,7 +360,7 @@ Appended to the outbox in the transaction of the change (`asyncapi/task-service.
 
 - `space.created.v1`, `space.updated.v1` (with `changed`), `list.created.v1` (with
   `organizationAccess`), `list.updated.v1` (with `changed`). A space creation emits
-  `space.created.v1` then the `list.created.v1` of its "Première liste". A patch that changes
+  `space.created.v1` then the `list.created.v1` of its first list. A patch that changes
   nothing emits nothing. A list created by an import (`CreateImportedList`) carries `importId`.
 - `space.access-changed.v1` (`grants` after the change in the order first given,
   `changedUserIds`) when a grant of a space is given, changed or removed;
@@ -405,6 +405,10 @@ enqueues.
 
 - An actor the copy of the memberships does not hold answers `404 organization.not-found`; a guest
   creates no space (`403 organization.role-forbidden`).
+- A space is created with one first list named in the optional `language` tag of the request:
+  "Première liste" when the tag, compared without regard to case, is `fr` or starts with `fr-`,
+  "First list" otherwise and without it. Statuses keep their default labels. The onboarding
+  `blank` preset reuses this first list.
 - The role of a member on a space (`spaceRoleOf`) is the highest of `edit` as its owner, `edit` for
   a space `organization` (never for a guest), and the grant of the space (nothing while the person
   is a guest). The role on a list (`listRoleOf`) is the highest of the grant of the list (guests

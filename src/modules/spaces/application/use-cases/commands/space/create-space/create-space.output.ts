@@ -5,8 +5,8 @@ import type { SpaceView } from '../../../../projections/space/space-view.project
  * Interface CreateSpaceOutput
  *
  * @description
- * The new space and its first list "Première liste", created together, both with the access of
- * their creator (`edit`, and the space managed).
+ * The new space and its first list, created together, both with the access of their creator
+ * (`edit`, and the space managed).
  */
 export interface CreateSpaceOutput {
   // #region Properties

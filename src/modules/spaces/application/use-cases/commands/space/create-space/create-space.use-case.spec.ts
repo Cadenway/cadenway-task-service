@@ -62,7 +62,7 @@ describe('CreateSpace: a member creates a space and its first list', () => {
     expect(spaces.spaces.get(space.space.id)).toEqual(space.space);
   });
 
-  it('creates the list "Première liste" in the new space, with no sprint', async () => {
+  it('creates the list "First list" in the new space without a language, with no sprint', async () => {
     const spaces = atelierNord();
 
     const { space, firstList } = await new CreateSpace(spaces, atelierNordMembers()).execute(
@@ -73,7 +73,7 @@ describe('CreateSpace: a member creates a space and its first list', () => {
     expect(firstList.list).toMatchObject({
       organizationId: ATELIER_NORD,
       spaceId: space.space.id,
-      name: 'Première liste',
+      name: 'First list',
       icon: null,
       color: 'gris',
       sprint: null,
@@ -81,6 +81,19 @@ describe('CreateSpace: a member creates a space and its first list', () => {
       version: 1,
     });
     expect(spaces.lists.get(firstList.list.id)).toEqual(firstList.list);
+  });
+
+  it.each([
+    ['en', 'First list'],
+    ['fr', 'Première liste'],
+    ['FR-ca', 'Première liste'],
+    ['de', 'First list'],
+  ])('names the first list in the language %s: "%s"', async (language, name) => {
+    const { firstList } = await new CreateSpace(atelierNord(), atelierNordMembers()).execute(
+      createDesign({ language }),
+    );
+
+    expect(firstList.list.name).toBe(name);
   });
 
   it('answers the access of the creator: edit on the space, which they manage, without reading grants', async () => {

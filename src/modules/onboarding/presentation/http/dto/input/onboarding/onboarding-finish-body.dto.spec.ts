@@ -16,6 +16,15 @@ describe('onboarding bodies', () => {
     expect(OnboardingFinishBody.schema.safeParse({ ...valid, unknown: true }).success).toBe(false);
   });
 
+  it('accepts the optional content language of the published contract', () => {
+    const valid = { name: 'Produit', prefix: 'CAD', preset: 'dev' };
+    expect(OnboardingFinishBody.schema.parse({ ...valid, language: 'FR-ca' }).language).toBe(
+      'FR-ca',
+    );
+    expect(OnboardingFinishBody.schema.parse(valid).language).toBeUndefined();
+    expect(OnboardingFinishBody.schema.safeParse({ ...valid, language: 7 }).success).toBe(false);
+  });
+
   it('preserves explicit null and rejects unstorable draft text', () => {
     expect(OnboardingDraftBody.schema.parse({ name: null }).name).toBeNull();
     expect(OnboardingDraftBody.schema.safeParse({ name: 'bad\u0000name' }).success).toBe(false);

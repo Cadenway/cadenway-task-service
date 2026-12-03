@@ -97,5 +97,16 @@ export interface CreateSpaceInput {
    * @readonly
    */
   readonly visibility: Visibility;
+
+  /**
+   * Property language
+   *
+   * @description
+   * BCP 47 tag of the language of the name of the first list, English without it.
+   *
+   * @type {string | undefined}
+   * @readonly
+   */
+  readonly language?: string;
   // #endregion
 }

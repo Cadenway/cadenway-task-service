@@ -8,7 +8,7 @@ import { toSpace } from './space.mapper.js';
  * Function toSpaceCreated
  *
  * @description
- * Maps the new space and its first list "Première liste" to the `SpaceCreated` of the contract.
+ * Maps the new space and its first list to the `SpaceCreated` of the contract.
  *
  * @param {CreateSpaceOutput} created - The space and its first list.
  * @returns {SpaceCreated} The body of the `201`.
