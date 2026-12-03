@@ -80,6 +80,30 @@ describe('FinishOnboarding', () => {
     );
   });
 
+  it.each([
+    ['fr', 'fr', ['Calendrier éditorial', 'Campagnes']],
+    ['FR-ca', 'fr', ['Calendrier éditorial', 'Campagnes']],
+    ['en', 'en', ['Editorial calendar', 'Campaigns']],
+    [undefined, 'en', ['Editorial calendar', 'Campaigns']],
+  ] as const)(
+    'provisions the preset in the language %s and keeps the tag out of the wizard state',
+    async (language, resolved, listNames) => {
+      const { provision, members, work, provisioner } = fixture();
+      const result = await new FinishOnboarding(work, members, provisioner).execute({
+        ...actor,
+        expectedVersions: [1],
+        finish: { name: 'Produit', prefix: 'CAD', preset: 'mkt', language },
+      });
+      expect(provision).toHaveBeenCalledWith(
+        actor.organizationId,
+        actor.actorUserId,
+        { name: 'Produit', prefix: 'CAD', preset: 'mkt', color: 'violet' },
+        expect.objectContaining({ language: resolved, listNames }),
+      );
+      expect(result.wizard).not.toHaveProperty('language');
+    },
+  );
+
   it('does not persist completion when provisioning fails', async () => {
     const { save, provision, members, work, provisioner } = fixture();
     provision.mockRejectedValueOnce(new Error('create failed'));

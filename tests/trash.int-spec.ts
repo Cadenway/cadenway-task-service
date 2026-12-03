@@ -771,14 +771,17 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
    * @param actor - Who creates.
    * @param body - The space.
    * @param organizationId - Organization of the actor, Atelier Nord by default.
-   * @returns The space and its first list.
+   * @returns The space and its first list, named in French as in the mockup.
    */
   async function createSpace(
     actor: Person,
     body: object,
     organizationId: string = atelierNordId,
   ): Promise<SpaceCreated> {
-    const response = await send('post', '/internal/v1/spaces', actor, { body, organizationId });
+    const response = await send('post', '/internal/v1/spaces', actor, {
+      body: { language: 'fr', ...body },
+      organizationId,
+    });
     expect(response.status, response.text).toBe(201);
     return conforms(CreateSpaceInternalResponse, bodyOf(response));
   }

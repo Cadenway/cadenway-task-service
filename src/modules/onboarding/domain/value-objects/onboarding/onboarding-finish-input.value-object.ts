@@ -1,7 +1,7 @@
 import type { OnboardingColor } from './onboarding-color.value-object.js';
 import type { OnboardingPresetKey } from './onboarding-preset-key.value-object.js';
 
-/** The name, explicit prefix and preset used to provision the first space. */
+/** The name, explicit prefix, preset and content language used to provision the first space. */
 export interface OnboardingFinishInput {
   // #region Properties
   /** Display name passed to the ordinary space creation command. */
@@ -15,5 +15,8 @@ export interface OnboardingFinishInput {
 
   /** Space color, with the finish command defaulting to violet. */
   readonly color?: OnboardingColor;
+
+  /** BCP 47 tag of the language of the created lists and example tasks, English without it. */
+  readonly language?: string;
   // #endregion
 }

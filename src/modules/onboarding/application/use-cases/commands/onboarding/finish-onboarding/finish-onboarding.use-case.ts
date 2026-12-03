@@ -38,7 +38,7 @@ export class FinishOnboarding {
         input.organizationId,
         input.actorUserId,
         plan,
-        getOnboardingPreset(plan.preset),
+        getOnboardingPreset(plan.preset, input.finish.language),
       );
       const next = current.complete(plan, resources);
       await this.states.save(repository, current, next);

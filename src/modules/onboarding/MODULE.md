@@ -46,6 +46,10 @@ None.
 The path user is the verified actor. Dismissal is available to any current member. Provisioning
 requires the ordinary space creation permission. Conditional writes use the onboarding ETag.
 A keyed finish checks membership and role before the idempotency interceptor replays its response.
+The preset's list and example task names follow the optional `language` tag of the finish request:
+the French catalog when the tag, compared without regard to case, is `fr` or starts with `fr-`,
+the English one otherwise and without it. The tag is not stored in the wizard state. `blank` creates
+the ordinary first list of a space in that language. Statuses keep their default labels.
 
 ## Transactions
 

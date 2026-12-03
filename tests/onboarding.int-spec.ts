@@ -36,6 +36,82 @@ const sameKeyMember = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e20';
 const draftMember = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e21';
 const composeFile = resolve(process.cwd(), 'compose.dev.yaml');
 
+/** The English table of `POST /v1/me/onboarding/finish`, lists in creation order. */
+const englishPresets = {
+  dev: {
+    lists: ['Backlog', 'Sprint 1', 'Bugs'],
+    tasks: [
+      'Define the scope of the first sprint',
+      'Set up continuous integration',
+      'Fix the sign-in bug',
+    ],
+  },
+  mkt: {
+    lists: ['Editorial calendar', 'Campaigns'],
+    tasks: [
+      'Plan the December articles',
+      'Prepare the back-to-school campaign',
+      'Update the pricing page',
+    ],
+  },
+  agency: {
+    lists: ['Client projects', 'Requests'],
+    tasks: [
+      'Kick off the Studio Pixel project',
+      'Approve the Lumen quote',
+      'Send the meeting notes',
+    ],
+  },
+  blank: { lists: ['First list'], tasks: [] },
+} as const;
+
+/** The French table of `POST /v1/me/onboarding/finish`: the mockup's names. */
+const frenchPresets = {
+  dev: {
+    lists: ['Backlog', 'Sprint 1', 'Bugs'],
+    tasks: [
+      'Définir le périmètre du premier sprint',
+      'Configurer l’intégration continue',
+      'Corriger le bug de connexion',
+    ],
+  },
+  mkt: {
+    lists: ['Calendrier éditorial', 'Campagnes'],
+    tasks: [
+      'Planifier les articles de décembre',
+      'Préparer la campagne de rentrée',
+      'Mettre à jour la page tarifs',
+    ],
+  },
+  agency: {
+    lists: ['Projets clients', 'Demandes'],
+    tasks: [
+      'Lancer le projet Studio Pixel',
+      'Valider le devis Lumen',
+      'Envoyer le compte rendu de réunion',
+    ],
+  },
+  blank: { lists: ['Première liste'], tasks: [] },
+} as const;
+
+/** Each preset finished by its own member with `en`, `FR-ca` or no language. */
+const languageCases = (['dev', 'mkt', 'agency', 'blank'] as const).flatMap((preset, presetIndex) =>
+  (
+    [
+      ['en', englishPresets, 'E'],
+      ['FR-ca', frenchPresets, 'C'],
+      [undefined, englishPresets, 'N'],
+    ] as const
+  ).map(([language, table, letter], languageIndex) => ({
+    actor: `01938f6e-6d1a-7c3e-9a51-2f0c4b8d7f${String(presetIndex * 3 + languageIndex).padStart(2, '0')}`,
+    preset,
+    prefix: `L${preset.charAt(0).toUpperCase()}${letter}`,
+    language,
+    lists: table[preset].lists,
+    tasks: table[preset].tasks,
+  })),
+);
+
 function compose(...args: string[]): string {
   return execFileSync(
     'docker',
@@ -128,6 +204,7 @@ describe('onboarding with PostgreSQL and NATS', () => {
       [concurrentMember, 'member'],
       [sameKeyMember, 'member'],
       [draftMember, 'member'],
+      ...languageCases.map(({ actor }) => [actor, 'member'] as const),
     ]) {
       await query(
         'insert into organization_members (organization_id,id,user_id,role,version) values ($1,$2,$3,$4,1)',
@@ -317,10 +394,10 @@ describe('onboarding with PostgreSQL and NATS', () => {
       },
       { actor: camille, preset: 'blank', prefix: 'CAD', lists: ['Première liste'], tasks: [] },
     ])(
-      'creates the $preset preset and replays the same creation',
+      'creates the $preset preset in French and replays the same creation',
       async ({ actor, preset, prefix, lists, tasks }) => {
         const headers = { 'Idempotency-Key': `finish-${preset}` };
-        const input = { name: `Espace ${preset}`, prefix, preset };
+        const input = { name: `Espace ${preset}`, prefix, preset, language: 'fr' };
         const first = await send('post', `${onboarding(actor)}/finish`, {
           actor,
           headers,
@@ -414,6 +491,43 @@ describe('onboarding with PostgreSQL and NATS', () => {
         expect(
           eventActors.every((row) => row.actor_id === actor && row.actor_type === 'user'),
         ).toBe(true);
+      },
+    );
+
+    it.each(languageCases)(
+      'creates the $preset preset in the language $language',
+      async ({ actor, preset, prefix, language, lists, tasks }) => {
+        const body = {
+          name: `Langue ${prefix}`,
+          prefix,
+          preset,
+          ...(language === undefined ? {} : { language }),
+        };
+        const response = await send('post', `${onboarding(actor)}/finish`, { actor, body });
+        expect(response.status, response.text).toBe(201);
+        const state = FinishOnboardingInternalResponse.parse(response.body as unknown);
+        expect(state.wizard).not.toHaveProperty('language');
+        const spaceId = state.provisioning?.spaceId;
+        const actualLists = await query<{ id: string; name: string }>(
+          'select id, name from lists where organization_id = $1 and space_id = $2 order by created_at, id',
+          [organizationId, spaceId],
+        );
+        expect(actualLists.map((row) => row.name)).toEqual(lists);
+        expect(actualLists[0]?.id).toBe(state.provisioning?.firstListId);
+        const actualTasks = await query<{ name: string; status: string; list_id: string }>(
+          'select name, status, list_id from tasks where organization_id = $1 and space_id = $2',
+          [organizationId, spaceId],
+        );
+        expect(actualTasks.map((row) => row.name).sort()).toEqual([...tasks].sort());
+        if (tasks.length > 0)
+          expect(actualTasks.find((row) => row.name === tasks[0])?.status).toBe('progress');
+        const [space] = await query<{ statuses: Record<string, { name: string | null }> }>(
+          'select statuses from spaces where organization_id = $1 and id = $2',
+          [organizationId, spaceId],
+        );
+        expect(Object.values(space?.statuses ?? {}).map((status) => status.name)).toEqual(
+          Array.from({ length: 10 }, () => null),
+        );
       },
     );
 
@@ -634,7 +748,7 @@ describe('onboarding with PostgreSQL and NATS', () => {
       try {
         const response = await send('post', `${onboarding(member)}/finish`, {
           actor: member,
-          body: { name: 'Échec atomique', prefix: 'ERR', preset: 'dev' },
+          body: { name: 'Échec atomique', prefix: 'ERR', preset: 'dev', language: 'fr' },
         });
         expect(response.status, response.text).toBe(500);
         const after = await send('get', onboarding(member), { actor: member });

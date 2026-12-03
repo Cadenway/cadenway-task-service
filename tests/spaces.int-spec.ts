@@ -839,9 +839,9 @@ describe('spaces and lists', () => {
   });
 
   describe('creating a space creates its first list and announces both', () => {
-    it('answers 201 with the space "Produit", its first list "Première liste", Location and ETag', async () => {
+    it('answers 201 with the space "Produit", its first list "Première liste" in French, Location and ETag', async () => {
       const response = await send('post', '/internal/v1/spaces', camille, {
-        body: { name: 'Produit', prefix: 'CAD', icon: 'rocket', color: 'violet' },
+        body: { name: 'Produit', prefix: 'CAD', icon: 'rocket', color: 'violet', language: 'fr' },
       });
 
       expect(response.status).toBe(201);
@@ -907,6 +907,28 @@ describe('spaces and lists', () => {
         sprint: null,
       });
     });
+
+    it.each([
+      ['FR-ca', 'LFC', 'Première liste'],
+      ['en', 'LEN', 'First list'],
+      [undefined, 'LNO', 'First list'],
+    ])(
+      'names the first list in the language %s, with default status labels',
+      async (language, prefix, name) => {
+        const created = await createSpace(camille, {
+          name: `Langue ${prefix}`,
+          prefix,
+          ...(language === undefined ? {} : { language }),
+        });
+
+        expect(created.firstList.name).toBe(name);
+        expect(created.space.statuses).toEqual(defaultStatuses);
+        const [listCreated] = (await outboxOf('spaceId', created.space.id)).filter(
+          (event) => event.event_name === 'list.created.v1',
+        );
+        expect(listCreated?.payload).toMatchObject({ name });
+      },
+    );
   });
 
   describe('who may create a space, and who is a member at all', () => {

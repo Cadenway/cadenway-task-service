@@ -51,6 +51,7 @@ export const onboardingProviders: readonly FactoryProvider[] = [
             color: plan.color,
             description: preset.spaceDescription,
             listNames: preset.listNames,
+            language: preset.language,
           })
           .catch((error: unknown) => {
             const refusal = ProvisionOnboardingSpace.refusalOf(error);

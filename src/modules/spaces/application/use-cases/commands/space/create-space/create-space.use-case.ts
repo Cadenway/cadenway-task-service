@@ -1,6 +1,7 @@
 import { TaskList } from '../../../../../domain/aggregates/list/task-list.aggregate.js';
 import { Space } from '../../../../../domain/aggregates/space/space.aggregate.js';
 import { canCreateSpace } from '../../../../../domain/policies/access/access-role.policy.js';
+import { firstListName } from '../../../../../domain/policies/list/first-list-name.policy.js';
 import type { Viewer } from '../../../../../domain/value-objects/member/viewer.value-object.js';
 import type { EventActor } from '../../../../models/actor/event-actor.model.js';
 import type { SpacesStore } from '../../../../models/transactions/spaces-store.model.js';
@@ -14,20 +15,11 @@ import type { CreateSpaceInput } from './create-space.input.js';
 import type { CreateSpaceOutput } from './create-space.output.js';
 
 /**
- * Constant FIRST_LIST_NAME
- *
- * @description
- * The name of the list created with every space: "Première liste" in the toast "Espace créé" of
- * the mockup ("Ressources humaines · une première liste est prête.") and in the description of
- * `createSpace` in `openapi/public/spaces.yaml`.
- */
-const FIRST_LIST_NAME = 'Première liste';
-
-/**
  * Class CreateSpace
  *
  * @description
  * Creates a space owned by the actor, with its default statuses, its prefix and a first list
+ * named in the `language` of the request, "First list" or "Première liste"
  * (`POST /internal/v1/spaces`). Everything happens in one tenant transaction: the space, the claim
  * of its prefix, the first list, and `space.created.v1` then `list.created.v1` in the outbox. A
  * guest is refused (`role-forbidden`); a prefix another space of the organization uses or used is
@@ -104,7 +96,7 @@ export class CreateSpace {
    * @throws {InvalidSpaceError} When the domain refuses a field the API layer let through.
    */
   public async execute(input: CreateSpaceInput): Promise<CreateSpaceOutput> {
-    return this.create(input, FIRST_LIST_NAME);
+    return this.create(input, firstListName(input.language));
   }
 
   /** Creates an onboarding space with its preset's first list in the same transaction. */

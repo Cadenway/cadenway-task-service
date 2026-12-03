@@ -152,8 +152,8 @@ export class SpacesController {
    * Method create
    *
    * @description
-   * `POST /internal/v1/spaces`: `201` with the space and its first list "Première liste", created
-   * in one transaction, `Location` and `ETag`. With an `Idempotency-Key` the kit records the
+   * `POST /internal/v1/spaces`: `201` with the space and its first list, "First list" or "Première
+   * liste" by the `language` of the body, created in one transaction, `Location` and `ETag`. With an `Idempotency-Key` the kit records the
    * answer for 24 hours and replays it. A guest gets `403 organization.role-forbidden`; a current
    * or former prefix of another space, `409 space.prefix-taken` with `details.prefix`.
    *
@@ -179,6 +179,7 @@ export class SpacesController {
         icon: body.icon,
         color: body.color,
         visibility: body.visibility,
+        language: body.language,
       }),
     );
     response.setHeader('Location', `/internal/v1/spaces/${created.space.space.id}`);

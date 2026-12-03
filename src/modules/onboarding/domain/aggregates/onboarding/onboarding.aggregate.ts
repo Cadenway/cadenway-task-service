@@ -3,6 +3,7 @@ import type { OnboardingChecklistPatch } from '../../value-objects/onboarding/on
 import { ONBOARDING_COLORS } from '../../value-objects/onboarding/onboarding-color.value-object.js';
 import type { OnboardingDraftPatch } from '../../value-objects/onboarding/onboarding-draft-patch.value-object.js';
 import type { OnboardingFinishInput } from '../../value-objects/onboarding/onboarding-finish-input.value-object.js';
+import type { OnboardingFinishPlan } from '../../value-objects/onboarding/onboarding-finish-plan.value-object.js';
 import { ONBOARDING_PRESET_KEYS } from '../../value-objects/onboarding/onboarding-preset-key.value-object.js';
 import {
   ONBOARDING_PRESENTATIONS,
@@ -203,7 +204,7 @@ export class Onboarding {
   }
 
   /** Checks and normalizes the finish command before its transaction creates the resources. */
-  public planFinish(input: OnboardingFinishInput): Required<OnboardingFinishInput> {
+  public planFinish(input: OnboardingFinishInput): OnboardingFinishPlan {
     this.requireOpen();
     const plan = {
       name: normalizeName(input.name),

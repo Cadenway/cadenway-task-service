@@ -21,6 +21,14 @@ export interface ProvisionOnboardingSpaceInput {
     | 'fuchsia'
     | 'ardoise';
   readonly description: string | null;
+
+  /**
+   * Lists in creation order, the first one created with the space. Empty to create only the
+   * ordinary first list of a new space, named in `language`.
+   */
   readonly listNames: readonly string[];
+
+  /** BCP 47 tag of the language of the ordinary first list, as `CreateSpaceInput.language`. */
+  readonly language?: string;
   // #endregion
 }
