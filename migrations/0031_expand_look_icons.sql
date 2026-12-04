@@ -1,0 +1,6 @@
+ALTER TABLE "lists" DROP CONSTRAINT "lists_icon_check";--> statement-breakpoint
+ALTER TABLE "spaces" DROP CONSTRAINT "spaces_icon_check";--> statement-breakpoint
+-- The previous validated checks guarantee existing rows are valid for the wider set. NOT VALID
+-- skips rescanning both tables while still enforcing the new checks on every insert and update.
+ALTER TABLE "lists" ADD CONSTRAINT "lists_icon_check" CHECK ("lists"."icon" is null or "lists"."icon" in ('rocket', 'paint', 'megaphone', 'gear', 'code', 'bug', 'lightning', 'target', 'flag', 'briefcase', 'chart', 'users', 'book', 'cube', 'headset', 'globe', 'star', 'buildings', 'calendar', 'bar-chart', 'check-square', 'clipboard', 'credit-card', 'document', 'gauge', 'house', 'kanban', 'key', 'lifebuoy', 'lock', 'plug', 'pulse', 'shield', 'table', 'user-circle')) NOT VALID;--> statement-breakpoint
+ALTER TABLE "spaces" ADD CONSTRAINT "spaces_icon_check" CHECK ("spaces"."icon" is null or "spaces"."icon" in ('rocket', 'paint', 'megaphone', 'gear', 'code', 'bug', 'lightning', 'target', 'flag', 'briefcase', 'chart', 'users', 'book', 'cube', 'headset', 'globe', 'star', 'buildings', 'calendar', 'bar-chart', 'check-square', 'clipboard', 'credit-card', 'document', 'gauge', 'house', 'kanban', 'key', 'lifebuoy', 'lock', 'plug', 'pulse', 'shield', 'table', 'user-circle')) NOT VALID;

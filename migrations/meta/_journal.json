@@ -218,6 +218,13 @@
       "when": 1796232897365,
       "tag": "0030_import_reconciliation",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796399584737,
+      "tag": "0031_expand_look_icons",
+      "breakpoints": true
     }
   ]
 }
