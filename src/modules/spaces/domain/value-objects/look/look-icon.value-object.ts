@@ -2,14 +2,8 @@
  * Type LookIcon
  *
  * @description
- * Icon of a space or a list ("Icône"), as `LookIcon` of `openapi/internal/task-service.yaml` names
- * it: `rocket` ("Fusée"), `paint` ("Pinceau"), `megaphone` ("Mégaphone"), `gear` ("Engrenage"),
- * `code` ("Code"), `bug` ("Bogue"), `lightning` ("Éclair"), `target` ("Cible"), `flag`
- * ("Drapeau"), `briefcase` ("Mallette"), `chart` ("Courbe"), `users` ("Équipe"), `book`
- * ("Livre"), `cube` ("Cube"), `headset` ("Casque"), `globe` ("Globe") or `star` ("Étoile"), the
- * keys of `LOOK_ICONS` of the mockup. A resource without an icon carries `null` instead.
- *
- * @type {'rocket' | 'paint' | 'megaphone' | 'gear' | 'code' | 'bug' | 'lightning' | 'target' | 'flag' | 'briefcase' | 'chart' | 'users' | 'book' | 'cube' | 'headset' | 'globe' | 'star'}
+ * A selectable space or list icon from `LookIcon` in the shared `components/task.yaml` contract.
+ * A resource without an explicit icon carries `null` instead.
  */
 export type LookIcon =
   | 'rocket'
@@ -28,14 +22,31 @@ export type LookIcon =
   | 'cube'
   | 'headset'
   | 'globe'
-  | 'star';
+  | 'star'
+  | 'buildings'
+  | 'calendar'
+  | 'bar-chart'
+  | 'check-square'
+  | 'clipboard'
+  | 'credit-card'
+  | 'document'
+  | 'gauge'
+  | 'house'
+  | 'kanban'
+  | 'key'
+  | 'lifebuoy'
+  | 'lock'
+  | 'plug'
+  | 'pulse'
+  | 'shield'
+  | 'table'
+  | 'user-circle';
 
 /**
  * Constant LOOK_ICONS
  *
  * @description
- * The icons a space or a list may take, in the order of `LookIcon` of
- * `openapi/internal/task-service.yaml`.
+ * The icon keys in contract order, shared by aggregate validation and persistence.
  *
  * @type {readonly LookIcon[]}
  */
@@ -57,4 +68,22 @@ export const LOOK_ICONS: readonly LookIcon[] = Object.freeze([
   'headset',
   'globe',
   'star',
+  'buildings',
+  'calendar',
+  'bar-chart',
+  'check-square',
+  'clipboard',
+  'credit-card',
+  'document',
+  'gauge',
+  'house',
+  'kanban',
+  'key',
+  'lifebuoy',
+  'lock',
+  'plug',
+  'pulse',
+  'shield',
+  'table',
+  'user-circle',
 ]);

@@ -5,9 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { listSavedViewChangedV1Schema } from '@cadenway/contracts/events/task-service';
 import {
   CreateSavedViewInternalResponse,
+  CreateListInternalResponse,
   CreateSpaceInternalResponse,
   DuplicateSavedViewInternalResponse,
+  GetListInternalResponse,
   GetSavedViewInternalResponse,
+  GetSpaceInternalResponse,
   ListSavedViewsInternalResponse,
   UpdateSavedViewInternalResponse,
 } from '@cadenway/contracts/validators/internal/task-service';
@@ -209,6 +212,40 @@ describe('shared saved-view routes and PostgreSQL storage', () => {
       vi.unstubAllEnvs();
       compose('down', '--volumes', '--remove-orphans');
     }
+  });
+
+  it('stores and reads the new icons on spaces, lists and saved views', async () => {
+    const spaceResponse = await send('post', '/internal/v1/spaces', {
+      body: { name: 'Produit', prefix: 'ICON', icon: 'buildings' },
+    });
+    expect(spaceResponse.status, spaceResponse.text).toBe(201);
+    const { space } = CreateSpaceInternalResponse.parse(spaceResponse.body);
+    expect(space.icon).toBe('buildings');
+
+    const listResponse = await send('post', `/internal/v1/spaces/${space.id}/lists`, {
+      body: { name: 'Sprint 14', icon: 'clipboard' },
+    });
+    expect(listResponse.status, listResponse.text).toBe(201);
+    const list = CreateListInternalResponse.parse(listResponse.body);
+    expect(list.icon).toBe('clipboard');
+
+    const path = `/internal/v1/lists/${list.id}/saved-views`;
+    const viewResponse = await send('post', path, {
+      body: { name: 'Sprint 14', icon: 'document', configuration },
+    });
+    expect(viewResponse.status, viewResponse.text).toBe(201);
+    const view = CreateSavedViewInternalResponse.parse(viewResponse.body);
+    expect(view.icon).toBe('document');
+
+    const readSpace = await send('get', `/internal/v1/spaces/${space.id}`);
+    const readList = await send('get', `/internal/v1/lists/${list.id}`);
+    const readView = await send('get', `${path}/${view.id}`);
+    expect(readSpace.status, readSpace.text).toBe(200);
+    expect(readList.status, readList.text).toBe(200);
+    expect(readView.status, readView.text).toBe(200);
+    expect(GetSpaceInternalResponse.parse(readSpace.body).icon).toBe('buildings');
+    expect(GetListInternalResponse.parse(readList.body).icon).toBe('clipboard');
+    expect(GetSavedViewInternalResponse.parse(readView.body).icon).toBe('document');
   });
 
   it('round-trips explicit settings, version conflicts and facts through the real routes', async () => {

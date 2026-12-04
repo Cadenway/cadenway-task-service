@@ -137,16 +137,8 @@ const publicTables = [
   'trash_entries',
 ] as const;
 
-/**
- * Migrations of the journal: the platform tables, the copy of the memberships, the spaces and their
- * lists, then the tasks, then the two indexes of the task queries, then the grants, the switch of
- * the lists and the access requests, then the archives of lists and tasks, then the trash and the
- * deletion of lists and spaces, then the trash root snapshot, collaboration, planning and the
- * task library, P3c-1 capabilities, goals, sprint reporting history, intake, delivery decisions
- * Git activity attribution, membership-scoped grants, bulk receipt scopes, template provenance, the
- * trash child index, outbox leases, the organization deletions and the reconciliation of their stops.
- */
-const appliedMigrations = 31;
+/** Expected journal size through `0031_expand_look_icons`, including the initial migration. */
+const appliedMigrations = 32;
 
 /**
  * Runs `docker compose` on the throwaway project.

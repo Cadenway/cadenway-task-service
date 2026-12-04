@@ -90,6 +90,17 @@ describe('TaskList.create: the name is trimmed and has 1 to 80 characters', () =
     expect(() => TaskList.create(newList({ name: 'a'.repeat(81) }))).toThrow(InvalidListError);
   });
 
+  it('accepts icons from the expanded palette when creating and changing a list', () => {
+    const draft: TaskListDraft = TaskList.create(newList({ icon: 'check-square' }));
+    expect(draft.icon).toBe('check-square');
+
+    const { list, changed }: TaskListUpdate = backlog({ icon: draft.icon }).update({
+      icon: 'kanban',
+    });
+    expect(changed).toEqual(['icon']);
+    expect(list.snapshot.icon).toBe('kanban');
+  });
+
   it('refuses an icon or a color the contract does not list', () => {
     expect(() => TaskList.create(newList({ icon: 'sailboat' as NewTaskList['icon'] }))).toThrow(
       InvalidListError,

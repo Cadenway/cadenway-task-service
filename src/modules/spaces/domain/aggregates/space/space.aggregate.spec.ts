@@ -175,6 +175,18 @@ describe('Space.create: a new space is complete and every status is in use', () 
     });
   });
 
+  it('accepts icons from the expanded palette when creating and changing a space', () => {
+    const draft: SpaceDraft = Space.create(newSpace({ icon: 'buildings' }));
+    expect(draft.icon).toBe('buildings');
+
+    const { space, changed }: SpaceUpdate = produit({ icon: draft.icon }).update(
+      { icon: 'shield' },
+      HUGO_VIEWER,
+    );
+    expect(changed).toEqual(['icon']);
+    expect(space.snapshot.icon).toBe('shield');
+  });
+
   it('refuses an icon, a color or a visibility the contract does not list', () => {
     expect(() => Space.create(newSpace({ icon: 'sailboat' as NewSpace['icon'] }))).toThrow(
       InvalidSpaceError,
