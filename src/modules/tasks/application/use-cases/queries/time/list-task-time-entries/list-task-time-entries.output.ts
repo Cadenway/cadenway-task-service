@@ -9,5 +9,8 @@ export interface ListTaskTimeEntriesOutput {
   readonly next: TimeEntryPosition | null;
   readonly total: number;
   readonly totalMinutes: number;
+
+  /** Minutes on the task's retained descendants, excluding its own entries. */
+  readonly subtaskMinutes: number;
   // #endregion
 }

@@ -26,7 +26,7 @@ export interface ReadonlyTasksStore {
   /** Work log and status history reads. */
   readonly time: Pick<
     TasksStore['time'],
-    'observationTime' | 'find' | 'page' | 'totals' | 'statusHistoryPage'
+    'observationTime' | 'find' | 'page' | 'totals' | 'subtaskMinutes' | 'statusHistoryPage'
   >;
 
   /** Source snapshots for task copies. */

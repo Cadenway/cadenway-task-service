@@ -42,10 +42,16 @@ export class ListTaskTimeEntries {
           id: entry.id,
         }));
         const totals = await store.time.totals(input.organizationId, task.snapshot.id);
+        const subtaskMinutes = await store.time.subtaskMinutes(
+          input.organizationId,
+          task.snapshot.id,
+          task.snapshot.listId,
+        );
         return {
           items: page.items.map((entry) => ({ ...entry, taskKey: task.snapshot.key.format() })),
           next: page.next,
           ...totals,
+          subtaskMinutes,
         };
       },
       { snapshot: true },

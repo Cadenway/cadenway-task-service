@@ -33,6 +33,10 @@ export interface TaskTimeRepository {
     organizationId: string,
     taskId: string,
   ): Promise<{ readonly total: number; readonly totalMinutes: number }>;
+
+  /** Minutes on retained descendants still attached to this task in its list. */
+  subtaskMinutes(organizationId: string, taskId: string, listId: string): Promise<number>;
+
   statusHistoryPage(
     organizationId: string,
     taskId: string,
