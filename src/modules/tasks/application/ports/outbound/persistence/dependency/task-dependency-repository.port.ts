@@ -5,6 +5,7 @@ import type { PagePosition } from '../../../../models/page/page-position.model.j
 import type { DependencyCandidatePage } from '../../../../projections/dependency/dependency-candidate-page.projection.js';
 import type { DependencyPageView } from '../../../../projections/dependency/dependency-page.projection.js';
 import type { DependencyView } from '../../../../projections/dependency/dependency.projection.js';
+import type { ListDependencyPage } from '../../../../projections/dependency/list-dependency-page.projection.js';
 
 /** The tenant dependency graph and its visibility-filtered projections. */
 export interface TaskDependencyRepository {
@@ -48,6 +49,14 @@ export interface TaskDependencyRepository {
     after: PagePosition | null,
     limit: number,
   ): Promise<DependencyPageView>;
+
+  /** Pages edges whose two live endpoints belong to the tenant's requested list. */
+  listForList(
+    organizationId: string,
+    listId: string,
+    after: PagePosition | null,
+    limit: number,
+  ): Promise<ListDependencyPage>;
 
   /** Lists editable tasks that can currently be candidates in the selected direction. */
   candidates(query: DependencyCandidateQuery): Promise<DependencyCandidatePage>;

@@ -50,6 +50,7 @@ function fixture() {
       blocked: summaryOf(anchor, { total: 0, closed: 0 }),
     }),
     page: vi.fn<TaskDependencyRepository['page']>(),
+    listForList: vi.fn<TaskDependencyRepository['listForList']>(),
     candidates: vi.fn<TaskDependencyRepository['candidates']>(),
   } satisfies TaskDependencyRepository;
   const tasks = new InMemoryTasks({ tasks: [anchor, other], trace, dependencies: graph });

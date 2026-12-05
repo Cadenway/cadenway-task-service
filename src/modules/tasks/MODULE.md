@@ -413,6 +413,11 @@ edge location and supports the usual idempotency protocol. `GET /dependency-cand
 editable live tasks, with the anchor list first and then name and key. Cursors are scoped to the
 anchor and, for candidates, the direction and search.
 
+`GET /internal/v1/lists/{listId}/dependencies` pages edges for the Gantt by creation time and
+id. Reading the list and both current, live endpoints uses the same organization snapshot.
+The response carries only the edge id and its two task keys. The cursor is scoped to the
+organization, the actor and the list.
+
 The two strict-empty duplication routes accept the source version and an idempotency key. A
 single task copy holds the source and its live parent in task-id order, then rechecks access
 under placement locks. A list copy snapshots at most 501 live tasks in one statement, holds
@@ -464,6 +469,7 @@ commands specify their own signed callers below.
 | `GET /internal/v1/tasks/{taskKey}/time-summary`                           | `getTaskTimeSummaryInternal`              | `200`                     |
 | `GET /internal/v1/tasks/{taskKey}/status-durations`                       | `getTaskStatusDurationsInternal`          | `200`                     |
 | `GET /internal/v1/lists/{listId}/tasks`                                   | `listTasksInternal`                       | `200`                     |
+| `GET /internal/v1/lists/{listId}/dependencies`                            | `listListDependenciesInternal`            | `200`                     |
 | `QUERY /internal/v1/lists/{listId}/tasks`                                 | `queryListTasksInternal`                  | `200`                     |
 | `GET /internal/v1/lists/{listId}/task-groups`                             | `countTaskGroupsInternal`                 | `200`                     |
 | `QUERY /internal/v1/lists/{listId}/task-groups`                           | `queryCountTaskGroupsInternal`            | `200`                     |

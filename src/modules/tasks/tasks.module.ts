@@ -121,6 +121,7 @@ import { TaskWatchersController } from './presentation/http/controllers/watcher/
 import { listWatchersProvider } from './composition/providers/use-cases/watcher/list-watchers.provider.js';
 import { setTaskWatcherProvider } from './composition/providers/use-cases/watcher/set-task-watcher.provider.js';
 import { ChecklistItemsController } from './presentation/http/controllers/checklist/checklist-items.controller.js';
+import { ListDependenciesController } from './presentation/http/controllers/dependency/list-dependencies.controller.js';
 import { TaskDependenciesController } from './presentation/http/controllers/dependency/task-dependencies.controller.js';
 import { ListCustomFieldsController } from './presentation/http/controllers/custom-field/list-custom-fields.controller.js';
 import { SpaceCustomFieldsController } from './presentation/http/controllers/custom-field/space-custom-fields.controller.js';
@@ -241,6 +242,7 @@ markIdempotent(TaskTimeController.prototype, 'create');
     TaskLabelsController,
     SubtasksController,
     ChecklistItemsController,
+    ListDependenciesController,
     TaskDependenciesController,
     TaskDuplicateController,
     ListDuplicateController,

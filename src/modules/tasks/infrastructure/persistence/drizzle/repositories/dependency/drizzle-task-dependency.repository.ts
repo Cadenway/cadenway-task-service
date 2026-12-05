@@ -11,6 +11,7 @@ import type { TaskDependencyRepository } from '../../../../../application/ports/
 import type { DependencyCandidatePage } from '../../../../../application/projections/dependency/dependency-candidate-page.projection.js';
 import type { DependencyPageView } from '../../../../../application/projections/dependency/dependency-page.projection.js';
 import type { DependencyView } from '../../../../../application/projections/dependency/dependency.projection.js';
+import type { ListDependencyPage } from '../../../../../application/projections/dependency/list-dependency-page.projection.js';
 import type { TaskSummaryView } from '../../../../../application/projections/task/task-summary.projection.js';
 import { DEPENDENCY_LIMIT } from '../../../../../domain/policies/dependency/dependency-graph.policy.js';
 import { anyOf } from '../../mappers/page/any-of.mapper.js';
@@ -252,6 +253,74 @@ export class DrizzleTaskDependencyRepository implements TaskDependencyRepository
       next:
         rows.length > limit && last !== undefined
           ? { createdAt: last.edge.createdAt, id: last.edge.id }
+          : null,
+    };
+  }
+
+  /**
+   * Pages edges with two live endpoints in the requested tenant list.
+   *
+   * @param organizationId - Tenant of the authenticated caller.
+   * @param listId - List whose access was checked by the use case.
+   * @param after - Previous edge position.
+   * @param limit - Maximum number of returned edges.
+   * @returns The ordered page and its next position.
+   */
+  public async listForList(
+    organizationId: string,
+    listId: string,
+    after: PagePosition | null,
+    limit: number,
+  ): Promise<ListDependencyPage> {
+    const rows = await this.db
+      .select({
+        id: taskDependencies.id,
+        createdAt: taskDependencies.createdAt,
+        blockerPrefix: blockers.keyPrefix,
+        blockerNumber: blockers.keyNumber,
+        blockedPrefix: blocked.keyPrefix,
+        blockedNumber: blocked.keyNumber,
+      })
+      .from(blockers)
+      .innerJoin(
+        taskDependencies,
+        and(
+          eq(taskDependencies.organizationId, blockers.organizationId),
+          eq(taskDependencies.blockerTaskId, blockers.id),
+        ),
+      )
+      .innerJoin(
+        blocked,
+        and(
+          eq(blocked.organizationId, taskDependencies.organizationId),
+          eq(blocked.id, taskDependencies.blockedTaskId),
+        ),
+      )
+      .where(
+        and(
+          eq(blockers.organizationId, organizationId),
+          eq(taskDependencies.organizationId, organizationId),
+          eq(blocked.organizationId, organizationId),
+          eq(blockers.listId, listId),
+          liveTask(blockers),
+          eq(blocked.listId, listId),
+          liveTask(blocked),
+          keysetAfter(taskDependencies.createdAt, taskDependencies.id, after),
+        ),
+      )
+      .orderBy(asc(taskDependencies.createdAt), asc(taskDependencies.id))
+      .limit(limit + 1);
+    const selected = rows.slice(0, limit);
+    const last = selected.at(-1);
+    return {
+      items: selected.map((row) => ({
+        id: row.id,
+        blockerKey: `${row.blockerPrefix}-${String(row.blockerNumber)}`,
+        blockedKey: `${row.blockedPrefix}-${String(row.blockedNumber)}`,
+      })),
+      next:
+        rows.length > limit && last !== undefined
+          ? { createdAt: last.createdAt, id: last.id }
           : null,
     };
   }

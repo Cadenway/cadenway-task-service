@@ -80,6 +80,9 @@ describe('DrizzleTaskDependencyRepository', () => {
         foreign key (organization_id, blocker_task_id) references tasks on delete cascade,
         foreign key (organization_id, blocked_task_id) references tasks on delete cascade
       );
+      create index tasks_list_created_index on tasks (organization_id, list_id, created_at, id);
+      create index task_dependencies_blocker_created_index
+        on task_dependencies (organization_id, blocker_task_id, created_at, id);
       create table task_assignees (organization_id uuid, task_id uuid, user_id uuid, position integer);
       create table task_labels (organization_id uuid, task_id uuid, label_key text, name text, position integer);
       create table space_custom_fields (organization_id uuid, id uuid, space_id uuid, retired_at timestamptz);
@@ -115,7 +118,114 @@ describe('DrizzleTaskDependencyRepository', () => {
     await pool.query('delete from task_labels');
     await pool.query('delete from checklist_items');
     await pool.query('delete from tasks where id = any($1::uuid[])', [[E, F]]);
-    await pool.query('update tasks set archived_at = null');
+    await pool.query('delete from tasks where organization_id = $1', [OTHER_ORG]);
+    await pool.query(
+      'update tasks set archived_at = null, trash_entry_id = null, parent_id = null',
+    );
+    await pool.query('update tasks set list_id = $1 where id = any($2::uuid[])', [LIST, [A, B]]);
+    await pool.query('update tasks set list_id = $1 where id = any($2::uuid[])', [
+      OTHER_LIST,
+      [C, D],
+    ]);
+  });
+
+  it('pages only same-list live dependency endpoints, including subtasks, within the tenant', async () => {
+    await pool.query(
+      `insert into tasks (organization_id,id,key_prefix,key_number,space_id,list_id,parent_id,name,status,priority,created_by_type,created_by_id)
+       values ($1,$2,'CAD',5,$3,$4,$5,'Subtask','todo','moyenne','user','fixture'),
+              ($1,$6,'CAD',6,$3,$4,null,'Archived','todo','moyenne','user','fixture'),
+              ($7,$5,'EXT',1,$3,$4,null,'Other tenant','todo','moyenne','user','fixture'),
+              ($7,$8,'EXT',2,$3,$4,null,'Other tenant two','todo','moyenne','user','fixture')`,
+      [ORG, E, SPACE, LIST, A, F, OTHER_ORG, B],
+    );
+    const first = await repository.insert(ORG, A, B);
+    const second = await repository.insert(ORG, B, E);
+    await repository.insert(ORG, A, C);
+    await repository.insert(ORG, A, F);
+    await repository.insert(OTHER_ORG, A, B);
+    await pool.query(
+      'update tasks set archived_at = now() where organization_id = $1 and id = $2',
+      [ORG, F],
+    );
+    // Equal timestamps exercise the UUID tie-breaker in the keyset.
+    await pool.query('update task_dependencies set created_at = $1 where organization_id = $2', [
+      '2026-01-01T12:00:00.000Z',
+      ORG,
+    ]);
+
+    const expected = [
+      { id: first.id, blockerKey: 'CAD-1', blockedKey: 'CAD-2' },
+      { id: second.id, blockerKey: 'CAD-2', blockedKey: 'CAD-5' },
+    ].sort((a, b) => a.id.localeCompare(b.id));
+    const page = await repository.listForList(ORG, LIST, null, 1);
+    expect(page.items).toEqual(expected.slice(0, 1));
+    expect(page.next).toEqual({
+      createdAt: new Date('2026-01-01T12:00:00.000Z'),
+      id: expected[0]?.id,
+    });
+    const last = await repository.listForList(ORG, LIST, page.next, 1);
+    expect(last.items).toEqual(expected.slice(1));
+    expect(last.next).toBeNull();
+    expect((await repository.listForList(OTHER_ORG, LIST, null, 10)).items).toMatchObject([
+      { blockerKey: 'EXT-1', blockedKey: 'EXT-2' },
+    ]);
+    expect((await repository.listForList(ORG, OTHER_LIST, null, 10)).items).toEqual([]);
+
+    await pool.query('update tasks set list_id = $1 where organization_id = $2 and id = $3', [
+      OTHER_LIST,
+      ORG,
+      E,
+    ]);
+    await pool.query(
+      'update tasks set trash_entry_id = $1 where organization_id = $2 and id = $3',
+      [F, ORG, A],
+    );
+    expect((await repository.listForList(ORG, LIST, null, 10)).items).toEqual([]);
+  });
+
+  it('uses the list and blocker indexes when most tenant edges belong to another list', async () => {
+    try {
+      await pool.query(
+        `insert into tasks (organization_id,id,key_prefix,key_number,space_id,list_id,name,status,priority,created_by_type,created_by_id)
+         select $1, ('019a7002-0000-7000-8001-' || lpad(to_hex(n), 12, '0'))::uuid,
+                'VOL', n, $2, $3, 'Volume task', 'todo', 'moyenne', 'user', 'fixture'
+         from generate_series(1, 20000) n`,
+        [ORG, SPACE, OTHER_LIST],
+      );
+      await pool.query(
+        `insert into task_dependencies (organization_id, blocker_task_id, blocked_task_id)
+         select $1, ('019a7002-0000-7000-8001-' || lpad(to_hex(n), 12, '0'))::uuid,
+                    ('019a7002-0000-7000-8001-' || lpad(to_hex(n + 10000), 12, '0'))::uuid
+         from generate_series(1, 10000) n`,
+        [ORG],
+      );
+      await repository.insert(ORG, A, B);
+      await pool.query('analyze tasks');
+      await pool.query('analyze task_dependencies');
+      const plan = await pool.query<{ 'QUERY PLAN': string }>(
+        `explain (analyze, format text)
+         select d.id, d.created_at from tasks blocker
+         join task_dependencies d on d.organization_id = blocker.organization_id and d.blocker_task_id = blocker.id
+         join tasks blocked on blocked.organization_id = d.organization_id and blocked.id = d.blocked_task_id
+         where blocker.organization_id = $1 and d.organization_id = $1 and blocked.organization_id = $1
+           and blocker.list_id = $2 and blocked.list_id = $2
+           and blocker.archived_at is null and blocker.trash_entry_id is null
+           and blocked.archived_at is null and blocked.trash_entry_id is null
+         order by d.created_at, d.id limit 101`,
+        [ORG, LIST],
+      );
+      const output = plan.rows.map((row) => row['QUERY PLAN']).join('\n');
+      expect(output).toContain('tasks_list_created_index');
+      expect(output).toContain('task_dependencies_blocker_created_index');
+      expect(await repository.listForList(ORG, LIST, null, 100)).toMatchObject({
+        items: [{ blockerKey: 'CAD-1', blockedKey: 'CAD-2' }],
+        next: null,
+      });
+    } finally {
+      await pool.query("delete from tasks where organization_id = $1 and key_prefix = 'VOL'", [
+        ORG,
+      ]);
+    }
   });
 
   it('checks retained transitive edges and pages only the visible live counterparts', async () => {

@@ -56,7 +56,7 @@ export interface ReadonlyTasksStore {
   /** Dependency edge reads. */
   readonly dependencies: Pick<
     TasksStore['dependencies'],
-    'findEdge' | 'inspect' | 'get' | 'page' | 'candidates'
+    'findEdge' | 'inspect' | 'get' | 'page' | 'listForList' | 'candidates'
   >;
 
   /** Assigned task reads. */
