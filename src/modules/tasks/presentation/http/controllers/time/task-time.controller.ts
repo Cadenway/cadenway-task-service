@@ -53,7 +53,7 @@ export class TaskTimeController {
   // #endregion
 
   // #region Methods
-  /** Lists entries and totals, binding the cursor to the organization and task. */
+  /** Lists direct entries and their total alongside the sum for descendants. */
   @Get(':taskKey/time-entries')
   public async list(
     @Param() path: TaskPath,
@@ -78,6 +78,7 @@ export class TaskTimeController {
       nextCursor: toCursor(page.next, scope),
       total: page.total,
       totalMinutes: page.totalMinutes,
+      subtaskMinutes: page.subtaskMinutes,
     };
   }
 

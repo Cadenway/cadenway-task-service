@@ -745,7 +745,11 @@ changes the assignees.
   totals. Adding a log requires edit access to a live task. Deleting it additionally requires
   authorship. Logs follow the task through moves, archives and restoration without changing its
   version. Each subtask has its own log, and the tenant-scoped foreign key removes the log when a
-  task is permanently erased. The page and its task-wide totals use the same database snapshot.
+  task is permanently erased. The page and its totals use the same database snapshot. Its
+  pagination and `totalMinutes` describe the task's direct entries. `subtaskMinutes` sums the
+  currently attached descendants within the same list and organization, including archived
+  and cancelled descendants, excluding branches in the trash. Time writes keep a single record
+  on the originating task and the weekly timesheet continues to count that record once.
   A keyed creation checks current edit access and archive state before the idempotency interceptor
   can replay a stored response. A fresh write rechecks access with its transaction's locks.
 - Status durations measure the coherent suffix of durable status activity in `(occurred_at, id)`

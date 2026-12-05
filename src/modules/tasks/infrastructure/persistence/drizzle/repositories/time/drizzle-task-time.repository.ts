@@ -8,6 +8,7 @@ import type { TaskTimeRepository } from '../../../../../application/ports/outbou
 import type { StatusHistoryEntry } from '../../../../../domain/value-objects/activity/status-history-entry.value-object.js';
 import { toActivityEntry } from '../../mappers/activity/activity-entry.mapper.js';
 import { activityEntries } from '../../schemas/activity/activity-entry.schema.js';
+import { tasks } from '../../schemas/task/task.schema.js';
 import { taskTimeEntries } from '../../schemas/time/task-time-entry.schema.js';
 
 /** Transaction-bound persistence for one tenant's task time entries and status history. */
@@ -132,6 +133,43 @@ export class DrizzleTaskTimeRepository implements TaskTimeRepository {
         and(eq(taskTimeEntries.organizationId, organizationId), eq(taskTimeEntries.taskId, taskId)),
       );
     return rows[0] ?? { total: 0, totalMinutes: 0 };
+  }
+
+  /**
+   * Totals time recorded on the task's attached, untrashed descendants in the same list. A
+   * recursive UNION visits each task once even if a legacy hierarchy contains a cycle.
+   */
+  public async subtaskMinutes(
+    organizationId: string,
+    taskId: string,
+    listId: string,
+  ): Promise<number> {
+    const result = await this.db.execute<{ total: number }>(sql`
+      with recursive descendants (id) as (
+        select child.id
+        from ${tasks} as child
+        where child.organization_id = ${organizationId}::uuid
+          and child.parent_id = ${taskId}::uuid
+          and child.list_id = ${listId}::uuid
+          and child.trash_entry_id is null
+          and child.id <> ${taskId}::uuid
+        union
+        select child.id
+        from descendants
+        join ${tasks} as child
+          on child.organization_id = ${organizationId}::uuid
+          and child.parent_id = descendants.id
+          and child.list_id = ${listId}::uuid
+          and child.trash_entry_id is null
+          and child.id <> ${taskId}::uuid
+      )
+      select coalesce(sum(${taskTimeEntries.minutes}), 0)::double precision as total
+      from descendants
+      join ${taskTimeEntries}
+        on ${taskTimeEntries.organizationId} = ${organizationId}::uuid
+        and ${taskTimeEntries.taskId} = descendants.id
+    `);
+    return result.rows[0]?.total ?? 0;
   }
 
   /** Reads one wall-clock observation at the precision used by activity entries. */

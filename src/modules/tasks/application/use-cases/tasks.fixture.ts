@@ -1552,6 +1552,7 @@ const unavailableTime: TasksStore['time'] = {
   remove: dependencyFixtureMissing,
   page: dependencyFixtureMissing,
   totals: dependencyFixtureMissing,
+  subtaskMinutes: dependencyFixtureMissing,
   statusHistoryPage: dependencyFixtureMissing,
   observationTime: dependencyFixtureMissing,
 };

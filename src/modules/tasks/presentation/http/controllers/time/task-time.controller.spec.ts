@@ -73,6 +73,7 @@ describe('the task time controller', () => {
       next: { id, createdAt: entry.createdAt },
       total: 2,
       totalMinutes: 60,
+      subtaskMinutes: 90,
     });
     const controller = new TaskTimeController(
       {} as CreateTaskTimeEntry,
@@ -84,6 +85,7 @@ describe('the task time controller', () => {
     );
     const page = await asCamille(() => controller.list({ taskKey: 'CAD-482' }, { limit: 1 }));
     expect(ListTaskTimeEntriesInternalResponse.safeParse(page).success).toBe(true);
+    expect(page).toMatchObject({ total: 2, totalMinutes: 60, subtaskMinutes: 90 });
     expect(page.nextCursor).not.toBeNull();
     await expect(
       asCamille(() =>

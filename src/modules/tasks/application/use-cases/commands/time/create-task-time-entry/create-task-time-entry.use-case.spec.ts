@@ -9,6 +9,7 @@ import {
   InMemorySpaceDirectory,
   InMemoryTasks,
   NADIA,
+  SPRINT_14,
   atelierNordMembers,
   archiveFrom,
   refusalOf,
@@ -36,6 +37,7 @@ function repository() {
     remove: vi.fn().mockResolvedValue(true),
     page: vi.fn().mockResolvedValue([entry]),
     totals: vi.fn().mockResolvedValue({ total: 1, totalMinutes: 45 }),
+    subtaskMinutes: vi.fn().mockResolvedValue(135),
     statusHistoryPage: vi.fn().mockResolvedValue([]),
     observationTime: vi.fn().mockResolvedValue(entry.createdAt),
   } satisfies TaskTimeRepository;
@@ -125,11 +127,14 @@ describe('Task time operations', () => {
       next: null,
       total: 1,
       totalMinutes: 45,
+      subtaskMinutes: 135,
     });
     expect(tasks.snapshotRuns).toBe(1);
+    expect(time.subtaskMinutes).toHaveBeenCalledWith(ATELIER_NORD, CAD_482, SPRINT_14);
     expect(
       await refusalOf(list.execute({ ...actor, actorUserId: NADIA, after: null, limit: 10 })),
     ).toEqual({ reason: 'task-not-found' });
     expect(time.page).toHaveBeenCalledTimes(1);
+    expect(time.subtaskMinutes).toHaveBeenCalledTimes(1);
   });
 });

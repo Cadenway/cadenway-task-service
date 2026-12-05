@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TaskFilter } from '../../../../../application/models/query/task-filter.model.js';
 import { buildWorkload } from '../../../../../domain/policies/reporting/workload.policy.js';
 import { TaskKey } from '../../../../../domain/value-objects/task/task-key.value-object.js';
+import { DrizzleTaskTimeRepository } from '../time/drizzle-task-time.repository.js';
 import { DrizzleReportingReader } from './drizzle-reporting-reader.repository.js';
 
 const org = '01938f6e-6d1a-7c3e-9a51-2f0c4b8d7e10';
@@ -264,6 +265,131 @@ describe('DrizzleReportingReader', () => {
     const empty = await reader.timesheetPage(org, otherList, '2026-11-23', null, 10);
     expect(empty.items).toEqual([]);
     expect(empty.totalMinutes).toBe(0);
+  });
+
+  it('rolls up descendant time while counting every entry once in weekly pages', async () => {
+    if (pool === null) throw new Error('PostgreSQL is unavailable.');
+    const time = new DrizzleTaskTimeRepository(drizzle(pool));
+    const firstChild = '019a7020-0000-7000-8000-000000000001';
+    const firstEntry = '019a7021-0000-7000-8000-000000000001';
+    await pool.query(
+      `insert into tasks
+       (organization_id,id,key_prefix,key_number,space_id,list_id,parent_id,name,status,priority)
+       select $1, ('019a7020-0000-7000-8000-' || lpad(to_hex(n), 12, '0'))::uuid,
+         'TST', 1000+n, $2, $3,
+         case when n <= 10 then $4::uuid
+           else ('019a7020-0000-7000-8000-' || lpad(to_hex(1 + ((n - 11) % 10)), 12, '0'))::uuid
+         end,
+         'Subtask ' || n, 'todo', 'moyenne'
+       from generate_series(1, 240) n`,
+      [org, space, list, first],
+    );
+    try {
+      await pool.query(
+        `insert into task_time_entries (organization_id,id,task_id,author_user_id,minutes,work_date)
+         select $1, ('019a7021-0000-7000-8000-' || lpad(to_hex(n), 12, '0'))::uuid,
+           ('019a7020-0000-7000-8000-' || lpad(to_hex(n), 12, '0'))::uuid,
+           case when n % 2 = 0 then $2::uuid else $3::uuid end, 1, '2026-11-23'
+         from generate_series(1, 240) n`,
+        [org, user, secondUser],
+      );
+      await pool.query(
+        `insert into tasks
+         (organization_id,id,key_prefix,key_number,space_id,list_id,parent_id,name,status,priority)
+         values ($1,$2,'OTH',1001,$3,$4,$5,'Other tenant subtask','todo','moyenne')`,
+        [otherOrg, firstChild, space, list, first],
+      );
+      await pool.query(
+        `insert into task_time_entries (organization_id,id,task_id,author_user_id,minutes,work_date)
+         values ($1,$2,$3,$4,999,'2026-11-23')`,
+        [otherOrg, firstEntry, firstChild, user],
+      );
+      expect(await time.subtaskMinutes(org, first, list)).toBe(240);
+      expect((await time.totals(org, first)).totalMinutes).toBe(30);
+      expect(await time.subtaskMinutes(otherOrg, first, list)).toBe(999);
+      expect(await time.subtaskMinutes(org, first, otherList)).toBe(0);
+
+      let next: Awaited<ReturnType<DrizzleReportingReader['timesheetPage']>>['next'] = null;
+      let items = 0;
+      let pages = 0;
+      do {
+        const page = await reader.timesheetPage(org, list, '2026-11-23', next, 100);
+        expect(page.totalMinutes).toBe(315);
+        expect(page.days[0]?.totalMinutes).toBe(270);
+        items += page.items.length;
+        pages += 1;
+        next = page.next;
+      } while (next !== null);
+      expect(items).toBe(242);
+      expect(pages).toBe(3);
+
+      await pool.query('delete from task_time_entries where organization_id = $1 and id = $2', [
+        org,
+        firstEntry,
+      ]);
+      expect(await time.subtaskMinutes(org, first, list)).toBe(239);
+      await pool.query(
+        `insert into task_time_entries (organization_id,id,task_id,author_user_id,minutes,work_date)
+         values ($1,$2,$3,$4,1,'2026-11-23')`,
+        [org, firstEntry, firstChild, secondUser],
+      );
+      await pool.query('update tasks set parent_id = null where organization_id = $1 and id = $2', [
+        org,
+        firstChild,
+      ]);
+      expect(await time.subtaskMinutes(org, first, list)).toBe(216);
+      await pool.query('update tasks set parent_id = $3 where organization_id = $1 and id = $2', [
+        org,
+        firstChild,
+        first,
+      ]);
+      await pool.query('update tasks set list_id = $3 where organization_id = $1 and id = $2', [
+        org,
+        firstChild,
+        otherList,
+      ]);
+      expect(await time.subtaskMinutes(org, first, list)).toBe(216);
+      await pool.query('update tasks set list_id = $3 where organization_id = $1 and id = $2', [
+        org,
+        firstChild,
+        list,
+      ]);
+      await pool.query(
+        'update tasks set archived_at = now(), status = $3 where organization_id = $1 and id = $2',
+        [org, firstChild, 'cancelled'],
+      );
+      expect(await time.subtaskMinutes(org, first, list)).toBe(240);
+      expect((await reader.timesheetPage(org, list, '2026-11-23', null, 100)).totalMinutes).toBe(
+        314,
+      );
+      await pool.query(
+        'update tasks set archived_at = null, trash_entry_id = $3 where organization_id = $1 and id = $2',
+        [org, firstChild, '019a7022-0000-7000-8000-000000000001'],
+      );
+      expect(await time.subtaskMinutes(org, first, list)).toBe(216);
+      await pool.query(
+        'update tasks set trash_entry_id = null where organization_id = $1 and id = $2',
+        [org, firstChild],
+      );
+      expect(await time.subtaskMinutes(org, first, list)).toBe(240);
+    } finally {
+      await pool.query('delete from task_time_entries where organization_id = $1 and id = $2', [
+        otherOrg,
+        firstEntry,
+      ]);
+      await pool.query('delete from tasks where organization_id = $1 and id = $2', [
+        otherOrg,
+        firstChild,
+      ]);
+      await pool.query(
+        `delete from task_time_entries where organization_id = $1 and task_id in
+         (select id from tasks where organization_id = $1 and key_prefix = 'TST')`,
+        [org],
+      );
+      await pool.query(`delete from tasks where organization_id = $1 and key_prefix = 'TST'`, [
+        org,
+      ]);
+    }
   });
 
   it('pages dashboard tasks and completion facts over visible lists only', async () => {
