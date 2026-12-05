@@ -410,7 +410,7 @@ describe('reports with PostgreSQL and NATS', () => {
              insert into tasks
                (organization_id, key_prefix, key_number, space_id, list_id, name, status,
                 priority, estimate_minutes, created_by_type, created_by_id)
-             select $1::uuid, 'CAD', 10000 + n, $2, $3, 'Timesheet task ' || n, 'todo',
+             select $1::uuid, 'CAD', 100000 + n, $2, $3, 'Timesheet task ' || n, 'todo',
                'moyenne', case when n <= 120 then 90 end, 'user', $4
              from generate_series(1, 240) as n
              returning id, key_number
@@ -419,7 +419,7 @@ describe('reports with PostgreSQL and NATS', () => {
              (organization_id, task_id, author_user_id, minutes, work_date)
            select $1, id, $4::text::uuid, 60, $6::date from seeded_tasks
            union all
-           select $1, id, $5::uuid, 60, $6::date from seeded_tasks where key_number <= 10040`,
+           select $1, id, $5::uuid, 60, $6::date from seeded_tasks where key_number <= 100040`,
           [organizationId, spaceId, volumeListId, camille, hugo, weekStart],
         );
         await connection.query('commit');
@@ -453,7 +453,7 @@ describe('reports with PostgreSQL and NATS', () => {
         for (const row of page.items) {
           const number = Number(row.taskKey.split('-').at(-1));
           expect(row).toMatchObject({
-            estimateMinutes: number <= 10120 ? 90 : null,
+            estimateMinutes: number <= 100120 ? 90 : null,
             totalMinutes: 60,
           });
           estimates.set(row.taskKey, row.estimateMinutes ?? null);
