@@ -9,6 +9,7 @@ import { CreateTaskDependency } from '../../../../application/use-cases/commands
 import { DeleteTaskDependency } from '../../../../application/use-cases/commands/dependency/delete-task-dependency/delete-task-dependency.use-case.js';
 import { GetTaskDependency } from '../../../../application/use-cases/queries/dependency/get-task-dependency/get-task-dependency.use-case.js';
 import { ListDependencyCandidates } from '../../../../application/use-cases/queries/dependency/list-dependency-candidates/list-dependency-candidates.use-case.js';
+import { ListListDependencies } from '../../../../application/use-cases/queries/dependency/list-list-dependencies/list-list-dependencies.use-case.js';
 import { ListTaskDependencies } from '../../../../application/use-cases/queries/dependency/list-task-dependencies/list-task-dependencies.use-case.js';
 import { MEMBER_DIRECTORY } from '../../../tokens/membership/member-directory.token.js';
 import { SPACE_DIRECTORY } from '../../../tokens/space/space-directory.token.js';
@@ -47,6 +48,15 @@ export const taskDependencyProviders: readonly FactoryProvider[] = [
     provide: GetTaskDependency,
     inject: [TaskDependencyReads],
     useFactory: (reads: TaskDependencyReads): GetTaskDependency => new GetTaskDependency(reads),
+  },
+  {
+    provide: ListListDependencies,
+    inject: [TASKS_UNIT_OF_WORK, MEMBER_DIRECTORY, SPACE_DIRECTORY],
+    useFactory: (
+      work: TasksUnitOfWork,
+      members: MemberDirectory,
+      spaces: SpaceDirectory,
+    ): ListListDependencies => new ListListDependencies(work, members, spaces),
   },
   {
     provide: ListTaskDependencies,

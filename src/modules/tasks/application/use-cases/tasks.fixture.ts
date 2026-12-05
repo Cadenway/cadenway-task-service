@@ -1520,6 +1520,7 @@ function dependencyFixtureMissing(): never {
 
 /** Fixtures of unrelated task operations do not use the graph. */
 const unavailableDependencies: TasksStore['dependencies'] = {
+  listForList: dependencyFixtureMissing,
   lockGraph: dependencyFixtureMissing,
   findEdge: dependencyFixtureMissing,
   inspect: dependencyFixtureMissing,
