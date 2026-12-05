@@ -6,7 +6,12 @@ import { buildTimesheet, TimesheetAccumulator } from './timesheet.policy.js';
 
 const camille = '01000000-0000-4000-8000-000000000001';
 const formerMember = '01000000-0000-4000-8000-000000000002';
-const task = { key: TaskKey.parse('CAD-10'), name: 'Préparer Sprint 14', status: 'todo' as const };
+const task = {
+  key: TaskKey.parse('CAD-10'),
+  name: 'Préparer Sprint 14',
+  status: 'todo' as const,
+  estimateMinutes: 90,
+};
 
 describe('buildTimesheet', () => {
   it('sums work dates within Monday through Sunday and sorts by author and natural task key', () => {
@@ -88,6 +93,7 @@ describe('TimesheetAccumulator', () => {
       taskKey: 'CAD-10',
       name: task.name,
       status: task.status,
+      estimateMinutes: 90,
       minutesByDay: [25, 0, 0, 0, 0, 0, 35],
       totalMinutes: 60,
     });

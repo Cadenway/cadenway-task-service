@@ -174,18 +174,20 @@ export class DrizzleReportingReader implements ReportingReader {
       keyNumber: number;
       name: string;
       status: string;
+      estimateMinutes: number | null;
       authorUserId: string;
       minutesByDay: number[];
       totalMinutes: number;
     }>(sql`
       select ${tasks.keyPrefix} as "keyPrefix", ${tasks.keyNumber} as "keyNumber",
         ${tasks.name} as "name", ${tasks.status} as "status",
+        ${tasks.estimateMinutes} as "estimateMinutes",
         ${taskTimeEntries.authorUserId} as "authorUserId",
         array[${dailyMinutes}] as "minutesByDay",
         sum(${taskTimeEntries.minutes})::double precision as "totalMinutes"
       ${scoped}${timesheetAfter(position)}
       group by ${taskTimeEntries.authorUserId}, ${tasks.keyPrefix}, ${tasks.keyNumber},
-        ${tasks.name}, ${tasks.status}
+        ${tasks.name}, ${tasks.status}, ${tasks.estimateMinutes}
       order by ${taskTimeEntries.authorUserId}, ${tasks.keyPrefix} collate "C", ${tasks.keyNumber}
       limit ${limit + 1}`);
     const items = grouped.rows.slice(0, limit).map((row) => {
@@ -195,6 +197,7 @@ export class DrizzleReportingReader implements ReportingReader {
         taskKey,
         name: row.name,
         status: toStatusKey(row.status, `task ${taskKey}`),
+        estimateMinutes: row.estimateMinutes,
         minutesByDay: row.minutesByDay,
         totalMinutes: row.totalMinutes,
       };

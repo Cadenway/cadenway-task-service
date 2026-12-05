@@ -4,7 +4,7 @@ import type { StatusKey } from '../../value-objects/task/status-key.value-object
 import type { TaskState } from '../../value-objects/task/task-state.value-object.js';
 import type { TimeEntryDetails } from '../../value-objects/time/time-entry-details.value-object.js';
 
-type TimesheetTask = Pick<TaskState, 'key' | 'name' | 'status'>;
+type TimesheetTask = Pick<TaskState, 'key' | 'name' | 'status' | 'estimateMinutes'>;
 
 interface TimesheetEntry extends Pick<TimeEntryDetails, 'workDate' | 'minutes'> {
   // #region Properties
@@ -38,6 +38,7 @@ export interface Timesheet {
     readonly taskKey: string;
     readonly name: string;
     readonly status: StatusKey;
+    readonly estimateMinutes: number | null;
     readonly minutesByDay: readonly number[];
     readonly totalMinutes: number;
   }[];
@@ -105,6 +106,7 @@ export class TimesheetAccumulator {
           taskKey: task.key.format(),
           name: task.name,
           status: task.status,
+          estimateMinutes: task.estimateMinutes,
           minutesByDay: [...minutesByDay],
           totalMinutes,
         });

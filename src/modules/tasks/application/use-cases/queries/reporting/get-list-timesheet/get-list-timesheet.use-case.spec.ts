@@ -10,7 +10,12 @@ import { GetListTimesheet } from './get-list-timesheet.use-case.js';
 
 describe('GetListTimesheet', () => {
   it('keeps full-week totals when entries are on a later page', async () => {
-    const task = { key: TaskKey.parse('CAD-2'), name: 'Work', status: 'todo' as const };
+    const task = {
+      key: TaskKey.parse('CAD-2'),
+      name: 'Work',
+      status: 'todo' as const,
+      estimateMinutes: null,
+    };
     const weekly = buildTimesheet('2026-11-02', [
       { task, authorUserId: 'a', workDate: '2026-11-02', minutes: 30 },
       { task, authorUserId: 'b', workDate: '2026-11-03', minutes: 45 },
