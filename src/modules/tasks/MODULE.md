@@ -385,8 +385,9 @@ An unavailable authority or a projection mismatch returns `503 task.visibility-u
 The P3c-2 reporting contract uses a verified API gateway user and organization. The list reads
 serve sprint reports, workload, timesheets and CSV rows. The team dashboard spans the caller's
 visible live lists. The timesheet reader groups work dates in PostgreSQL and returns the full-week
-daily totals and one author/task page in the same snapshot. CSV rows carry encoded cells and
-assignee IDs for the gateway to resolve.
+daily totals and one author/task page in the same snapshot. Each row carries the current estimate
+from the joined task, shared by every author of that task. CSV rows carry encoded cells and assignee
+IDs for the gateway to resolve.
 The export checks list visibility, the active sort and the 10,000-row cap before sending headers.
 It orders task IDs once and reads at most 250 selected tasks at a time in the same tenant snapshot.
 The HTTP response writes legacy JSON incrementally, or UTF-8 NDJSON when the gateway explicitly

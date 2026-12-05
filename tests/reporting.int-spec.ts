@@ -388,8 +388,84 @@ describe('reports with PostgreSQL and NATS', () => {
       expect(timesheet.status, timesheet.text).toBe(200);
       expect(GetListTimesheetInternalResponse.parse(timesheet.body as unknown)).toMatchObject({
         totalMinutes: 90,
-        items: [expect.objectContaining({ taskKey: sprintKey, totalMinutes: 90 })],
+        items: [
+          expect.objectContaining({ taskKey: sprintKey, estimateMinutes: 120, totalMinutes: 90 }),
+        ],
       });
+    });
+
+    it('serves 240 distinct task estimates in three weekly pages, including shared tasks', async () => {
+      const created = await send('post', `/internal/v1/spaces/${spaceId}/lists`, {
+        body: { name: 'Timesheet volume fixture' },
+      });
+      expect(created.status, created.text).toBe(201);
+      const volumeListId = CreateListInternalResponse.parse(created.body as unknown).id;
+      if (db === undefined) throw new Error('PostgreSQL is unavailable.');
+      const connection = await db.connect();
+      try {
+        await connection.query('begin');
+        await connection.query("select set_config('app.system_access', 'on', true)");
+        await connection.query(
+          `with seeded_tasks as (
+             insert into tasks
+               (organization_id, key_prefix, key_number, space_id, list_id, name, status,
+                priority, estimate_minutes, created_by_type, created_by_id)
+             select $1::uuid, 'CAD', 10000 + n, $2, $3, 'Timesheet task ' || n, 'todo',
+               'moyenne', case when n <= 120 then 90 end, 'user', $4
+             from generate_series(1, 240) as n
+             returning id, key_number
+           )
+           insert into task_time_entries
+             (organization_id, task_id, author_user_id, minutes, work_date)
+           select $1, id, $4::text::uuid, 60, $6::date from seeded_tasks
+           union all
+           select $1, id, $5::uuid, 60, $6::date from seeded_tasks where key_number <= 10040`,
+          [organizationId, spaceId, volumeListId, camille, hugo, weekStart],
+        );
+        await connection.query('commit');
+      } catch (error: unknown) {
+        await connection.query('rollback');
+        throw error;
+      } finally {
+        connection.release();
+      }
+
+      const estimates = new Map<string, number | null>();
+      const pageSizes: number[] = [];
+      let cursor: string | null = null;
+      for (let index = 0; index < 3; index += 1) {
+        const query = new URLSearchParams({ weekStart, limit: '100' });
+        if (cursor !== null) query.set('cursor', cursor);
+        const response = await send('get', `/internal/v1/lists/${volumeListId}/timesheet?${query}`);
+        expect(response.status, response.text).toBe(200);
+        const page = GetListTimesheetInternalResponse.parse(response.body as unknown);
+        expect(page.totalMinutes).toBe(280 * 60);
+        expect(page.days.map(({ totalMinutes }) => totalMinutes)).toEqual([
+          280 * 60,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+        ]);
+        pageSizes.push(page.items.length);
+        for (const row of page.items) {
+          const number = Number(row.taskKey.split('-').at(-1));
+          expect(row).toMatchObject({
+            estimateMinutes: number <= 10120 ? 90 : null,
+            totalMinutes: 60,
+          });
+          estimates.set(row.taskKey, row.estimateMinutes ?? null);
+        }
+        cursor = page.nextCursor;
+      }
+      expect(pageSizes).toEqual([100, 100, 80]);
+      expect(cursor).toBeNull();
+      expect(estimates.size).toBe(240);
+      expect([...estimates.values()].reduce<number>((sum, value) => sum + (value ?? 0), 0)).toBe(
+        180 * 60,
+      );
     });
 
     it('quotes formula-like task names and filters out unrelated rows before export', async () => {
