@@ -42,6 +42,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
 import { AppModule } from '../src/app.module.js';
+import { LOOK_ICONS } from '../src/modules/spaces/domain/value-objects/look/look-icon.value-object.js';
 import { appConfigSchema } from '../src/config/app-config.js';
 import { mirrorCurrentMembership } from './support/current-membership.fixture.js';
 import { PurgeMemberFavorites } from '../src/modules/favorites/public/purge/purge-member-favorites.js';
@@ -2702,5 +2703,103 @@ describe('spaces and lists', () => {
         version: 2,
       });
     }, 240_000);
+  });
+
+  describe('an icon this release does not know survives the writes that do not change it', () => {
+    const unknownIcon = 'sailboat';
+    const iconValues = LOOK_ICONS.map((icon) => `'${icon}'`).join(', ');
+
+    /**
+     * Simulates the schema of a later release, which widened both icon checks past this release's
+     * keys, and runs the work; the checks of this release come back whatever the work does.
+     *
+     * @param work - Work that runs against the widened checks.
+     */
+    async function withLaterReleaseChecks(work: () => Promise<void>): Promise<void> {
+      for (const table of ['spaces', 'lists']) {
+        await migrator.query(`alter table ${table} drop constraint ${table}_icon_check`);
+      }
+      try {
+        await work();
+      } finally {
+        for (const table of ['spaces', 'lists']) {
+          await asSystem(`update ${table} set icon = null where icon = $1`, [unknownIcon]);
+          await migrator.query(
+            `alter table ${table} add constraint ${table}_icon_check check (icon is null or icon in (${iconValues})) not valid`,
+          );
+        }
+      }
+    }
+
+    /**
+     * Reads the icon column of a space or a list as stored.
+     *
+     * @param table - The table.
+     * @param id - The id of the row.
+     * @returns The stored icon.
+     */
+    async function storedIcon(table: 'spaces' | 'lists', id: string): Promise<string | null> {
+      const rows = await asSystem<{ readonly icon: string | null }>(
+        `select icon from ${table} where organization_id = $1 and id = $2`,
+        [atelierNordId, id],
+      );
+      return rows[0]?.icon ?? null;
+    }
+
+    it('reads the key as no icon, keeps it through a rename and an archive, and replaces it only when the icon changes', async () => {
+      const { space, firstList } = await createSpace(camille, { name: 'Voilier', prefix: 'VOY' });
+      const secondResponse = await send('post', `/internal/v1/spaces/${space.id}/lists`, camille, {
+        body: { name: 'Régates' },
+      });
+      expect(secondResponse.status).toBe(201);
+      const second = conforms(CreateListInternalResponse, bodyOf(secondResponse));
+
+      await withLaterReleaseChecks(async () => {
+        await asSystem('update spaces set icon = $2 where organization_id = $1 and id = $3', [
+          atelierNordId,
+          unknownIcon,
+          space.id,
+        ]);
+        await asSystem(
+          'update lists set icon = $2 where organization_id = $1 and id = any($3::uuid[])',
+          [atelierNordId, unknownIcon, [firstList.id, second.id]],
+        );
+
+        expect((await readSpace(camille, space.id)).icon).toBeNull();
+        const read = await send('get', `/internal/v1/lists/${firstList.id}`, camille);
+        expect(read.status).toBe(200);
+        expect(conforms(GetListInternalResponse, bodyOf(read)).icon).toBeNull();
+
+        expect(await patchSpace(camille, space.id, { name: 'Voiliers' })).toMatchObject({
+          name: 'Voiliers',
+          icon: null,
+        });
+        const renamed = await send('patch', `/internal/v1/lists/${firstList.id}`, camille, {
+          body: { name: 'Ponton' },
+        });
+        expect(renamed.status).toBe(200);
+        const archived = await send('post', `/internal/v1/lists/${second.id}/archive`, camille, {
+          body: {},
+        });
+        expect(archived.status).toBe(200);
+
+        expect(await storedIcon('spaces', space.id)).toBe(unknownIcon);
+        expect(await storedIcon('lists', firstList.id)).toBe(unknownIcon);
+        expect(await storedIcon('lists', second.id)).toBe(unknownIcon);
+
+        expect(await patchSpace(camille, space.id, { icon: 'buildings' })).toMatchObject({
+          icon: 'buildings',
+        });
+        const changed = await send('patch', `/internal/v1/lists/${firstList.id}`, camille, {
+          body: { icon: 'clipboard' },
+        });
+        expect(changed.status).toBe(200);
+        expect(await storedIcon('spaces', space.id)).toBe('buildings');
+        expect(await storedIcon('lists', firstList.id)).toBe('clipboard');
+
+        expect(await patchSpace(camille, space.id, { icon: null })).toMatchObject({ icon: null });
+        expect(await storedIcon('spaces', space.id)).toBeNull();
+      });
+    });
   });
 });

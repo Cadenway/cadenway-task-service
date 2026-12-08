@@ -241,8 +241,8 @@ the application role. The measured cost, the timeouts and the rollback are in th
   rule of P3a for every list created before the switch existed.
 - The `spaces` and `lists` icon checks accept the keys of the published `LookIcon` contract.
   `null` uses the caller's default appearance. The checks only widen: a stored key this release
-  does not know reads as `null` (default appearance), and a write of that space or list stores
-  `null` in its place. The release before `0031` fails on such a key, so the first release with
+  does not know reads as `null` (default appearance), and the writes of that space or list keep
+  the stored key until the caller chooses an icon (`storedLookIcon`). The release before `0031` fails on such a key, so the first release with
   `0031` is the rollback floor once new keys are written (`docs/development.md`, "Appearance icon
   rollout").
 - `space_grants` and `list_grants`: `role` (CHECK `edit`, `comment`, `view`), `created_at` (when

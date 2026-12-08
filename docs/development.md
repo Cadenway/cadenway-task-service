@@ -278,7 +278,9 @@ the floor, or stop the gateway from sending new keys and set the icon of those s
 back to a previous key or `null` (through the API, not by hand in the database) before rolling
 back. Releases from the one that reads an unknown key as `null` (`toLookIcon`) onwards are
 rollback targets for any later widening of the checks: they show the default icon for an unknown
-key, and a write of that space or list stores `null` in its place.
+key and keep the stored key through every write that does not change the icon (`storedLookIcon`);
+only choosing an icon replaces it. Clearing the icon of such a space or list is a no-op, since the
+caller already sees none.
 
 ### Calling the service locally
 

@@ -40,6 +40,7 @@ import {
   visibleListCondition,
 } from '../../mappers/list/visible-list.mapper.js';
 import type { VisibleListRow } from '../../mappers/list/visible-list.mapper.js';
+import { storedLookIcon } from '../../mappers/look/look.mapper.js';
 import { keysetAfter } from '../../mappers/page/keyset-after.mapper.js';
 import { spacePositionInSidebar } from '../../mappers/space/space-position.mapper.js';
 import {
@@ -333,7 +334,7 @@ export class DrizzleTaskListRepository implements TaskListRepository {
       .update(taskLists)
       .set({
         name,
-        icon,
+        icon: storedLookIcon(taskLists.icon, icon),
         color,
         sprintStartDate: sprint?.startDate ?? null,
         sprintEndDate: sprint?.endDate ?? null,
