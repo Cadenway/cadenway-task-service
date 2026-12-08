@@ -1,4 +1,5 @@
 import type { ListActor } from './list-actor.value-object.js';
+import type { StoredLookIcon } from '../look/stored-look-icon.value-object.js';
 import type { TaskListDraft } from './task-list-draft.value-object.js';
 
 /**
@@ -9,8 +10,20 @@ import type { TaskListDraft } from './task-list-draft.value-object.js';
  * draft, what PostgreSQL assigned, its archive ("Lists" of `openapi/public/archives.yaml`), its
  * tombstone ("Deletion" of `openapi/public/lists.yaml`) and the version that orders its changes.
  */
-export interface TaskListState extends TaskListDraft {
+export interface TaskListState extends Omit<TaskListDraft, 'icon'> {
   // #region Properties
+  /**
+   * Property icon
+   *
+   * @description
+   * Icon of the list: a LookIcon, or the raw key of a later release (StoredLookIcon), or 
+ull.
+   *
+   * @type {StoredLookIcon | null}
+   * @readonly
+   */
+  readonly icon: StoredLookIcon | null;
+
   /**
    * Property id
    *

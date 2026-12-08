@@ -20,6 +20,7 @@ import {
   spaceState,
 } from '../../spaces.fixture.js';
 import type { ListActor } from '../../value-objects/list/list-actor.value-object.js';
+import type { LookIcon } from '../../value-objects/look/look-icon.value-object.js';
 import type { NewSpace } from '../../value-objects/space/new-space.value-object.js';
 import type { SpaceDraft } from '../../value-objects/space/space-draft.value-object.js';
 import type { SpaceState } from '../../value-objects/space/space-state.value-object.js';
@@ -297,12 +298,34 @@ describe('Space.update: a merge patch changes what it names and nothing else', (
     );
   });
 
+  it('restores an icon of a later release as it is and keeps it through a change that leaves the icon alone', () => {
+    const stored: Space = produit({ icon: 'sailboat' });
+
+    const { space, changed }: SpaceUpdate = stored.update({ name: 'Plateforme' }, HUGO_VIEWER);
+
+    expect(stored.snapshot.icon).toBe('sailboat');
+    expect(changed).toEqual(['name']);
+    expect(space.snapshot.icon).toBe('sailboat');
+  });
+
+  it('clears an icon of a later release with an explicit null and replaces it with an icon of the set', () => {
+    const stored: Space = produit({ icon: 'sailboat' });
+
+    const cleared: SpaceUpdate = stored.update({ icon: null }, HUGO_VIEWER);
+    const replaced: SpaceUpdate = stored.update({ icon: 'buildings' }, HUGO_VIEWER);
+
+    expect(cleared.changed).toEqual(['icon']);
+    expect(cleared.space.snapshot.icon).toBeNull();
+    expect(replaced.changed).toEqual(['icon']);
+    expect(replaced.space.snapshot.icon).toBe('buildings');
+  });
+
   it('refuses a prefix that is not 2 to 5 uppercase letters', () => {
     expect(() => produit().update({ prefix: 'produit' }, HUGO_VIEWER)).toThrow(InvalidSpaceError);
   });
 
   it('refuses an icon or a color the contract does not list', () => {
-    expect(() => produit().update({ icon: 'sailboat' as SpaceState['icon'] }, HUGO_VIEWER)).toThrow(
+    expect(() => produit().update({ icon: 'sailboat' as LookIcon }, HUGO_VIEWER)).toThrow(
       InvalidSpaceError,
     );
     expect(() =>

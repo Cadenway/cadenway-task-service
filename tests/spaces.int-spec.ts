@@ -2705,7 +2705,7 @@ describe('spaces and lists', () => {
     }, 240_000);
   });
 
-  describe('an icon this release does not know survives the writes that do not change it', () => {
+  describe('an icon this release does not know is kept, served and published as stored', () => {
     const unknownIcon = 'sailboat';
     const iconValues = LOOK_ICONS.map((icon) => `'${icon}'`).join(', ');
 
@@ -2746,7 +2746,45 @@ describe('spaces and lists', () => {
       return rows[0]?.icon ?? null;
     }
 
-    it('reads the key as no icon, keeps it through a rename and an archive, and replaces it only when the icon changes', async () => {
+    /**
+     * Sets the icon of a space and of lists as a later release would have stored it.
+     *
+     * @param spaceId - The space.
+     * @param listIds - The lists.
+     */
+    async function storeUnknownIcon(spaceId: string, listIds: readonly string[]): Promise<void> {
+      await asSystem('update spaces set icon = $2 where organization_id = $1 and id = $3', [
+        atelierNordId,
+        unknownIcon,
+        spaceId,
+      ]);
+      await asSystem(
+        'update lists set icon = $2 where organization_id = $1 and id = any($3::uuid[])',
+        [atelierNordId, unknownIcon, [...listIds]],
+      );
+    }
+
+    /**
+     * Lists the icons the events of a resource published after the first N ones.
+     *
+     * @param member - Whether the id is the `spaceId` or the `listId` of the payloads.
+     * @param id - The id.
+     * @param from - How many events to skip.
+     * @returns The distinct icons of the events that carry one, in first-seen order.
+     */
+    async function publishedIcons(
+      member: 'spaceId' | 'listId',
+      id: string,
+      from: number,
+    ): Promise<(string | null)[]> {
+      const icons = (await outboxOf(member, id))
+        .slice(from)
+        .map((event) => (event.payload as { readonly icon?: string | null }).icon)
+        .filter((icon): icon is string | null => icon !== undefined);
+      return [...new Set(icons)];
+    }
+
+    it('serves the stored key, keeps it through a rename and an archive, and publishes it', async () => {
       const { space, firstList } = await createSpace(camille, { name: 'Voilier', prefix: 'VOY' });
       const secondResponse = await send('post', `/internal/v1/spaces/${space.id}/lists`, camille, {
         body: { name: 'Régates' },
@@ -2755,29 +2793,27 @@ describe('spaces and lists', () => {
       const second = conforms(CreateListInternalResponse, bodyOf(secondResponse));
 
       await withLaterReleaseChecks(async () => {
-        await asSystem('update spaces set icon = $2 where organization_id = $1 and id = $3', [
-          atelierNordId,
-          unknownIcon,
-          space.id,
-        ]);
-        await asSystem(
-          'update lists set icon = $2 where organization_id = $1 and id = any($3::uuid[])',
-          [atelierNordId, unknownIcon, [firstList.id, second.id]],
-        );
+        await storeUnknownIcon(space.id, [firstList.id, second.id]);
+        const spaceEvents = (await outboxOf('spaceId', space.id)).length;
+        const firstEvents = (await outboxOf('listId', firstList.id)).length;
+        const secondEvents = (await outboxOf('listId', second.id)).length;
 
-        expect((await readSpace(camille, space.id)).icon).toBeNull();
+        // The contract types the icon of a response as an open string: a client shows an unknown
+        // key as none, so the service serves the stored key.
+        expect((await readSpace(camille, space.id)).icon).toBe(unknownIcon);
         const read = await send('get', `/internal/v1/lists/${firstList.id}`, camille);
         expect(read.status).toBe(200);
-        expect(conforms(GetListInternalResponse, bodyOf(read)).icon).toBeNull();
+        expect(conforms(GetListInternalResponse, bodyOf(read)).icon).toBe(unknownIcon);
 
         expect(await patchSpace(camille, space.id, { name: 'Voiliers' })).toMatchObject({
           name: 'Voiliers',
-          icon: null,
+          icon: unknownIcon,
         });
         const renamed = await send('patch', `/internal/v1/lists/${firstList.id}`, camille, {
           body: { name: 'Ponton' },
         });
         expect(renamed.status).toBe(200);
+        expect(conforms(GetListInternalResponse, bodyOf(renamed)).icon).toBe(unknownIcon);
         const archived = await send('post', `/internal/v1/lists/${second.id}/archive`, camille, {
           body: {},
         });
@@ -2786,19 +2822,41 @@ describe('spaces and lists', () => {
         expect(await storedIcon('spaces', space.id)).toBe(unknownIcon);
         expect(await storedIcon('lists', firstList.id)).toBe(unknownIcon);
         expect(await storedIcon('lists', second.id)).toBe(unknownIcon);
+        // The events carry the whole resource, so they carry the stored key, never a null.
+        expect(await publishedIcons('spaceId', space.id, spaceEvents)).toEqual([unknownIcon]);
+        expect(await publishedIcons('listId', firstList.id, firstEvents)).toEqual([unknownIcon]);
+        expect(await publishedIcons('listId', second.id, secondEvents)).toEqual([unknownIcon]);
+      });
+    });
 
+    it('replaces the stored key with an icon of the set and clears it with an explicit null', async () => {
+      const { space, firstList } = await createSpace(camille, { name: 'Dériveur', prefix: 'VOZ' });
+
+      await withLaterReleaseChecks(async () => {
+        await storeUnknownIcon(space.id, [firstList.id]);
         expect(await patchSpace(camille, space.id, { icon: 'buildings' })).toMatchObject({
           icon: 'buildings',
         });
-        const changed = await send('patch', `/internal/v1/lists/${firstList.id}`, camille, {
+        const replaced = await send('patch', `/internal/v1/lists/${firstList.id}`, camille, {
           body: { icon: 'clipboard' },
         });
-        expect(changed.status).toBe(200);
+        expect(replaced.status).toBe(200);
         expect(await storedIcon('spaces', space.id)).toBe('buildings');
         expect(await storedIcon('lists', firstList.id)).toBe('clipboard');
 
+        await storeUnknownIcon(space.id, [firstList.id]);
+        const spaceEvents = (await outboxOf('spaceId', space.id)).length;
+        const listEvents = (await outboxOf('listId', firstList.id)).length;
         expect(await patchSpace(camille, space.id, { icon: null })).toMatchObject({ icon: null });
+        const cleared = await send('patch', `/internal/v1/lists/${firstList.id}`, camille, {
+          body: { icon: null },
+        });
+        expect(cleared.status).toBe(200);
+        expect(conforms(GetListInternalResponse, bodyOf(cleared)).icon).toBeNull();
         expect(await storedIcon('spaces', space.id)).toBeNull();
+        expect(await storedIcon('lists', firstList.id)).toBeNull();
+        expect(await publishedIcons('spaceId', space.id, spaceEvents)).toEqual([null]);
+        expect(await publishedIcons('listId', firstList.id, listEvents)).toEqual([null]);
       });
     });
   });

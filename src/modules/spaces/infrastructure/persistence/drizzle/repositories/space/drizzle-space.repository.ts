@@ -8,7 +8,6 @@ import type { SpaceRepository } from '../../../../../application/ports/outbound/
 import type { Space } from '../../../../../domain/aggregates/space/space.aggregate.js';
 import type { Viewer } from '../../../../../domain/value-objects/member/viewer.value-object.js';
 import type { SpaceDraft } from '../../../../../domain/value-objects/space/space-draft.value-object.js';
-import { storedLookIcon } from '../../mappers/look/look.mapper.js';
 import { toSpace } from '../../mappers/space/space.mapper.js';
 import type { SpaceRow } from '../../mappers/space/space.mapper.js';
 import { keysetAfter } from '../../mappers/page/keyset-after.mapper.js';
@@ -173,7 +172,7 @@ export class DrizzleSpaceRepository implements SpaceRepository {
         name,
         prefix,
         description,
-        icon: storedLookIcon(spaces.icon, icon),
+        icon,
         color,
         visibility,
         ownerUserId,

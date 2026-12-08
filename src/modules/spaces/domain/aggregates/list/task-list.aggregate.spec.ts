@@ -110,6 +110,28 @@ describe('TaskList.create: the name is trimmed and has 1 to 80 characters', () =
     );
   });
 
+  it('restores an icon of a later release as it is and keeps it through a change that leaves the icon alone', () => {
+    const stored: TaskList = backlog({ icon: 'sailboat' });
+
+    const { list, changed }: TaskListUpdate = stored.update({ name: 'Icebox' });
+
+    expect(stored.snapshot.icon).toBe('sailboat');
+    expect(changed).toEqual(['name']);
+    expect(list.snapshot.icon).toBe('sailboat');
+  });
+
+  it('clears an icon of a later release with an explicit null and replaces it with an icon of the set', () => {
+    const stored: TaskList = backlog({ icon: 'sailboat' });
+
+    const cleared: TaskListUpdate = stored.update({ icon: null });
+    const replaced: TaskListUpdate = stored.update({ icon: 'kanban' });
+
+    expect(cleared.changed).toEqual(['icon']);
+    expect(cleared.list.snapshot.icon).toBeNull();
+    expect(replaced.changed).toEqual(['icon']);
+    expect(replaced.list.snapshot.icon).toBe('kanban');
+  });
+
   it('refuses a list with no organization or no space', () => {
     expect(() => TaskList.create(newList({ organizationId: '' }))).toThrow(InvalidListError);
     expect(() => TaskList.create(newList({ spaceId: '' }))).toThrow(InvalidListError);

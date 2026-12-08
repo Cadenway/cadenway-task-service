@@ -6,7 +6,7 @@ import { STATUS_KEYS } from '../../../../../domain/value-objects/status/status-k
 import type { Visibility } from '../../../../../domain/value-objects/space/visibility.value-object.js';
 import type { spaces } from '../../schemas/space/space.schema.js';
 import { toStoredActor } from '../actor/stored-actor.mapper.js';
-import { toLookColor, toLookIcon } from '../look/look.mapper.js';
+import { toLookColor } from '../look/look.mapper.js';
 
 /**
  * Type SpaceRow
@@ -96,12 +96,13 @@ export function toVisibility(value: string): Visibility {
  *
  * @description
  * Maps a row to the space it stores, its tombstone and its last restoration from the trash
- * included. The statuses are parsed and completed, and the color, icon, visibility and actor type
- * narrowed, before the domain restores the aggregate.
+ * included. The statuses are parsed and completed, and the color, visibility and actor type
+ * narrowed, before the domain restores the aggregate. The icon is kept as stored, a key of a later
+ * release included (`StoredLookIcon`).
  *
  * @param {SpaceRow} row - The row.
  * @returns {Space} The space.
- * @throws {Error} When the color, icon, visibility or actor type is outside its set.
+ * @throws {Error} When the color, visibility or actor type is outside its set.
  */
 export function toSpace(row: SpaceRow): Space {
   return Space.restore({
@@ -110,7 +111,7 @@ export function toSpace(row: SpaceRow): Space {
     name: row.name,
     prefix: row.prefix,
     description: row.description,
-    icon: toLookIcon(row.icon),
+    icon: row.icon,
     color: toLookColor(row.color),
     visibility: toVisibility(row.visibility),
     ownerUserId: row.ownerUserId,

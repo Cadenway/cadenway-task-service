@@ -276,11 +276,21 @@ new keys. Record the first release with `0031` as the rollback floor once a new 
 Rolling back below it is safe only if no row holds a key outside the previous set; otherwise keep
 the floor, or stop the gateway from sending new keys and set the icon of those spaces and lists
 back to a previous key or `null` (through the API, not by hand in the database) before rolling
-back. Releases from the one that reads an unknown key as `null` (`toLookIcon`) onwards are
-rollback targets for any later widening of the checks: they show the default icon for an unknown
-key and keep the stored key through every write that does not change the icon (`storedLookIcon`);
-only choosing an icon replaces it. Clearing the icon of such a space or list is a no-op, since the
-caller already sees none.
+back.
+
+From the release that restores a stored icon as it is (`StoredLookIcon`), every release is a
+rollback target for any later widening of the checks:
+
+- The aggregate holds the stored key, known or not. Only a command that sets the icon checks it
+  against `LOOK_ICONS`, so writes stay strict (a create or patch with an unknown key is a 400).
+- The repository writes back exactly what the aggregate holds: an unrelated write (rename, archive,
+  ownership) keeps the key, an explicit `icon: null` clears it, and an icon of the set replaces it.
+- Responses and events carry the stored key. The published contracts allow it: `icon` is an open
+  `string | null` in the responses of `openapi/internal/task-service.yaml` (`LookIcon` is an
+  `x-extensible-enum`, "a client shows an unknown one as `null`") and in the `Icon` schema of
+  `asyncapi/task-service.yaml` ("a consumer treats an unknown key as `null`"). Only request bodies
+  are closed enums.
+- A copy of a list takes the icon of its source only when this release knows it, `null` otherwise.
 
 ### Calling the service locally
 

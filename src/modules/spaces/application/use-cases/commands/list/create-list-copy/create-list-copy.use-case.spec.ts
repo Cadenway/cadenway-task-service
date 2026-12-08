@@ -36,10 +36,10 @@ function joinTransactions(spaces: InMemorySpaces): SpacesUnitOfWork {
   };
 }
 
-function fixture() {
+function fixture(icon: string | null = null) {
   const spaces = new InMemorySpaces({
     spaces: [spaceState()],
-    lists: [sprintState({ organizationAccess: false, name: '😀'.repeat(80) })],
+    lists: [sprintState({ organizationAccess: false, name: '😀'.repeat(80), icon })],
     grants: [
       listGrantOf(PRODUIT, SPRINT_14, HUGO, 'edit'),
       listGrantOf(PRODUIT, SPRINT_14, LEA, 'view'),
@@ -92,5 +92,25 @@ describe('CreateListCopy', () => {
     });
     expect(copied).toMatchObject({ version: 1, callerRole: 'edit', organizationAccess: false });
     expect(spaces.events).toMatchObject([{ kind: 'listCreated', listId: copied.id }]);
+  });
+
+  it('copies the icon of the source when this release knows it', async () => {
+    const { useCase } = fixture('kanban');
+    const copied = await useCase.execute({
+      organizationId: ATELIER_NORD,
+      actorUserId: CAMILLE,
+      sourceListId: SPRINT_14,
+    });
+    expect(copied.icon).toBe('kanban');
+  });
+
+  it('leaves a copy without icon when the source holds a key of a later release', async () => {
+    const { useCase } = fixture('sailboat');
+    const copied = await useCase.execute({
+      organizationId: ATELIER_NORD,
+      actorUserId: CAMILLE,
+      sourceListId: SPRINT_14,
+    });
+    expect(copied.icon).toBeNull();
   });
 });

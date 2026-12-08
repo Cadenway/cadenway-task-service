@@ -16,6 +16,7 @@ import { LOOK_COLORS } from '../../value-objects/look/look-color.value-object.js
 import type { LookColor } from '../../value-objects/look/look-color.value-object.js';
 import { LOOK_ICONS } from '../../value-objects/look/look-icon.value-object.js';
 import type { LookIcon } from '../../value-objects/look/look-icon.value-object.js';
+import type { StoredLookIcon } from '../../value-objects/look/stored-look-icon.value-object.js';
 
 /**
  * Constant datePattern
@@ -479,7 +480,10 @@ export class TaskList {
    * Method restore
    *
    * @description
-   * Rebuilds a stored list, refusing a state no creation or change can produce.
+   * Rebuilds a stored list, refusing a state no creation or change can produce. The icon is the
+   * exception: a key a later release stored is kept as it is (`StoredLookIcon`), so a rollback still
+   * reads, rewrites and publishes the list; only a change of the icon checks it against
+   * `LOOK_ICONS`.
    *
    * @param {TaskListState} state - The stored state.
    * @returns {TaskList} The list.
@@ -497,7 +501,6 @@ export class TaskList {
     if (normalizeName(state.name) !== state.name) {
       throw new InvalidListError('the name is trimmed');
     }
-    checkIcon(state.icon);
     checkColor(state.color);
     checkStoredSprint(state.sprint);
     checkStoredArchive(state);
@@ -523,7 +526,8 @@ export class TaskList {
   public update(patch: TaskListPatch): TaskListUpdate {
     const current: TaskListState = this.state;
     const name: string = patch.name === undefined ? current.name : normalizeName(patch.name);
-    const icon: LookIcon | null = patch.icon === undefined ? current.icon : checkIcon(patch.icon);
+    const icon: StoredLookIcon | null =
+      patch.icon === undefined ? current.icon : checkIcon(patch.icon);
     const color: LookColor = patch.color === undefined ? current.color : checkColor(patch.color);
     const sprint: Sprint | null = patchSprint(current.sprint, patch.sprint);
     const organizationAccess: boolean = patch.organizationAccess ?? current.organizationAccess;

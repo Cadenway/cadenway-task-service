@@ -8,6 +8,7 @@ import { LOOK_COLORS } from '../../value-objects/look/look-color.value-object.js
 import type { LookColor } from '../../value-objects/look/look-color.value-object.js';
 import { LOOK_ICONS } from '../../value-objects/look/look-icon.value-object.js';
 import type { LookIcon } from '../../value-objects/look/look-icon.value-object.js';
+import type { StoredLookIcon } from '../../value-objects/look/stored-look-icon.value-object.js';
 import type { Viewer } from '../../value-objects/member/viewer.value-object.js';
 import type { NewSpace } from '../../value-objects/space/new-space.value-object.js';
 import type { SpaceDraft } from '../../value-objects/space/space-draft.value-object.js';
@@ -482,7 +483,10 @@ export class Space {
    * Method restore
    *
    * @description
-   * Rebuilds a stored space, refusing a state no creation or change can produce.
+   * Rebuilds a stored space, refusing a state no creation or change can produce. The icon is the
+   * exception: a key a later release stored is kept as it is (`StoredLookIcon`), so a rollback still
+   * reads, rewrites and publishes the space; only a change of the icon checks it against
+   * `LOOK_ICONS`.
    *
    * @param {SpaceState} state - The stored state.
    * @returns {Space} The space.
@@ -503,7 +507,6 @@ export class Space {
     if (normalizeDescription(state.description) !== state.description) {
       throw new InvalidSpaceError('the description is trimmed and not empty');
     }
-    checkIcon(state.icon);
     checkColor(state.color);
     checkVisibility(state.visibility);
     checkStoredStatuses(state.statuses);
@@ -542,7 +545,8 @@ export class Space {
       patch.description === undefined
         ? current.description
         : normalizeDescription(patch.description);
-    const icon: LookIcon | null = patch.icon === undefined ? current.icon : checkIcon(patch.icon);
+    const icon: StoredLookIcon | null =
+      patch.icon === undefined ? current.icon : checkIcon(patch.icon);
     const color: LookColor = patch.color === undefined ? current.color : checkColor(patch.color);
     const visibility: Visibility =
       patch.visibility === undefined ? current.visibility : checkVisibility(patch.visibility);
