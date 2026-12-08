@@ -240,7 +240,11 @@ the application role. The measured cost, the timeouts and the rollback are in th
   after the start) and an optional goal. `organization_access` is `not null default true`, the
   rule of P3a for every list created before the switch existed.
 - The `spaces` and `lists` icon checks accept the keys of the published `LookIcon` contract.
-  `null` uses the caller's default appearance.
+  `null` uses the caller's default appearance. The checks only widen: a stored key this release
+  does not know reads as `null` (default appearance), and a write of that space or list stores
+  `null` in its place. The release before `0031` fails on such a key, so the first release with
+  `0031` is the rollback floor once new keys are written (`docs/development.md`, "Appearance icon
+  rollout").
 - `space_grants` and `list_grants`: `role` (CHECK `edit`, `comment`, `view`), `created_at` (when
   the person was first given access: the order of the listings and of the access events),
   `granted_at` and `granted_by_type`/`granted_by_id` (when and by whom the current role was given,
