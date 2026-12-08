@@ -261,6 +261,37 @@ the template, saved-view and favorite routes through the gateway. Record this re
 the rollback floor after library writes begin. List and space deletion and membership
 cleanup must continue to remove related library data in the same transactions.
 
+### Appearance icon rollout
+
+`migrations/0031_expand_look_icons.sql` widens the icon checks of `spaces` and `lists` to the keys
+of the `LookIcon` contract; the schema stays expanded on a rollback and the checks are never
+narrowed back. The release before it (`0031` is the first migration of #76) does not tolerate a
+stored key it does not know: `toLookIcon` threw `A stored icon is outside the icon set.` and
+`Space.restore` / `TaskList.restore` refused it, so every read and every write that loads such a
+space or list answered 500. Writing a new key was refused with a 400 by its validation, so only
+rows already holding one are affected.
+
+Order: deploy a release with `0031` to every replica, then the gateway and webapp that send the
+new keys. Record the first release with `0031` as the rollback floor once a new key is written.
+Rolling back below it is safe only if no row holds a key outside the previous set; otherwise keep
+the floor, or stop the gateway from sending new keys and set the icon of those spaces and lists
+back to a previous key or `null` (through the API, not by hand in the database) before rolling
+back.
+
+From the release that restores a stored icon as it is (`StoredLookIcon`), every release is a
+rollback target for any later widening of the checks:
+
+- The aggregate holds the stored key, known or not. Only a command that sets the icon checks it
+  against `LOOK_ICONS`, so writes stay strict (a create or patch with an unknown key is a 400).
+- The repository writes back exactly what the aggregate holds: an unrelated write (rename, archive,
+  ownership) keeps the key, an explicit `icon: null` clears it, and an icon of the set replaces it.
+- Responses and events carry the stored key. The published contracts allow it: `icon` is an open
+  `string | null` in the responses of `openapi/internal/task-service.yaml` (`LookIcon` is an
+  `x-extensible-enum`, "a client shows an unknown one as `null`") and in the `Icon` schema of
+  `asyncapi/task-service.yaml` ("a consumer treats an unknown key as `null`"). Only request bodies
+  are closed enums.
+- A copy of a list takes the icon of its source only when this release knows it, `null` otherwise.
+
 ### Calling the service locally
 
 Every route but `/health/*` requires an internal token. The key in `.env.example` is a placeholder

@@ -3,7 +3,7 @@
  *
  * @description
  * A selectable space or list icon from `LookIcon` in the shared `components/task.yaml` contract.
- * A resource without an explicit icon carries `null` instead.
+ * A resource without an explicit icon carries `null` instead. Commands that set an icon accept only\n * these keys; see StoredLookIcon for what a stored resource may hold.
  */
 export type LookIcon =
   | 'rocket'

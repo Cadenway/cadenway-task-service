@@ -1,6 +1,7 @@
 import { TaskList } from '../../../../../domain/aggregates/list/task-list.aggregate.js';
 import type { Space } from '../../../../../domain/aggregates/space/space.aggregate.js';
 import { canEdit } from '../../../../../domain/policies/access/access-role.policy.js';
+import { isLookIcon } from '../../../../../domain/policies/look/look-icon.policy.js';
 import { copiedListName } from '../../../../../domain/policies/list/list-name.policy.js';
 import type { Viewer } from '../../../../../domain/value-objects/member/viewer.value-object.js';
 import { toVisibleList } from '../../../../mappers/list/visible-list.mapper.js';
@@ -75,7 +76,8 @@ export class CreateListCopy {
         spaceId,
         name: copiedListName(name),
         color,
-        icon,
+        // A copy is a new resource: it takes the icon of the source only when this release knows it.
+        icon: isLookIcon(icon) ? icon : null,
         organizationAccess,
         sprint: null,
       });

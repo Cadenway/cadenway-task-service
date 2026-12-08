@@ -1,4 +1,5 @@
 import type { ListActor } from '../list/list-actor.value-object.js';
+import type { StoredLookIcon } from '../look/stored-look-icon.value-object.js';
 import type { SpaceDraft } from './space-draft.value-object.js';
 
 /**
@@ -9,8 +10,20 @@ import type { SpaceDraft } from './space-draft.value-object.js';
  * PostgreSQL assigned, its tombstone ("Deletion" of `openapi/public/spaces.yaml`) and the version
  * that orders its changes.
  */
-export interface SpaceState extends SpaceDraft {
+export interface SpaceState extends Omit<SpaceDraft, 'icon'> {
   // #region Properties
+  /**
+   * Property icon
+   *
+   * @description
+   * Icon of the space: a LookIcon, or the raw key of a later release (StoredLookIcon), or 
+ull.
+   *
+   * @type {StoredLookIcon | null}
+   * @readonly
+   */
+  readonly icon: StoredLookIcon | null;
+
   /**
    * Property id
    *

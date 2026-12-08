@@ -2,7 +2,7 @@ import { TaskList } from '../../../../../domain/aggregates/list/task-list.aggreg
 import type { Sprint } from '../../../../../domain/value-objects/list/sprint.value-object.js';
 import type { taskLists } from '../../schemas/list/task-list.schema.js';
 import { toStoredActor } from '../actor/stored-actor.mapper.js';
-import { toLookColor, toLookIcon } from '../look/look.mapper.js';
+import { toLookColor } from '../look/look.mapper.js';
 
 /**
  * Type TaskListRow
@@ -40,7 +40,7 @@ function toSprint(row: TaskListRow): Sprint | null {
  *
  * @param {TaskListRow} row - The row.
  * @returns {TaskList} The list.
- * @throws {Error} When the color, the icon or the actor type is outside its set.
+ * @throws {Error} When the color or the actor type is outside its set.
  */
 export function toTaskList(row: TaskListRow): TaskList {
   return TaskList.restore({
@@ -48,7 +48,7 @@ export function toTaskList(row: TaskListRow): TaskList {
     organizationId: row.organizationId,
     spaceId: row.spaceId,
     name: row.name,
-    icon: toLookIcon(row.icon),
+    icon: row.icon,
     color: toLookColor(row.color),
     sprint: toSprint(row),
     organizationAccess: row.organizationAccess,
