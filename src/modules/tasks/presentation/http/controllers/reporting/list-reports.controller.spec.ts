@@ -16,10 +16,10 @@ const listId = '019a7003-4d5e-7f6a-8b9c-0d1e2f3a4b01';
 
 const metadata = {
   filename: 'list.csv',
-  header: '"Identifiant";"Nom";"Statut";"Priorité";"Assignés";"Échéance";"Étiquettes"',
+  header: '"ID";"Name";"Status";"Priority";"Assignees";"Due date";"Labels"',
 };
 const row = {
-  beforeAssignees: ['"CAD-482"', '"Task"', '"À faire"', '"Haute"'],
+  beforeAssignees: ['"CAD-482"', '"Task"', '"To do"', '"High"'],
   assigneeIds: [],
   afterAssignees: ['""', '""'],
 };
@@ -111,7 +111,7 @@ describe('list reporting routes', () => {
     await asMember(() =>
       exportController(execute).export(
         { listId },
-        { level: 'roots', sort: 'manual' },
+        { level: 'roots', sort: 'manual', language: 'fr-FR' },
         response.http,
       ),
     );
@@ -124,7 +124,13 @@ describe('list reporting routes', () => {
     );
     expect(JSON.parse(chunks)).toEqual({ ...metadata, rows: [row, row] });
     const [actualInput] = execute.mock.calls[0] ?? [];
-    expect(actualInput).toMatchObject({ organizationId, actorUserId, listId, sheetSort: null });
+    expect(actualInput).toMatchObject({
+      organizationId,
+      actorUserId,
+      listId,
+      sheetSort: null,
+      language: 'fr-FR',
+    });
     expect(actualInput?.signal).toBeInstanceOf(AbortSignal);
   });
 

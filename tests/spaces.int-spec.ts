@@ -44,6 +44,7 @@ import type { z } from 'zod';
 import { AppModule } from '../src/app.module.js';
 import { LOOK_ICONS } from '../src/modules/spaces/domain/value-objects/look/look-icon.value-object.js';
 import { appConfigSchema } from '../src/config/app-config.js';
+import { FRENCH_CATALOG } from '../src/infrastructure/localization/french-catalog.js';
 import { mirrorCurrentMembership } from './support/current-membership.fixture.js';
 import { PurgeMemberFavorites } from '../src/modules/favorites/public/purge/purge-member-favorites.js';
 
@@ -840,7 +841,7 @@ describe('spaces and lists', () => {
   });
 
   describe('creating a space creates its first list and announces both', () => {
-    it('answers 201 with the space "Produit", its first list "Première liste" in French, Location and ETag', async () => {
+    it('answers 201 with the space "Produit", its first list in French, Location and ETag', async () => {
       const response = await send('post', '/internal/v1/spaces', camille, {
         body: { name: 'Produit', prefix: 'CAD', icon: 'rocket', color: 'violet', language: 'fr' },
       });
@@ -863,7 +864,7 @@ describe('spaces and lists', () => {
       });
       expect(created.firstList).toMatchObject({
         spaceId: created.space.id,
-        name: 'Première liste',
+        name: FRENCH_CATALOG.firstListName,
         icon: null,
         color: 'gris',
         sprint: null,
@@ -904,20 +905,20 @@ describe('spaces and lists', () => {
         actor: { type: 'user', id: camille.userId },
         version: 1,
         spaceId: produit.id,
-        name: 'Première liste',
+        name: FRENCH_CATALOG.firstListName,
         sprint: null,
       });
     });
 
     it.each([
-      ['FR-ca', 'LFC', 'Première liste'],
+      ['FR-ca', 'LFC', FRENCH_CATALOG.firstListName],
       ['en', 'LEN', 'First list'],
       [undefined, 'LNO', 'First list'],
     ])(
       'names the first list in the language %s, with default status labels',
       async (language, prefix, name) => {
         const created = await createSpace(camille, {
-          name: `Langue ${prefix}`,
+          name: `Language ${prefix}`,
           prefix,
           ...(language === undefined ? {} : { language }),
         });
@@ -1471,7 +1472,7 @@ describe('spaces and lists', () => {
         bodyOf(await send('get', `/internal/v1/spaces/${produit.id}/lists?limit=100`, camille)),
       );
       expect(full.items.map((list) => list.name)).toEqual([
-        'Première liste',
+        FRENCH_CATALOG.firstListName,
         'Backlog produit',
         'Sprint 14',
       ]);

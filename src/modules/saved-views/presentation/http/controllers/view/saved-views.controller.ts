@@ -143,13 +143,16 @@ export class SavedViewsController {
   @UseGuards(RequiredSavedViewBodyGuard)
   public async duplicate(
     @Param() path: SavedViewItemPath,
-    @Body() _body: DuplicateSavedViewBody,
+    @Body() body: DuplicateSavedViewBody,
     @Headers('if-match') ifMatch: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ): Promise<SavedView> {
     const view = toSavedView(
       await answerSavedViewRefusals(() =>
-        this.duplicateView.execute(toWrite(path.listId, path.viewId, ifMatch)),
+        this.duplicateView.execute({
+          ...toWrite(path.listId, path.viewId, ifMatch),
+          language: body.language,
+        }),
       ),
     );
     setItemHeaders(response, view, true);

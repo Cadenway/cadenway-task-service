@@ -63,6 +63,7 @@ import type { z } from 'zod';
 
 import { AppModule } from '../src/app.module.js';
 import { appConfigSchema } from '../src/config/app-config.js';
+import { FRENCH_CATALOG } from '../src/infrastructure/localization/french-catalog.js';
 import { mirrorCurrentMembership } from './support/current-membership.fixture.js';
 import {
   DROP_TRASHED_TASK_REQUESTS_QUEUE,
@@ -2836,7 +2837,10 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       await createTask(camille, brouillons.id, { name: 'Brouillon d’article' });
       expect((await deleteListRequest(dossiers.id)).status).toBe(204);
       await jobsSettled();
-      expect(await listNamesOf(space.space.id)).toEqual(['Première liste', 'Brouillons']);
+      expect(await listNamesOf(space.space.id)).toEqual([
+        FRENCH_CATALOG.firstListName,
+        'Brouillons',
+      ]);
       const entries = (await trashPageOf(camille, { limit: 100 })).items.filter(
         (item) => item.list.id === dossiers.id,
       );
@@ -2857,7 +2861,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         spaceRestored: false,
       });
       expect(await listNamesOf(space.space.id)).toEqual([
-        'Première liste',
+        FRENCH_CATALOG.firstListName,
         'Brouillons',
         'Dossiers',
       ]);
@@ -3482,7 +3486,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
         // The list is absent from the lists of its space, its overview, "Accueil" and the counts.
         expect(await listNamesOf(lancement.space.id)).toEqual([
-          'Première liste',
+          FRENCH_CATALOG.firstListName,
           'Après le lancement',
         ]);
         const overview = await overviewOf(lancement.space.id);

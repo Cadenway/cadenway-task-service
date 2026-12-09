@@ -18,11 +18,13 @@ export class SpacesListCopyDestination implements ListCopyDestination {
     organizationId: string,
     actorUserId: string,
     sourceListId: string,
+    language: string | undefined,
   ): Promise<PlacedList> {
     const created: CreateListCopyOutput = await this.createList.execute({
       organizationId,
       actorUserId,
       sourceListId,
+      language,
     });
     return { ...created };
   }

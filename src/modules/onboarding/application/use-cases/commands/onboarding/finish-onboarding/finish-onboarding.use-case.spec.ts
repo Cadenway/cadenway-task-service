@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { Onboarding } from '../../../../../domain/aggregates/onboarding/onboarding.aggregate.js';
+import { englishPresetContent } from '../../../../../domain/policies/onboarding/onboarding-preset.policy.js';
+import type { OnboardingTexts } from '../../../../ports/outbound/localization/onboarding/onboarding-texts.port.js';
 import type { OnboardingMembers } from '../../../../ports/outbound/membership/onboarding/onboarding-members.port.js';
 import type { OnboardingRepository } from '../../../../ports/outbound/persistence/onboarding/onboarding-repository.port.js';
 import type { OnboardingProvisioner } from '../../../../ports/outbound/provisioning/onboarding/onboarding-provisioner.port.js';
@@ -17,6 +19,16 @@ const actor = {
 const resources = {
   spaceId: '019a7000-0000-7000-8000-000000000003',
   firstListId: '019a7000-0000-7000-8000-000000000004',
+};
+
+/** Serves the English preset text and marks a translated one with a `[fr]` prefix. */
+const texts: OnboardingTexts = {
+  presetContent: (key, language) => {
+    const content = englishPresetContent(key);
+    return language === 'en'
+      ? content
+      : { ...content, listNames: content.listNames.map((name) => `[fr] ${name}`) };
+  },
 };
 
 function fixture(role: 'member' | 'guest' = 'member') {
@@ -60,10 +72,10 @@ describe('FinishOnboarding', () => {
       expectedVersions: [1],
       patch: { invitationSent: true },
     });
-    const result = await new FinishOnboarding(work, members, provisioner).execute({
+    const result = await new FinishOnboarding(work, members, provisioner, texts).execute({
       ...actor,
       expectedVersions: [2],
-      finish: { name: ' Produit ', prefix: 'CAD', preset: 'dev' },
+      finish: { name: ' Product ', prefix: 'CAD', preset: 'dev' },
     });
     expect(result.provisioning).toEqual(resources);
     expect(result.checklist.invitationSent).toBe(true);
@@ -72,7 +84,7 @@ describe('FinishOnboarding', () => {
     expect(provision).toHaveBeenCalledWith(
       actor.organizationId,
       actor.actorUserId,
-      { name: 'Produit', prefix: 'CAD', preset: 'dev', color: 'violet' },
+      { name: 'Product', prefix: 'CAD', preset: 'dev', color: 'violet' },
       expect.objectContaining({ listNames: ['Backlog', 'Sprint 1', 'Bugs'] }),
     );
     expect(provision.mock.invocationCallOrder[0]).toBeLessThan(
@@ -81,23 +93,24 @@ describe('FinishOnboarding', () => {
   });
 
   it.each([
-    ['fr', 'fr', ['Calendrier éditorial', 'Campagnes']],
-    ['FR-ca', 'fr', ['Calendrier éditorial', 'Campagnes']],
+    ['fr', 'fr', ['[fr] Editorial calendar', '[fr] Campaigns']],
+    ['FR-ca', 'fr', ['[fr] Editorial calendar', '[fr] Campaigns']],
+    ['fra', 'en', ['Editorial calendar', 'Campaigns']],
     ['en', 'en', ['Editorial calendar', 'Campaigns']],
     [undefined, 'en', ['Editorial calendar', 'Campaigns']],
   ] as const)(
     'provisions the preset in the language %s and keeps the tag out of the wizard state',
     async (language, resolved, listNames) => {
       const { provision, members, work, provisioner } = fixture();
-      const result = await new FinishOnboarding(work, members, provisioner).execute({
+      const result = await new FinishOnboarding(work, members, provisioner, texts).execute({
         ...actor,
         expectedVersions: [1],
-        finish: { name: 'Produit', prefix: 'CAD', preset: 'mkt', language },
+        finish: { name: 'Product', prefix: 'CAD', preset: 'mkt', language },
       });
       expect(provision).toHaveBeenCalledWith(
         actor.organizationId,
         actor.actorUserId,
-        { name: 'Produit', prefix: 'CAD', preset: 'mkt', color: 'violet' },
+        { name: 'Product', prefix: 'CAD', preset: 'mkt', color: 'violet' },
         expect.objectContaining({ language: resolved, listNames }),
       );
       expect(result.wizard).not.toHaveProperty('language');
@@ -108,10 +121,10 @@ describe('FinishOnboarding', () => {
     const { save, provision, members, work, provisioner } = fixture();
     provision.mockRejectedValueOnce(new Error('create failed'));
     await expect(
-      new FinishOnboarding(work, members, provisioner).execute({
+      new FinishOnboarding(work, members, provisioner, texts).execute({
         ...actor,
         expectedVersions: [1],
-        finish: { name: 'Produit', prefix: 'CAD', preset: 'blank' },
+        finish: { name: 'Product', prefix: 'CAD', preset: 'blank' },
       }),
     ).rejects.toThrow('create failed');
     expect(save).not.toHaveBeenCalled();
@@ -119,11 +132,11 @@ describe('FinishOnboarding', () => {
 
   it('rejects stale versions, other users and guests before provisioning', async () => {
     const regular = fixture();
-    const finish = new FinishOnboarding(regular.work, regular.members, regular.provisioner);
+    const finish = new FinishOnboarding(regular.work, regular.members, regular.provisioner, texts);
     const command = {
       ...actor,
       expectedVersions: [2],
-      finish: { name: 'Produit', prefix: 'CAD', preset: 'blank' as const },
+      finish: { name: 'Product', prefix: 'CAD', preset: 'blank' as const },
     };
     await expect(finish.execute(command)).rejects.toMatchObject({
       reason: 'version-mismatch',
@@ -135,7 +148,9 @@ describe('FinishOnboarding', () => {
     expect(regular.provision).not.toHaveBeenCalled();
     const guest = fixture('guest');
     await expect(
-      new FinishOnboarding(guest.work, guest.members, guest.provisioner).assertCanReplay(actor),
+      new FinishOnboarding(guest.work, guest.members, guest.provisioner, texts).assertCanReplay(
+        actor,
+      ),
     ).rejects.toMatchObject({ reason: 'role-forbidden' });
   });
 });

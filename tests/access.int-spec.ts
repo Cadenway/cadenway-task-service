@@ -71,6 +71,7 @@ import type { z } from 'zod';
 import { AppModule } from '../src/app.module.js';
 import { appConfigSchema } from '../src/config/app-config.js';
 import { ReadCurrentMembership } from '../src/modules/organization-members/public/membership/read-current-membership.js';
+import { FRENCH_CATALOG } from '../src/infrastructure/localization/french-catalog.js';
 import { mirrorCurrentMembership } from './support/current-membership.fixture.js';
 import { configureDocumentSpaceAccessCache } from '../src/infrastructure/http/document-space-access-cache.js';
 import { configureTaskSearchCache } from '../src/infrastructure/http/task-search-cache.js';
@@ -2361,7 +2362,7 @@ describe('the access model: grants, the switch, the effective role and access re
       });
       expect(await readList(hugo, entretiens.id)).toMatchObject({ version: 1 });
       expect((await listsSeenBy(hugo, recherche.id)).map((list) => list.name)).toEqual([
-        'Première liste',
+        FRENCH_CATALOG.firstListName,
         'Entretiens',
       ]);
     });

@@ -23,6 +23,7 @@ import {
   atelierNordMembers,
   backlogState,
   designState,
+  fakeListTexts,
   listGrantOf,
   marketingState,
   refusalOf,
@@ -383,7 +384,7 @@ describe('DeleteSpace: a deleted space is invisible everywhere, and its prefix s
     await new DeleteSpace(spaces, atelierNordMembers(), TRASH_WRITES_ON).execute(deleteProduit());
 
     const refusal = await refusalOf(
-      new CreateSpace(spaces, atelierNordMembers()).execute({
+      new CreateSpace(spaces, atelierNordMembers(), fakeListTexts).execute({
         organizationId: ATELIER_NORD,
         actorUserId: INES,
         name: 'Produit 2',

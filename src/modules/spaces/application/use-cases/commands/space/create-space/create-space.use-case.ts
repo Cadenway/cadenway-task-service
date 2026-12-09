@@ -1,11 +1,11 @@
 import { TaskList } from '../../../../../domain/aggregates/list/task-list.aggregate.js';
 import { Space } from '../../../../../domain/aggregates/space/space.aggregate.js';
 import { canCreateSpace } from '../../../../../domain/policies/access/access-role.policy.js';
-import { firstListName } from '../../../../../domain/policies/list/first-list-name.policy.js';
 import type { Viewer } from '../../../../../domain/value-objects/member/viewer.value-object.js';
 import type { EventActor } from '../../../../models/actor/event-actor.model.js';
 import type { SpacesStore } from '../../../../models/transactions/spaces-store.model.js';
 import { SpaceRefusal } from '../../../../models/space/space-refusal.model.js';
+import type { ListTexts } from '../../../../ports/outbound/localization/list/list-texts.port.js';
 import type { MemberDirectory } from '../../../../ports/outbound/members/membership/member-directory.port.js';
 import type { SpacesUnitOfWork } from '../../../../ports/outbound/transactions/space/spaces-unit-of-work.port.js';
 import { ViewerResolver } from '../../../../services/member/viewer-resolver.service.js';
@@ -19,12 +19,12 @@ import type { CreateSpaceOutput } from './create-space.output.js';
  *
  * @description
  * Creates a space owned by the actor, with its default statuses, its prefix and a first list
- * named in the `language` of the request, "First list" or "Première liste"
- * (`POST /internal/v1/spaces`). Everything happens in one tenant transaction: the space, the claim
- * of its prefix, the first list, and `space.created.v1` then `list.created.v1` in the outbox. A
- * guest is refused (`role-forbidden`); a prefix another space of the organization uses or used is
- * refused (`prefix-taken`), which rolls the inserted space back. The viewer comes from the copy of
- * the memberships. The first list has its switch "Accès de l’organisation" on. The creator owns the
+ * named in the `language` of the request, "First list" or its French translation from the
+ * service catalog (`POST /internal/v1/spaces`). Everything happens in one tenant transaction: the
+ * space, the claim of its prefix, the first list, and `space.created.v1` then `list.created.v1` in
+ * the outbox. A guest is refused (`role-forbidden`); a prefix another space of the organization
+ * uses or used is refused (`prefix-taken`), which rolls the inserted space back. The viewer comes
+ * from the copy of the memberships. The first list has its "Organization access" switch on. The creator owns the
  * space: the answer carries `callerRole: 'edit'` and `callerCanManage: true` without a reading of
  * the grants, which a new space has none of. Rules: "Who changes what" and "Prefixes and keys" of
  * `openapi/public/spaces.yaml`.
@@ -63,6 +63,17 @@ export class CreateSpace {
    * @readonly
    */
   private readonly views: SpaceViewBuilder;
+
+  /**
+   * Property texts
+   *
+   * @description
+   * Names the first list in the language of the request.
+   *
+   * @type {ListTexts}
+   * @readonly
+   */
+  private readonly texts: ListTexts;
   // #endregion
 
   // #region Constructor
@@ -70,16 +81,18 @@ export class CreateSpace {
    * Constructor
    *
    * @description
-   * Takes the transaction port and the directory of the members.
+   * Takes the transaction port, the directory of the members and the list texts.
    *
    * @param {SpacesUnitOfWork} unitOfWork - The tenant transaction.
    * @param {MemberDirectory} members - The copy of the memberships.
+   * @param {ListTexts} texts - The list names in the language of a request.
    * @constructor
    */
-  public constructor(unitOfWork: SpacesUnitOfWork, members: MemberDirectory) {
+  public constructor(unitOfWork: SpacesUnitOfWork, members: MemberDirectory, texts: ListTexts) {
     this.unitOfWork = unitOfWork;
     this.viewers = new ViewerResolver(members);
     this.views = new SpaceViewBuilder();
+    this.texts = texts;
   }
   // #endregion
 
@@ -96,7 +109,7 @@ export class CreateSpace {
    * @throws {InvalidSpaceError} When the domain refuses a field the API layer let through.
    */
   public async execute(input: CreateSpaceInput): Promise<CreateSpaceOutput> {
-    return this.create(input, firstListName(input.language));
+    return this.create(input, this.texts.firstListName(input.language));
   }
 
   /** Creates an onboarding space with its preset's first list in the same transaction. */

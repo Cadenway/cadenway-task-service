@@ -18,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
 import { appConfigSchema } from '../src/config/app-config.js';
+import { FRENCH_CATALOG } from '../src/infrastructure/localization/french-catalog.js';
 import { mirrorCurrentMembership } from './support/current-membership.fixture.js';
 
 const project = `onboarding-test-${String(process.pid)}`;
@@ -65,34 +66,28 @@ const englishPresets = {
   blank: { lists: ['First list'], tasks: [] },
 } as const;
 
-/** The French table of `POST /v1/me/onboarding/finish`: the mockup's names. */
+/** The French table of `POST /v1/me/onboarding/finish`, read from the service's French catalog. */
 const frenchPresets = {
-  dev: {
-    lists: ['Backlog', 'Sprint 1', 'Bugs'],
-    tasks: [
-      'Définir le périmètre du premier sprint',
-      'Configurer l’intégration continue',
-      'Corriger le bug de connexion',
-    ],
-  },
-  mkt: {
-    lists: ['Calendrier éditorial', 'Campagnes'],
-    tasks: [
-      'Planifier les articles de décembre',
-      'Préparer la campagne de rentrée',
-      'Mettre à jour la page tarifs',
-    ],
-  },
-  agency: {
-    lists: ['Projets clients', 'Demandes'],
-    tasks: [
-      'Lancer le projet Studio Pixel',
-      'Valider le devis Lumen',
-      'Envoyer le compte rendu de réunion',
-    ],
-  },
-  blank: { lists: ['Première liste'], tasks: [] },
-} as const;
+  dev: frenchPreset('dev'),
+  mkt: frenchPreset('mkt'),
+  agency: frenchPreset('agency'),
+  blank: frenchPreset('blank'),
+};
+
+/** The lists in creation order and the example tasks of a preset finished in French. */
+function frenchPreset(preset: keyof typeof FRENCH_CATALOG.onboardingPresets): {
+  readonly lists: readonly string[];
+  readonly tasks: readonly string[];
+} {
+  const content: {
+    readonly listNames: readonly string[];
+    readonly examples?: { readonly names: readonly string[] };
+  } = FRENCH_CATALOG.onboardingPresets[preset];
+  return {
+    lists: content.listNames.length === 0 ? [FRENCH_CATALOG.firstListName] : content.listNames,
+    tasks: content.examples?.names ?? [],
+  };
+}
 
 /** Each preset finished by its own member with `en`, `FR-ca` or no language. */
 const languageCases = (['dev', 'mkt', 'agency', 'blank'] as const).flatMap((preset, presetIndex) =>
@@ -359,45 +354,15 @@ describe('onboarding with PostgreSQL and NATS', () => {
 
   describe('finishing provisions one space and normal events atomically', () => {
     it.each([
-      {
-        actor: developer,
-        preset: 'dev',
-        prefix: 'DEV',
-        lists: ['Backlog', 'Sprint 1', 'Bugs'],
-        tasks: [
-          'Définir le périmètre du premier sprint',
-          'Configurer l’intégration continue',
-          'Corriger le bug de connexion',
-        ],
-      },
-      {
-        actor: marketer,
-        preset: 'mkt',
-        prefix: 'MKT',
-        lists: ['Calendrier éditorial', 'Campagnes'],
-        tasks: [
-          'Planifier les articles de décembre',
-          'Préparer la campagne de rentrée',
-          'Mettre à jour la page tarifs',
-        ],
-      },
-      {
-        actor: agent,
-        preset: 'agency',
-        prefix: 'AGN',
-        lists: ['Projets clients', 'Demandes'],
-        tasks: [
-          'Lancer le projet Studio Pixel',
-          'Valider le devis Lumen',
-          'Envoyer le compte rendu de réunion',
-        ],
-      },
-      { actor: camille, preset: 'blank', prefix: 'CAD', lists: ['Première liste'], tasks: [] },
+      { actor: developer, preset: 'dev', prefix: 'DEV', ...frenchPresets.dev },
+      { actor: marketer, preset: 'mkt', prefix: 'MKT', ...frenchPresets.mkt },
+      { actor: agent, preset: 'agency', prefix: 'AGN', ...frenchPresets.agency },
+      { actor: camille, preset: 'blank', prefix: 'CAD', ...frenchPresets.blank },
     ])(
       'creates the $preset preset in French and replays the same creation',
       async ({ actor, preset, prefix, lists, tasks }) => {
         const headers = { 'Idempotency-Key': `finish-${preset}` };
-        const input = { name: `Espace ${preset}`, prefix, preset, language: 'fr' };
+        const input = { name: `Space ${preset}`, prefix, preset, language: 'fr' };
         const first = await send('post', `${onboarding(actor)}/finish`, {
           actor,
           headers,
@@ -445,7 +410,7 @@ describe('onboarding with PostgreSQL and NATS', () => {
             await send('post', `${onboarding(actor)}/finish`, {
               actor,
               headers,
-              body: { ...input, name: 'Autre espace' },
+              body: { ...input, name: 'Other space' },
             })
           ).status,
         ).toBe(422);
@@ -533,7 +498,7 @@ describe('onboarding with PostgreSQL and NATS', () => {
 
     it('refuses replay after the member leaves', async () => {
       const headers = { 'Idempotency-Key': 'finish-removed-member' };
-      const input = { name: 'Espace révocation', prefix: 'REV', preset: 'blank' };
+      const input = { name: 'Revocation space', prefix: 'REV', preset: 'blank' };
       const first = await send('post', `${onboarding(replayMember)}/finish`, {
         actor: replayMember,
         headers,
@@ -632,7 +597,7 @@ describe('onboarding with PostgreSQL and NATS', () => {
       if (db === undefined) throw new Error('Database did not start');
       const client = await db.connect();
       const headers = { 'Idempotency-Key': 'same-onboarding-key' };
-      const body = { name: 'Même clé', prefix: 'SKE', preset: 'blank' };
+      const body = { name: 'Same key', prefix: 'SKE', preset: 'blank' };
       let pending: Promise<request.Response> | undefined;
       try {
         await client.query('begin');
@@ -737,7 +702,7 @@ describe('onboarding with PostgreSQL and NATS', () => {
       const beforeCounts = await counts();
       await query(`create function onboarding_reject_example() returns trigger language plpgsql as $$
         begin
-          if new.name = 'Configurer l’intégration continue' then
+          if new.name = 'Set up continuous integration' then
             raise exception 'onboarding integration test failure';
           end if;
           return new;
@@ -748,7 +713,7 @@ describe('onboarding with PostgreSQL and NATS', () => {
       try {
         const response = await send('post', `${onboarding(member)}/finish`, {
           actor: member,
-          body: { name: 'Échec atomique', prefix: 'ERR', preset: 'dev', language: 'fr' },
+          body: { name: 'Atomic failure', prefix: 'ERR', preset: 'dev' },
         });
         expect(response.status, response.text).toBe(500);
         const after = await send('get', onboarding(member), { actor: member });
@@ -812,7 +777,7 @@ describe('onboarding with PostgreSQL and NATS', () => {
       expect(editorGrant.status, editorGrant.text).toBe(200);
       const otherCreator = await send('post', `/internal/v1/lists/${listId}/tasks`, {
         actor: hugo,
-        body: { name: 'Vérifier la maquette' },
+        body: { name: 'Check the mockup' },
       });
       expect(otherCreator.status, otherCreator.text).toBe(201);
       const ownerStillUnmarked = await send('get', onboarding(camille));
@@ -821,11 +786,11 @@ describe('onboarding with PostgreSQL and NATS', () => {
           .firstTaskCreated,
       ).toBe(false);
       const creation = await send('post', `/internal/v1/lists/${listId}/tasks`, {
-        body: { name: 'Préparer la démo Sprint 14' },
+        body: { name: 'Prepare the Sprint 14 demo' },
       });
       expect(creation.status, creation.text).toBe(201);
       expect(CreateTaskInternalResponse.parse(creation.body as unknown).name).toBe(
-        'Préparer la démo Sprint 14',
+        'Prepare the Sprint 14 demo',
       );
       const after = await send('get', onboarding(camille));
       expect(

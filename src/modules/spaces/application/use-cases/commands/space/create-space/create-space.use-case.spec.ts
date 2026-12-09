@@ -10,6 +10,7 @@ import {
   PRODUIT,
   STRANGER,
   atelierNordMembers,
+  fakeListTexts,
   marketingState,
   refusalOf,
   spaceState,
@@ -46,7 +47,9 @@ describe('CreateSpace: a member creates a space and its first list', () => {
   it('creates the space owned by the caller, at version 1, with its next key', async () => {
     const spaces = atelierNord();
 
-    const { space } = await new CreateSpace(spaces, atelierNordMembers()).execute(createDesign());
+    const { space } = await new CreateSpace(spaces, atelierNordMembers(), fakeListTexts).execute(
+      createDesign(),
+    );
 
     expect(space.space).toMatchObject({
       organizationId: ATELIER_NORD,
@@ -65,9 +68,11 @@ describe('CreateSpace: a member creates a space and its first list', () => {
   it('creates the list "First list" in the new space without a language, with no sprint', async () => {
     const spaces = atelierNord();
 
-    const { space, firstList } = await new CreateSpace(spaces, atelierNordMembers()).execute(
-      createDesign(),
-    );
+    const { space, firstList } = await new CreateSpace(
+      spaces,
+      atelierNordMembers(),
+      fakeListTexts,
+    ).execute(createDesign());
 
     expect(firstList.callerRole).toBe('edit');
     expect(firstList.list).toMatchObject({
@@ -85,13 +90,16 @@ describe('CreateSpace: a member creates a space and its first list', () => {
 
   it.each([
     ['en', 'First list'],
-    ['fr', 'Première liste'],
-    ['FR-ca', 'Première liste'],
+    ['fr', '[fr] First list'],
+    ['FR-ca', '[fr] First list'],
+    ['fra', 'First list'],
     ['de', 'First list'],
   ])('names the first list in the language %s: "%s"', async (language, name) => {
-    const { firstList } = await new CreateSpace(atelierNord(), atelierNordMembers()).execute(
-      createDesign({ language }),
-    );
+    const { firstList } = await new CreateSpace(
+      atelierNord(),
+      atelierNordMembers(),
+      fakeListTexts,
+    ).execute(createDesign({ language }));
 
     expect(firstList.list.name).toBe(name);
   });
@@ -99,7 +107,9 @@ describe('CreateSpace: a member creates a space and its first list', () => {
   it('answers the access of the creator: edit on the space, which they manage, without reading grants', async () => {
     const spaces = atelierNord();
 
-    const { space } = await new CreateSpace(spaces, atelierNordMembers()).execute(createDesign());
+    const { space } = await new CreateSpace(spaces, atelierNordMembers(), fakeListTexts).execute(
+      createDesign(),
+    );
 
     expect(space.callerRole).toBe('edit');
     expect(space.callerCanManage).toBe(true);
@@ -109,9 +119,11 @@ describe('CreateSpace: a member creates a space and its first list', () => {
   it('appends space.created then list.created, by the caller, in the same transaction', async () => {
     const spaces = atelierNord();
 
-    const { space, firstList } = await new CreateSpace(spaces, atelierNordMembers()).execute(
-      createDesign(),
-    );
+    const { space, firstList } = await new CreateSpace(
+      spaces,
+      atelierNordMembers(),
+      fakeListTexts,
+    ).execute(createDesign());
 
     expect(spaces.events).toEqual([
       {
@@ -131,9 +143,11 @@ describe('CreateSpace: a member creates a space and its first list', () => {
   });
 
   it('numbers the first task of the new space after its prefix', async () => {
-    const { space } = await new CreateSpace(atelierNord(), atelierNordMembers()).execute(
-      createDesign({ prefix: 'MKT', name: 'Marketing' }),
-    );
+    const { space } = await new CreateSpace(
+      atelierNord(),
+      atelierNordMembers(),
+      fakeListTexts,
+    ).execute(createDesign({ prefix: 'MKT', name: 'Marketing' }));
 
     expect(space.nextKey).toBe('MKT-1');
   });
@@ -141,7 +155,7 @@ describe('CreateSpace: a member creates a space and its first list', () => {
   it('lets an admin and the owner of the organization create a space, which they own', async () => {
     const spaces = atelierNord();
 
-    const { space } = await new CreateSpace(spaces, atelierNordMembers()).execute(
+    const { space } = await new CreateSpace(spaces, atelierNordMembers(), fakeListTexts).execute(
       createDesign({ actorUserId: INES, visibility: 'organization' }),
     );
 
@@ -149,9 +163,11 @@ describe('CreateSpace: a member creates a space and its first list', () => {
   });
 
   it('stores the space the domain normalizes: trimmed name, no empty description', async () => {
-    const { space } = await new CreateSpace(atelierNord(), atelierNordMembers()).execute(
-      createDesign({ name: '  Design  ', description: '   ' }),
-    );
+    const { space } = await new CreateSpace(
+      atelierNord(),
+      atelierNordMembers(),
+      fakeListTexts,
+    ).execute(createDesign({ name: '  Design  ', description: '   ' }));
 
     expect(space.space).toMatchObject({ name: 'Design', description: null });
   });
@@ -159,7 +175,7 @@ describe('CreateSpace: a member creates a space and its first list', () => {
   it('leaves the other spaces of the organization as they were', async () => {
     const spaces = atelierNord();
 
-    await new CreateSpace(spaces, atelierNordMembers()).execute(createDesign());
+    await new CreateSpace(spaces, atelierNordMembers(), fakeListTexts).execute(createDesign());
 
     expect(spaces.spaces.get(PRODUIT)).toEqual(spaceState());
     expect(spaces.spaces.size).toBe(2);
@@ -171,7 +187,9 @@ describe('CreateSpace: a prefix belongs for good to the space that used it', () 
     const spaces = atelierNord();
 
     const refusal = await refusalOf(
-      new CreateSpace(spaces, atelierNordMembers()).execute(createDesign({ prefix: 'CAD' })),
+      new CreateSpace(spaces, atelierNordMembers(), fakeListTexts).execute(
+        createDesign({ prefix: 'CAD' }),
+      ),
     );
 
     expect(refusal).toEqual({ reason: 'prefix-taken', prefix: 'CAD' });
@@ -188,7 +206,9 @@ describe('CreateSpace: a prefix belongs for good to the space that used it', () 
     });
 
     const refusal = await refusalOf(
-      new CreateSpace(spaces, atelierNordMembers()).execute(createDesign({ prefix: 'CAD' })),
+      new CreateSpace(spaces, atelierNordMembers(), fakeListTexts).execute(
+        createDesign({ prefix: 'CAD' }),
+      ),
     );
 
     expect(refusal).toEqual({ reason: 'prefix-taken', prefix: 'CAD' });
@@ -198,7 +218,7 @@ describe('CreateSpace: a prefix belongs for good to the space that used it', () 
 
   it('keeps its committed state when a later creation is refused', async () => {
     const spaces = atelierNord();
-    const create = new CreateSpace(spaces, atelierNordMembers());
+    const create = new CreateSpace(spaces, atelierNordMembers(), fakeListTexts);
     const { space } = await create.execute(createDesign());
 
     await refusalOf(create.execute(createDesign({ name: 'Another design' })));
@@ -210,7 +230,7 @@ describe('CreateSpace: a prefix belongs for good to the space that used it', () 
   it('accepts a prefix no space of the organization used', async () => {
     const spaces = new InMemorySpaces({ spaces: [marketingState()] });
 
-    const { space } = await new CreateSpace(spaces, atelierNordMembers()).execute(
+    const { space } = await new CreateSpace(spaces, atelierNordMembers(), fakeListTexts).execute(
       createDesign({ prefix: 'CAD' }),
     );
 
@@ -223,7 +243,9 @@ describe('CreateSpace: who creates a space', () => {
     const spaces = atelierNord();
 
     const refusal = await refusalOf(
-      new CreateSpace(spaces, atelierNordMembers()).execute(createDesign({ actorUserId: NADIA })),
+      new CreateSpace(spaces, atelierNordMembers(), fakeListTexts).execute(
+        createDesign({ actorUserId: NADIA }),
+      ),
     );
 
     expect(refusal).toEqual({ reason: 'role-forbidden' });
@@ -236,7 +258,7 @@ describe('CreateSpace: who creates a space', () => {
     const spaces = atelierNord();
 
     const refusal = await refusalOf(
-      new CreateSpace(spaces, atelierNordMembers()).execute(
+      new CreateSpace(spaces, atelierNordMembers(), fakeListTexts).execute(
         createDesign({ actorUserId: STRANGER }),
       ),
     );
@@ -252,7 +274,9 @@ describe('CreateSpace: the domain refuses an invalid space before anything is st
     const spaces = atelierNord();
 
     await expect(
-      new CreateSpace(spaces, atelierNordMembers()).execute(createDesign({ prefix: 'des' })),
+      new CreateSpace(spaces, atelierNordMembers(), fakeListTexts).execute(
+        createDesign({ prefix: 'des' }),
+      ),
     ).rejects.toThrow(InvalidSpaceError);
 
     expect(spaces.spaces.size).toBe(1);
@@ -262,7 +286,7 @@ describe('CreateSpace: the domain refuses an invalid space before anything is st
 
   it('rejects a name of 81 characters', async () => {
     await expect(
-      new CreateSpace(atelierNord(), atelierNordMembers()).execute(
+      new CreateSpace(atelierNord(), atelierNordMembers(), fakeListTexts).execute(
         createDesign({ name: 'a'.repeat(81) }),
       ),
     ).rejects.toThrow(InvalidSpaceError);
@@ -273,7 +297,7 @@ describe('CreateSpace: the membership of the caller is locked, so a removal cann
   it('asks the directory for the role of the caller with the lock', async () => {
     const members = atelierNordMembers();
 
-    await new CreateSpace(atelierNord(), members).execute(createDesign());
+    await new CreateSpace(atelierNord(), members, fakeListTexts).execute(createDesign());
 
     expect(members.roleCalls).toEqual([{ organizationId: ATELIER_NORD, userId: HUGO, lock: true }]);
   });
@@ -282,7 +306,9 @@ describe('CreateSpace: the membership of the caller is locked, so a removal cann
     const members = atelierNordMembers();
 
     await refusalOf(
-      new CreateSpace(atelierNord(), members).execute(createDesign({ actorUserId: NADIA })),
+      new CreateSpace(atelierNord(), members, fakeListTexts).execute(
+        createDesign({ actorUserId: NADIA }),
+      ),
     );
 
     expect(members.roleCalls).toEqual([

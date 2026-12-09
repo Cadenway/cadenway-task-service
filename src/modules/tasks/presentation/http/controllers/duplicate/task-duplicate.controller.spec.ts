@@ -14,7 +14,7 @@ const CAMILLE = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30';
 const copied: TaskView = {
   id: '019a7003-4d5e-7f6a-8b9c-0d1e2f3a4b01',
   key: 'CAD-495',
-  name: 'Connexion (copie)',
+  name: 'Connection (copy)',
   status: 'progress',
   cancelReason: null,
   description: '## Contexte',
@@ -60,7 +60,7 @@ describe('the task duplication controller', () => {
     } as unknown as Request;
 
     const body = await asCamille(() =>
-      controller.duplicate({ taskKey: 'CAD-482' }, {}, '"12"', request, {
+      controller.duplicate({ taskKey: 'CAD-482' }, { language: 'en' }, '"12"', request, {
         setHeader,
       } as unknown as Response),
     );
@@ -70,6 +70,7 @@ describe('the task duplication controller', () => {
       actorUserId: CAMILLE,
       taskKey: 'CAD-482',
       expectedVersions: [12],
+      language: 'en',
     });
     expect(setHeader).toHaveBeenCalledWith('Location', '/internal/v1/tasks/CAD-495');
     expect(setHeader).toHaveBeenCalledWith('ETag', '"1"');

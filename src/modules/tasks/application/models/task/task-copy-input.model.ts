@@ -19,5 +19,8 @@ export interface TaskCopyInput {
 
   /** In a forest copy the task keeps its name and its existing, possibly hidden, status. */
   readonly keepNameAndStatus?: boolean;
+
+  /** Suffix appended to the name of a standalone copy in the request language, English without it. */
+  readonly copySuffix?: string;
   // #endregion
 }

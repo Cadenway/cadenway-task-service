@@ -9,6 +9,7 @@ import type { ViewerAccess } from '../../../../models/access/viewer-access.model
 import type { EventActor } from '../../../../models/actor/event-actor.model.js';
 import { SpaceRefusal } from '../../../../models/space/space-refusal.model.js';
 import type { SpacesStore } from '../../../../models/transactions/spaces-store.model.js';
+import type { ListTexts } from '../../../../ports/outbound/localization/list/list-texts.port.js';
 import type { MemberDirectory } from '../../../../ports/outbound/members/membership/member-directory.port.js';
 import type { SpacesUnitOfWork } from '../../../../ports/outbound/transactions/space/spaces-unit-of-work.port.js';
 import { AccessResolver } from '../../../../services/access/access-resolver.service.js';
@@ -27,11 +28,12 @@ export class CreateListCopy {
   // #endregion
 
   // #region Constructor
-  /** Uses the ordinary create-list operation and access rules. */
+  /** Uses the ordinary create-list operation, access rules and the list texts of the copy name. */
   public constructor(
     private readonly unitOfWork: SpacesUnitOfWork,
     private readonly members: MemberDirectory,
     private readonly create: CreateList,
+    private readonly texts: ListTexts,
   ) {
     this.viewers = new ViewerResolver(members);
   }
@@ -41,7 +43,7 @@ export class CreateListCopy {
   /** Creates a live list with the source appearance, switch and usable access for its creator. */
   public async execute(input: CreateListCopyInput): Promise<CreateListCopyOutput> {
     return this.unitOfWork.run(async (store: SpacesStore): Promise<CreateListCopyOutput> => {
-      const { organizationId, actorUserId, sourceListId } = input;
+      const { organizationId, actorUserId, sourceListId, language } = input;
       const viewer: Viewer = await this.viewers.resolve(organizationId, actorUserId, true);
       const membership = await this.members.grantMembershipOf(organizationId, actorUserId, true);
       const initial: TaskList | null = await store.lists.find(organizationId, sourceListId);
@@ -74,7 +76,7 @@ export class CreateListCopy {
         organizationId,
         actorUserId,
         spaceId,
-        name: copiedListName(name),
+        name: copiedListName(name, this.texts.copySuffix(language)),
         color,
         // A copy is a new resource: it takes the icon of the source only when this release knows it.
         icon: isLookIcon(icon) ? icon : null,

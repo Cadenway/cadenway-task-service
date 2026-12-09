@@ -50,6 +50,7 @@ import type { TaskGrouping } from '../src/modules/tasks/application/models/query
 import type { TaskOrder } from '../src/modules/tasks/application/models/query/task-order.model.js';
 import type { TaskPosition } from '../src/modules/tasks/application/models/query/task-position.model.js';
 import { assignedPageStatement } from '../src/modules/tasks/infrastructure/persistence/drizzle/mappers/assignee/assigned-task-statements.mapper.js';
+import { FRENCH_CATALOG } from '../src/infrastructure/localization/french-catalog.js';
 import {
   countsOfListsStatement,
   homeStatsStatement,
@@ -2362,7 +2363,10 @@ describe('task queries', () => {
       const body = await countsOfList(produitFirstList.id);
 
       expect(body.counts).toEqual(noCounts);
-      expect(body.list).toMatchObject({ id: produitFirstList.id, name: 'Première liste' });
+      expect(body.list).toMatchObject({
+        id: produitFirstList.id,
+        name: FRENCH_CATALOG.firstListName,
+      });
     });
 
     it('describes a sprint with its dates and its goal', async () => {
@@ -2422,12 +2426,12 @@ describe('task queries', () => {
   });
 
   describe('the overview of a space lists its lists in the order of creation, with the counters of each', () => {
-    it('lists "Première liste", "Backlog produit" and "Sprint 14" with their counters, zeros for the empty one', async () => {
+    it('lists the first list, "Backlog produit" and "Sprint 14" with their counters, zeros for the empty one', async () => {
       const body = await overviewOf(produit.id);
 
       expect(body.spaceId).toBe(produit.id);
       expect(body.items.map((item) => item.list.name)).toEqual([
-        'Première liste',
+        FRENCH_CATALOG.firstListName,
         'Backlog produit',
         'Sprint 14',
       ]);
@@ -2444,7 +2448,7 @@ describe('task queries', () => {
 
       expect(pages).toHaveLength(3);
       expect(pages.map((page) => page.items.map((item) => item.list.name))).toEqual([
-        ['Première liste'],
+        [FRENCH_CATALOG.firstListName],
         ['Backlog produit'],
         ['Sprint 14'],
       ]);
@@ -2459,7 +2463,10 @@ describe('task queries', () => {
     it('counts the top-level tasks only in taskCount', async () => {
       const body = await overviewOf(marketing.id);
 
-      expect(body.items.map((item) => item.list.name)).toEqual(['Première liste', 'Sprint 15']);
+      expect(body.items.map((item) => item.list.name)).toEqual([
+        FRENCH_CATALOG.firstListName,
+        'Sprint 15',
+      ]);
       expect(body.items.map((item) => item.counts.total)).toEqual([3, 0]);
       expect(body).toMatchObject({ listCount: 2, taskCount: 3 });
     });
@@ -2861,12 +2868,12 @@ describe('task queries', () => {
       const home = await homeOf(theo);
 
       expect(home.lists.map((summary) => summary.list.name)).toEqual([
-        'Première liste',
+        FRENCH_CATALOG.firstListName,
         'Backlog produit',
         'Sprint 14',
-        'Première liste',
+        FRENCH_CATALOG.firstListName,
         'Sprint 15',
-        'Première liste',
+        FRENCH_CATALOG.firstListName,
       ]);
       expect(home.lists.map((summary) => summary.list.spaceId)).toEqual([
         produit.id,

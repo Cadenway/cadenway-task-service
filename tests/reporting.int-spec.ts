@@ -35,6 +35,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
 import { appConfigSchema } from '../src/config/app-config.js';
+import { FRENCH_CATALOG } from '../src/infrastructure/localization/french-catalog.js';
+import { ENGLISH_LIST_EXPORT_LABELS } from '../src/modules/tasks/domain/policies/reporting/list-export-labels.policy.js';
 import { mirrorCurrentMembership } from './support/current-membership.fixture.js';
 import { ExportListTasks } from '../src/modules/tasks/application/use-cases/queries/reporting/export-list-tasks/export-list-tasks.use-case.js';
 
@@ -483,6 +485,33 @@ describe('reports with PostgreSQL and NATS', () => {
       expect(exported.rows).toHaveLength(1);
       expect(exported.rows[0]?.beforeAssignees[1]).toContain("'=SUM(1,2)");
     });
+
+    it.each([
+      ['', ENGLISH_LIST_EXPORT_LABELS],
+      ['&language=en-GB', ENGLISH_LIST_EXPORT_LABELS],
+      ['&language=fr', FRENCH_CATALOG.listExport],
+    ])(
+      'writes the header and default labels in the request language (%s), in GET and QUERY',
+      async (query, labels) => {
+        const path = `/internal/v1/lists/${sprintId}/tasks/export`;
+        const response = await send('get', `${path}?search=Refondre${query}`);
+        expect(response.status, response.text).toBe(200);
+        const exported = ExportListTasksInternalResponse.parse(response.body as unknown);
+        const quoted = (cell: string): string => `"${cell}"`;
+        expect(exported.header.startsWith(`${labels.headers.map(quoted).join(';')};`)).toBe(true);
+        const [status, priority] = exported.rows[0]?.beforeAssignees.slice(2) ?? [];
+        expect(Object.values(labels.statuses).map(quoted)).toContain(status);
+        expect(Object.values(labels.priorities).map(quoted)).toContain(priority);
+        const language = new URLSearchParams(query).get('language');
+        const queried = await send('query', path, {
+          body: { search: 'Refondre', ...(language === null ? {} : { language }) },
+        });
+        expect(queried.status, queried.text).toBe(200);
+        expect(QueryExportListTasksInternalResponse.parse(queried.body as unknown)).toEqual(
+          exported,
+        );
+      },
+    );
 
     it('answers HEAD for an accessible export and preserves the invisible list refusal', async () => {
       const path = `/internal/v1/lists/${listId}/tasks/export`;

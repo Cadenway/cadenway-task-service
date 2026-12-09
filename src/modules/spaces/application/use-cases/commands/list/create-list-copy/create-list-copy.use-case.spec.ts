@@ -11,6 +11,7 @@ import {
   PRODUIT,
   SPRINT_14,
   atelierNordMembers,
+  fakeListTexts,
   listGrantOf,
   spaceState,
   sprintState,
@@ -49,7 +50,12 @@ function fixture(icon: string | null = null) {
   const transaction = joinTransactions(spaces);
   return {
     spaces,
-    useCase: new CreateListCopy(transaction, members, new CreateList(transaction, members)),
+    useCase: new CreateListCopy(
+      transaction,
+      members,
+      new CreateList(transaction, members),
+      fakeListTexts,
+    ),
   };
 }
 
@@ -66,7 +72,7 @@ describe('CreateListCopy', () => {
       callerRole: 'edit',
       version: 2,
       sprint: null,
-      name: '😀'.repeat(72) + ' (copie)',
+      name: '😀'.repeat(73) + ' (copy)',
     });
     expect(spaces.events).toMatchObject([
       { kind: 'listCreated', listId: copied.id },
@@ -81,6 +87,21 @@ describe('CreateListCopy', () => {
       store.grants.listOf(ATELIER_NORD, { kind: 'list', spaceId: PRODUIT, listId: copied.id }),
     );
     expect(grants.map(({ userId, role }) => [userId, role])).toEqual([[HUGO, 'edit']]);
+  });
+
+  it.each([
+    [undefined, '😀'.repeat(73) + ' (copy)'],
+    ['en', '😀'.repeat(73) + ' (copy)'],
+    ['fr-FR', '😀'.repeat(75) + ' [fr]'],
+  ])('suffixes the copy in the language %s within the name bound', async (language, name) => {
+    const { useCase } = fixture();
+    const copied = await useCase.execute({
+      organizationId: ATELIER_NORD,
+      actorUserId: HUGO,
+      sourceListId: SPRINT_14,
+      language,
+    });
+    expect(copied.name).toBe(name);
   });
 
   it('leaves the copy at version one when the creator inherits edit', async () => {

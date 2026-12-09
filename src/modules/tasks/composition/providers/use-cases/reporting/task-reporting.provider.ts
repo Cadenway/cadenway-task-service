@@ -8,12 +8,13 @@ import { ExportListTasks } from '../../../../application/use-cases/queries/repor
 import { GetListTimesheet } from '../../../../application/use-cases/queries/reporting/get-list-timesheet/get-list-timesheet.use-case.js';
 import { GetListWorkload } from '../../../../application/use-cases/queries/reporting/get-list-workload/get-list-workload.use-case.js';
 import { GetTeamDashboard } from '../../../../application/use-cases/queries/reporting/get-team-dashboard/get-team-dashboard.use-case.js';
+import { CatalogTaskTexts } from '../../../../infrastructure/adapters/localization/catalog-task-texts.adapter.js';
 import { TenantReportingUnitOfWork } from '../../../../infrastructure/persistence/drizzle/transactions/reporting/tenant-reporting.unit-of-work.js';
 import { MEMBER_DIRECTORY } from '../../../tokens/membership/member-directory.token.js';
 import { SPACE_DIRECTORY } from '../../../tokens/space/space-directory.token.js';
 
 const reportingUnitOfWork = Symbol('ReportingUnitOfWork');
-const useCases = [ExportListTasks, GetListTimesheet, GetListWorkload, GetTeamDashboard] as const;
+const useCases = [GetListTimesheet, GetListWorkload, GetTeamDashboard] as const;
 
 /** Binds report queries to a read-only tenant snapshot and the existing access directories. */
 export const taskReportingProviders: readonly FactoryProvider[] = [
@@ -22,6 +23,12 @@ export const taskReportingProviders: readonly FactoryProvider[] = [
     inject: [TenantTransactionRunner],
     useFactory: (runner: TenantTransactionRunner): ReportingUnitOfWork =>
       new TenantReportingUnitOfWork(runner),
+  },
+  {
+    provide: ExportListTasks,
+    inject: [reportingUnitOfWork, MEMBER_DIRECTORY, SPACE_DIRECTORY],
+    useFactory: (work: ReportingUnitOfWork, members: MemberDirectory, spaces: SpaceDirectory) =>
+      new ExportListTasks(work, members, spaces, new CatalogTaskTexts()),
   },
   ...useCases.map((UseCase) => ({
     provide: UseCase,

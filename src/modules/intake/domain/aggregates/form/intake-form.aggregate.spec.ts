@@ -86,8 +86,8 @@ describe('IntakeForm', () => {
 
   it('starts as an unpublished draft with neutral text and documented defaults', () => {
     expect(draft().configuration(editor)).toEqual({
-      title: 'Déposer une demande',
-      description: 'Décrivez votre besoin en quelques mots.',
+      title: 'Submit a request',
+      description: 'Describe your need in a few words.',
       fields: {
         description: 'optional',
         priority: 'optional',
@@ -153,7 +153,7 @@ describe('IntakeForm', () => {
       publicKey: key,
       version: 3,
     });
-    expect(current.snapshot().title).toBe('Déposer une demande');
+    expect(current.snapshot().title).toBe('Submit a request');
     expect(changed.configure(editor, 3, {}, eligibility)).toBe(changed);
     expect(changed.configure(editor, 3, { title: ' Une demande ' }, eligibility)).toBe(changed);
     expect(

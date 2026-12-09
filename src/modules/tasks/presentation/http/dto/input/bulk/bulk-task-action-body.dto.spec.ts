@@ -12,6 +12,7 @@ describe('the atomic bulk action body', () => {
       { type: 'move', listId: '019a7007-8b9c-7d0e-8f1a-2b3c4d5e6f02' },
       { type: 'trash' },
       { type: 'duplicate' },
+      { type: 'duplicate', language: 'fr-FR' },
     ]) {
       const body = { selection: [{ taskKey: 'CAD-482', version: 12 }], action };
       expect(BulkTaskActionBody.schema.parse(body)).toEqual(body);

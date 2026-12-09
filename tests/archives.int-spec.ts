@@ -66,6 +66,7 @@ import type { z } from 'zod';
 
 import { AppModule } from '../src/app.module.js';
 import { appConfigSchema } from '../src/config/app-config.js';
+import { FRENCH_CATALOG } from '../src/infrastructure/localization/french-catalog.js';
 import { mirrorCurrentMembership } from './support/current-membership.fixture.js';
 
 // The archives of P3b-1 (PR 2) on a disposable PostgreSQL and NATS: the archive and the
@@ -1627,7 +1628,7 @@ describe('the archives of lists and tasks', () => {
       expect(counts.counts.total).toBe(2);
 
       expect(await listNamesOf(produit.space.id)).toEqual([
-        'Première liste',
+        FRENCH_CATALOG.firstListName,
         'Sprint 14',
         'Backlog produit',
       ]);
@@ -1646,7 +1647,7 @@ describe('the archives of lists and tasks', () => {
         home.lists
           .filter((item) => item.list.spaceId === produit.space.id)
           .map((item) => item.list.name),
-      ).toEqual(['Première liste', 'Sprint 14', 'Backlog produit']);
+      ).toEqual([FRENCH_CATALOG.firstListName, 'Sprint 14', 'Backlog produit']);
     });
 
     it('keeps its tasks in "Mes tâches", the stats and priorities of "Accueil" and the labels', async () => {
@@ -1782,7 +1783,7 @@ describe('the archives of lists and tasks', () => {
         organizationAccess: true,
       });
 
-      const order = ['Première liste', 'Sprint 14', 'Backlog produit', 'Sprint 13'];
+      const order = [FRENCH_CATALOG.firstListName, 'Sprint 14', 'Backlog produit', 'Sprint 13'];
       expect(await listNamesOf(produit.space.id)).toEqual(order);
       const home = await homeOf(camille, inSprint13);
       expect(
@@ -1832,7 +1833,7 @@ describe('the archives of lists and tasks', () => {
       );
       expect(restored).toMatchObject({ version: version + 1, archivedAt: null });
       expect(await listNamesOf(recherche.space.id, hugo)).toEqual([
-        'Première liste',
+        FRENCH_CATALOG.firstListName,
         'Entretiens',
         'Synthèse',
       ]);
@@ -3473,7 +3474,7 @@ describe('the archives of lists and tasks', () => {
   });
 
   describe('the overview pages the lists of a space in the order of the sidebar, a restored list last', () => {
-    it('pages « Support » by two: « Tickets entrants » and « Base de connaissances » first, then « Première liste », restored from the archives, with listCount 3 on both pages', async () => {
+    it('pages « Support » by two: « Tickets entrants » and « Base de connaissances » first, then the first list, restored from the archives, with listCount 3 on both pages', async () => {
       const support = await createSpace(camille, { name: 'Support', prefix: 'SUP' });
       const first = support.firstList;
       const tickets = await createList(camille, support.space.id, { name: 'Tickets entrants' });
@@ -3505,7 +3506,7 @@ describe('the archives of lists and tasks', () => {
       expect(await listNamesOf(support.space.id)).toEqual([
         'Tickets entrants',
         'Base de connaissances',
-        'Première liste',
+        FRENCH_CATALOG.firstListName,
       ]);
     });
   });

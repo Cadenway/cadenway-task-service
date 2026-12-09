@@ -1,4 +1,8 @@
 import { Task } from '../../domain/aggregates/task/task.aggregate.js';
+import { ENGLISH_LIST_EXPORT_LABELS } from '../../domain/policies/reporting/list-export-labels.policy.js';
+import { TASK_COPY_SUFFIX } from '../../domain/policies/task/task-copy-name.policy.js';
+import type { ListExportLabels } from '../../domain/value-objects/reporting/list-export-labels.value-object.js';
+import type { TaskTexts } from '../ports/outbound/localization/task/task-texts.port.js';
 import {
   ALL_STATUSES,
   ATELIER_NORD,
@@ -3837,3 +3841,29 @@ export async function refusalOf(work: Promise<unknown>): Promise<TaskRefusalReas
   }
   throw new Error('The work was expected to be refused.');
 }
+
+/** Whether a BCP 47 tag selects French, compared without regard to case as the catalog does. */
+function isFrenchTag(tag: string | undefined): boolean {
+  const normalized = tag?.toLowerCase();
+  return normalized === 'fr' || normalized?.startsWith('fr-') === true;
+}
+
+/** Prefixes every value of a record of labels with [fr] . */
+function marked<Key extends string>(labels: Readonly<Record<Key, string>>): Record<Key, string> {
+  return Object.fromEntries(
+    Object.entries<string>(labels).map(([key, label]) => [key, `[fr] ${label}`]),
+  ) as Record<Key, string>;
+}
+
+/** Export labels marked as French, so specs check the selection without French text. */
+const markedExportLabels: ListExportLabels = {
+  headers: ENGLISH_LIST_EXPORT_LABELS.headers.map((header) => `[fr] ${header}`),
+  statuses: marked(ENGLISH_LIST_EXPORT_LABELS.statuses),
+  priorities: marked(ENGLISH_LIST_EXPORT_LABELS.priorities),
+};
+
+/** Task texts that mark the French ones with [fr], so specs check the selection only. */
+export const fakeTaskTexts: TaskTexts = {
+  copySuffix: (tag) => (isFrenchTag(tag) ? ' [fr]' : TASK_COPY_SUFFIX),
+  listExportLabels: (tag) => (isFrenchTag(tag) ? markedExportLabels : ENGLISH_LIST_EXPORT_LABELS),
+};

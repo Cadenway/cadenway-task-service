@@ -7,6 +7,7 @@ import type { MemberDirectory } from '../../../../ports/outbound/members/members
 import type { ReportingReader } from '../../../../ports/outbound/persistence/reporting/reporting-reader.port.js';
 import type { SpaceDirectory } from '../../../../ports/outbound/spaces/space/space-directory.port.js';
 import type { ReportingUnitOfWork } from '../../../../ports/outbound/transactions/reporting/reporting-unit-of-work.port.js';
+import { fakeTaskTexts } from '../../../tasks.fixture.js';
 import type { ExportListTasksInput } from './export-list-tasks.input.js';
 import { ExportListTasks } from './export-list-tasks.use-case.js';
 
@@ -49,7 +50,7 @@ function fixture(
   const spaces = {
     findVisibleList: vi.fn().mockResolvedValue(visible ? { space: { id: 'space' } } : null),
   } as unknown as SpaceDirectory;
-  return { useCase: new ExportListTasks(work, members, spaces), read, options };
+  return { useCase: new ExportListTasks(work, members, spaces, fakeTaskTexts), read, options };
 }
 
 function sinkFixture(): {
@@ -97,10 +98,10 @@ describe('ExportListTasks', () => {
     expect(sink.start).toHaveBeenCalledWith({
       filename: 'list-list.csv',
       header:
-        '"Identifiant";"Nom";"Statut";"Priorité";"Assignés";"Échéance";"Étiquettes";"\'=Header";"Points"',
+        '"ID";"Name";"Status";"Priority";"Assignees";"Due date";"Labels";"\'=Header";"Points"',
     });
     expect(sink.row).toHaveBeenCalledExactlyOnceWith({
-      beforeAssignees: ['"CAD-1"', '"\'  =SUM(1)"', '"En cours"', '"Haute"'],
+      beforeAssignees: ['"CAD-1"', '"\'  =SUM(1)"', '"In progress"', '"High"'],
       assigneeIds: ['user-b', 'user-a'],
       afterAssignees: ['""', '"front"', '"\'+client"', '"-3"'],
     });
@@ -115,6 +116,28 @@ describe('ExportListTasks', () => {
     );
     expect(options).toHaveBeenCalledExactlyOnceWith({ maxAttempts: 1 });
   });
+
+  it.each([
+    [undefined, '"ID";"Name"', '"In progress"', '"Urgent"'],
+    ['en', '"ID";"Name"', '"In progress"', '"Urgent"'],
+    ['fr-FR', '"[fr] ID";"[fr] Name"', '"[fr] In progress"', '"[fr] Urgent"'],
+  ])(
+    'writes the header and default labels in the request language %s',
+    async (language, header, status, priority) => {
+      const { useCase } = fixture({
+        invalidSort: false,
+        fields: [{ id: 'a', name: 'Client' }],
+        rowCount: 1,
+        readPage: vi.fn().mockResolvedValue([{ ...row, status: 'progress', priority: 'urgente' }]),
+      });
+      const sink = sinkFixture();
+      await useCase.execute({ ...input, language }, sink);
+      const started = sink.start.mock.calls[0]?.[0];
+      expect(started?.header.startsWith(header)).toBe(true);
+      expect(started?.header.endsWith('"Client"')).toBe(true);
+      expect(sink.row.mock.calls[0]?.[0].beforeAssignees.slice(2)).toEqual([status, priority]);
+    },
+  );
 
   it('retains ordinary ordering for the gateway to sort by resolved people names', async () => {
     const { useCase, read } = fixture({

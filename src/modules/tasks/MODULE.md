@@ -387,7 +387,10 @@ serve sprint reports, workload, timesheets and CSV rows. The team dashboard span
 visible live lists. The timesheet reader groups work dates in PostgreSQL and returns the full-week
 daily totals and one author/task page in the same snapshot. Each row carries the current estimate
 from the joined task, shared by every author of that task. CSV rows carry encoded cells and assignee
-IDs for the gateway to resolve.
+IDs for the gateway to resolve. The seven fixed header cells and the default status and priority
+labels follow the optional `language` of the request: English by default and without it, the
+service's French catalog (`src/infrastructure/localization/french-catalog.ts`) for `fr` or a
+`fr-*` tag. Custom field names and renamed statuses stay as written.
 The export checks list visibility, the active sort and the 10,000-row cap before sending headers.
 It orders task IDs once and reads at most 250 selected tasks at a time in the same tenant snapshot.
 The HTTP response writes legacy JSON incrementally, or UTF-8 NDJSON when the gateway explicitly
@@ -418,7 +421,10 @@ id. Reading the list and both current, live endpoints uses the same organization
 The response carries only the edge id and its two task keys. The cursor is scoped to the
 organization, the actor and the list.
 
-The two strict-empty duplication routes accept the source version and an idempotency key. A
+The two duplication routes take a closed body whose only member is an optional `language`, the
+source version and an idempotency key. The copy name ends with ` (copy)`, or its French
+translation from the service catalog for `fr` or a `fr-*` tag; the bulk `duplicate` action takes
+the same `language`. A
 single task copy holds the source and its live parent in task-id order, then rechecks access
 under placement locks. A list copy snapshots at most 501 live tasks in one statement, holds
 current assignee memberships in one batch and rechecks the source list and space before writing.

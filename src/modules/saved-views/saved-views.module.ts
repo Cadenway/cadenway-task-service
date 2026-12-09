@@ -19,6 +19,7 @@ import { DuplicateSavedView } from './application/use-cases/commands/view/duplic
 import { UpdateSavedView } from './application/use-cases/commands/view/update-saved-view/update-saved-view.use-case.js';
 import { GetSavedView } from './application/use-cases/queries/view/get-saved-view/get-saved-view.use-case.js';
 import { ListSavedViews } from './application/use-cases/queries/view/list-saved-views/list-saved-views.use-case.js';
+import { CatalogSavedViewTexts } from './infrastructure/adapters/localization/catalog-saved-view-texts.adapter.js';
 import { TenantSavedViewsUnitOfWork } from './infrastructure/persistence/drizzle/transactions/view/tenant-saved-views.unit-of-work.js';
 import { SavedViewsController } from './presentation/http/controllers/view/saved-views.controller.js';
 import { FindFavoriteSavedView } from './public/view/find-favorite-saved-view.js';
@@ -38,7 +39,6 @@ markIdempotent('duplicate');
 const operations = [
   CreateSavedView,
   DeleteSavedView,
-  DuplicateSavedView,
   FindFavoriteSavedView,
   GetSavedView,
   ListSavedViews,
@@ -48,6 +48,14 @@ const operations = [
   inject: [TenantSavedViewsUnitOfWork],
   useFactory: (unitOfWork: TenantSavedViewsUnitOfWork) => new operation(unitOfWork),
 }));
+
+/** Binds the copy to the same unit of work and to the catalog of saved-view texts. */
+const duplicateOperation = {
+  provide: DuplicateSavedView,
+  inject: [TenantSavedViewsUnitOfWork],
+  useFactory: (unitOfWork: TenantSavedViewsUnitOfWork): DuplicateSavedView =>
+    new DuplicateSavedView(unitOfWork, new CatalogSavedViewTexts()),
+};
 
 /** Composes the shared saved-view routes and the visibility-checked favorite lookup. */
 @Module({
@@ -89,6 +97,7 @@ const operations = [
     },
     { provide: APP_INTERCEPTOR, useClass: SavedViewReplayAccessInterceptor },
     ...operations,
+    duplicateOperation,
   ],
   exports: [FindFavoriteSavedView],
 })

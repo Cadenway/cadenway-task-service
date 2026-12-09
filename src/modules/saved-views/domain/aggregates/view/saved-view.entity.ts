@@ -47,12 +47,14 @@ export function patchSavedView(view: SavedView, patch: SavedViewPatch): SavedVie
   };
 }
 
-/** Caps the copied name at the contract ceiling in Unicode code points. */
-export function duplicateSavedViewName(name: string): string {
-  const suffix = ' (copie)';
+/** English suffix of a duplicated saved view (`duplicateSavedView` in `openapi/public/lists.yaml`). */
+export const SAVED_VIEW_COPY_SUFFIX = ' (copy)';
+
+/** Caps the copied name with `suffix` at the contract ceiling in Unicode code points. */
+export function duplicateSavedViewName(name: string, suffix: string): string {
   return (
     Array.from(name)
-      .slice(0, 80 - suffix.length)
+      .slice(0, 80 - Array.from(suffix).length)
       .join('') + suffix
   );
 }

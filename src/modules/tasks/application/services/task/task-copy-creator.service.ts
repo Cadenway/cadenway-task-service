@@ -1,18 +1,19 @@
 import { ActivityEntry } from '../../../domain/aggregates/activity/activity-entry.aggregate.js';
 import { Task } from '../../../domain/aggregates/task/task.aggregate.js';
 import { isAssignable } from '../../../domain/policies/task/assignability.policy.js';
+import {
+  copiedTaskName,
+  TASK_COPY_SUFFIX,
+} from '../../../domain/policies/task/task-copy-name.policy.js';
 import type { AssigneeCandidate } from '../../../domain/value-objects/member/assignee-candidate.value-object.js';
 import type { SpaceStatusUse } from '../../../domain/value-objects/task/space-status-use.value-object.js';
 import type { TaskDraft } from '../../../domain/value-objects/task/task-draft.value-object.js';
-import { MAX_NAME_LENGTH } from '../../../domain/value-objects/task/task-limits.value-object.js';
 import type { TaskState } from '../../../domain/value-objects/task/task-state.value-object.js';
 import type { TaskCopyInput } from '../../models/task/task-copy-input.model.js';
 import type { TasksStore } from '../../models/transactions/tasks-store.model.js';
 import { ActivityRecorder } from '../activity/activity-recorder.service.js';
 import { TaskAnnouncer } from './task-announcer.service.js';
 import { TaskRuleGuard } from './task-rule-guard.service.js';
-
-const COPY_SUFFIX = ' (copie)';
 
 /** Creates a copy with ordinary creation activity and facts in the writer's open transaction. */
 export class TaskCopyCreator {
@@ -48,9 +49,7 @@ export class TaskCopyCreator {
     const name: string =
       input.keepNameAndStatus === true
         ? source.name
-        : Array.from(source.name)
-            .slice(0, MAX_NAME_LENGTH - COPY_SUFFIX.length)
-            .join('') + COPY_SUFFIX;
+        : copiedTaskName(source.name, input.copySuffix ?? TASK_COPY_SUFFIX);
     const statuses: SpaceStatusUse =
       input.keepNameAndStatus === true
         ? { ...placement.space.statuses, [source.status]: { hidden: false } }
