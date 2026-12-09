@@ -9,7 +9,7 @@ import { TrashTaskBody } from './trash-task-body.dto.js';
 describe.each([
   ['a deletion', TrashTaskBody],
   ['a restoration from the trash', RestoreTrashEntryBody],
-  ['"Vider la corbeille"', EmptyTrashBody],
+  ['"Empty trash"', EmptyTrashBody],
 ])('the body of %s', (_name, body) => {
   it('accepts the empty object of the contract and drops what it does not declare', () => {
     expect(body.schema.parse({})).toStrictEqual({});

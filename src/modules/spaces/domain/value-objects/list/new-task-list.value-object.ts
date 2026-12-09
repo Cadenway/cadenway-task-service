@@ -83,7 +83,7 @@ export interface NewTaskList {
    * Property organizationAccess
    *
    * @description
-   * The switch "Accès de l’organisation" of the new list: on unless the creation turns it off.
+   * The switch "Organization access" of the new list: on unless the creation turns it off.
    *
    * @type {boolean}
    * @readonly

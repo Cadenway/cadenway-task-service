@@ -12,7 +12,7 @@ import type { TrashHandOver } from '../../value-objects/trash/trash-hand-over.va
  *
  * @description
  * The hand-over of an entry to the purge from its stored parts: `null` while the entry is in the
- * trash, else the instant and the actor of "Vider la corbeille". The parts are set together or not
+ * trash, else the instant and the actor of "Empty trash". The parts are set together or not
  * at all.
  *
  * @param {string} entryId - The entry, which an error names.
@@ -50,7 +50,7 @@ export function handOverOf(
  *
  * @description
  * Whether an entry is still in the trash: listed, restored and erased by a person who may restore
- * it ("Who" of `openapi/public/trash.yaml`). An entry "Vider la corbeille" handed to the purge left
+ * it ("Who" of `openapi/public/trash.yaml`). An entry "Empty trash" handed to the purge left
  * the trash at once: it no longer lists, restores or erases, and its tasks are not found.
  *
  * @param {TrashHandOver | null} handOver - The hand-over of the entry, `null` while in the trash.
@@ -65,7 +65,7 @@ export function isRestorable(handOver: TrashHandOver | null): boolean {
  *
  * @description
  * Who erases an entry by the purge job (`task.purged.v1` of `asyncapi/task-service.yaml`): the
- * person who asked "Vider la corbeille" for an entry handed over, task-service for an entry whose
+ * person who asked "Empty trash" for an entry handed over, task-service for an entry whose
  * 30 days passed.
  *
  * @param {TrashHandOver | null} handOver - The hand-over of the entry, `null` for an entry due.

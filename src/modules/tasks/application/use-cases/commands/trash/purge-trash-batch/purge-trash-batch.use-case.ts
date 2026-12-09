@@ -43,7 +43,7 @@ const MAX_TASKS: number = 500;
  * deletion, by a daily job in bounded batches, or before by ... 'Vider la corbeille'"), in the
  * tenant transaction of its caller, the purge job of the deletion-lifecycle module, or in its own.
  *
- * It locks the entries "Vider la corbeille" handed over first (the oldest hand-over first), else
+ * It locks the entries "Empty trash" handed over first (the oldest hand-over first), else
  * the entries still in the trash whose purge date passed (deleted at or before the transaction
  * instant less 30 days, `purgeDueBefore`, the oldest first), 20 at most, `FOR UPDATE SKIP LOCKED`,
  * so two jobs of one organization share them.
@@ -57,7 +57,7 @@ const MAX_TASKS: number = 500;
  * (`trash_entry_id = any($entries)`, `lockTrashEntries`), and the eraser emits one
  * `task.purged.v1` per task, the root of each entry first, erases them, locks the lists of the
  * entries (`LockTrashLists` in `erase`, no role checked) and erases the deleted lists and spaces
- * they leave without a task. The actor is the requester of "Vider la corbeille" for an entry
+ * they leave without a task. The actor is the requester of "Empty trash" for an entry
  * handed over, and `{ type: 'system', id: 'task-service' }` for an entry due (`erasureActorOf`).
  * A failed batch rolls back alone.
  */
@@ -240,7 +240,7 @@ export class PurgeTrashBatch {
    * Method actorOf
    *
    * @description
-   * Who erases an entry (`erasureActorOf`): the requester of "Vider la corbeille" for an entry
+   * Who erases an entry (`erasureActorOf`): the requester of "Empty trash" for an entry
    * handed over, task-service for an entry due (`task.purged.v1` of `asyncapi/task-service.yaml`).
    *
    * @param {TrashEntryRecord} entry - The entry.

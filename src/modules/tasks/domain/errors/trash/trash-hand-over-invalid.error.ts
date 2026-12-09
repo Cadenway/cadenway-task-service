@@ -4,7 +4,7 @@ import { DomainError } from '../task/domain.error.js';
  * Class TrashHandOverInvalidError
  *
  * @description
- * A stored hand-over of a trash entry to the purge that no "Vider la corbeille" can produce: its
+ * A stored hand-over of a trash entry to the purge that no "Empty trash" can produce: its
  * instant and its actor are set together, or not at all (`trash_entries_purge_requested_check`).
  * Reading one is a defect.
  */

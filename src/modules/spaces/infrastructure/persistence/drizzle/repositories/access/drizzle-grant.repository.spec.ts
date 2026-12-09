@@ -10,7 +10,7 @@ const ORGANIZATION = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f';
 /** The viewer of the statements, Léa Petit. */
 const LEA = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b33';
 
-/** The space "Produit". */
+/** The space "Product". */
 const PRODUIT = '019a7000-0000-7000-8000-000000000001';
 
 /** The sprint "Sprint 14". */

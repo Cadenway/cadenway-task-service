@@ -24,7 +24,7 @@ const CAMILLE = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30';
 /** The list Sprint 14. */
 const SPRINT_14 = '019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12';
 
-/** The space Produit. */
+/** The space Product. */
 const PRODUIT = '019a7000-1a2b-7c3d-8e4f-5a6b7c8d9e01';
 
 /** CAD-452 in the trash, as the use cases return it. */
@@ -171,14 +171,14 @@ describe('toTrashRestored and toTrashEmptied', () => {
     expect(body.list).not.toHaveProperty('position');
   });
 
-  it('answers the count of the entries "Vider la corbeille" took out', () => {
+  it('answers the count of the entries "Empty trash" took out', () => {
     const body = toTrashEmptied({ entryCount: 12 });
 
     expect(() => EmptyTrashInternalResponse.parse(body)).not.toThrow();
     expect(body).toEqual({ entryCount: 12 });
   });
 
-  it('builds the input of "Vider la corbeille" from the caller alone', () => {
+  it('builds the input of "Empty trash" from the caller alone', () => {
     expect(toEmptyTrashInput({}, { organizationId: PRODUIT, actorUserId: CAMILLE })).toStrictEqual({
       organizationId: PRODUIT,
       actorUserId: CAMILLE,

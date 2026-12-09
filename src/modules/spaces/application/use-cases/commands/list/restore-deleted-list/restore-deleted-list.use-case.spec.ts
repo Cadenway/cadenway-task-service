@@ -52,7 +52,7 @@ function restoreSprint(overrides: Partial<RestoreDeletedListInput> = {}): Restor
   };
 }
 
-/** "Produit" deleted with its lists: Backlog and Sprint 14 (version 3) kept their versions. */
+/** "Product" deleted with its lists: Backlog and Sprint 14 (version 3) kept their versions. */
 function produitDeleted(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [

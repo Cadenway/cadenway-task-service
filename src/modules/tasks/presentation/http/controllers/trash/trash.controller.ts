@@ -55,7 +55,7 @@ export class TrashController {
   /** The restoration of an entry. */
   private readonly restoreTrashEntry: RestoreTrashEntry;
 
-  /** "Vider la corbeille". */
+  /** "Empty trash". */
   private readonly emptyTrash: EmptyTrash;
   // #endregion
 
@@ -69,7 +69,7 @@ export class TrashController {
    * @param {ListTrashEntries} listTrashEntries - The page of the trash.
    * @param {PurgeTrashEntry} purgeTrashEntry - The erasure of an entry.
    * @param {RestoreTrashEntry} restoreTrashEntry - The restoration of an entry.
-   * @param {EmptyTrash} emptyTrash - "Vider la corbeille".
+   * @param {EmptyTrash} emptyTrash - "Empty trash".
    * @constructor
    */
   public constructor(
@@ -161,7 +161,7 @@ export class TrashController {
    * Method empty
    *
    * @description
-   * `POST /internal/v1/trash/empty`: "Vider la corbeille".
+   * `POST /internal/v1/trash/empty`: "Empty trash".
    *
    * @param {EmptyTrashBody} body - The empty object of the contract, validated, not read: the
    * generated validator drops any member, so it carries nothing for the use case.

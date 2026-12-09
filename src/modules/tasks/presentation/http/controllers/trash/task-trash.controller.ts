@@ -17,7 +17,7 @@ import { toExpectedVersions } from '../../mappers/version/expected-versions.mapp
  * Class TaskTrashController
  *
  * @description
- * "Supprimer la tâche" (`trashTaskInternal` of `openapi/internal/task-service.yaml`): the
+ * "Delete task" (`trashTaskInternal` of `openapi/internal/task-service.yaml`): the
  * empty object of the contract as body (`EmptyRequest`, validated, not read) and an optional
  * `If-Match` on the version of the task; `200` with the entry (`TrashEntry`, no `ETag`). Issuer
  * `api-gateway`, actor `user`, organization required. The key is checked by the contract

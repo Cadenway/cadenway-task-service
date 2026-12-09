@@ -5,7 +5,7 @@ import { TrashHandOverInvalidError } from '../../errors/trash/trash-hand-over-in
 import { CAD_482_ENTRY, CAMILLE, NOW } from '../../tasks.fixture.js';
 import { erasureActorOf, handOverOf, isRestorable, subtaskCountOf } from './trash-entry.policy.js';
 
-describe('handOverOf: the hand-over of an entry by "Vider la corbeille"', () => {
+describe('handOverOf: the hand-over of an entry by "Empty trash"', () => {
   it('reads no hand-over for an entry in the trash, and the instant and actor of one handed over', () => {
     expect(handOverOf(CAD_482_ENTRY, null, null, null)).toBeNull();
     expect(handOverOf(CAD_482_ENTRY, NOW, 'user', CAMILLE)).toEqual({

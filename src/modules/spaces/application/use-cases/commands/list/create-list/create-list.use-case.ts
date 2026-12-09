@@ -25,7 +25,7 @@ import type { CreateListOutput } from './create-list.output.js';
  * (`POST /internal/v1/spaces/{spaceId}/lists`). A space that does not exist or that the actor does
  * not see answers `space-not-found`; one they see without `edit` on it `role-insufficient` with
  * their role there (`null` for a space seen only through some of its lists, as a guest does). The
- * domain validates the list (`TaskList.create`), its switch "Accès de l’organisation" as asked; a
+ * domain validates the list (`TaskList.create`), its switch "Organization access" as asked; a
  * sprint that ends before it starts answers `sprint-dates-invalid`. The list is stored after the
  * others of its space and `list.created.v1` is appended in the same tenant transaction. The answer
  * carries `callerRole: 'edit'`: the creator has `edit` on the new list, or lost it only to the

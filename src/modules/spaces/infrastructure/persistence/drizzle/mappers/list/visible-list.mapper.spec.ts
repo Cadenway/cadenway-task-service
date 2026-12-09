@@ -14,7 +14,7 @@ import type { VisibleListRow } from './visible-list.mapper.js';
 const ORGANIZATION = 'organization';
 
 /**
- * Builds a row of a collection of lists: Sprint 14 of Produit.
+ * Builds a row of a collection of lists: Sprint 14 of Product.
  *
  * @param overrides - Fields to replace.
  * @returns The row.

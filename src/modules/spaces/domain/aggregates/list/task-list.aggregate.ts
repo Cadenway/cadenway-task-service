@@ -374,7 +374,7 @@ function checkStoredTombstone(state: TaskListState): void {
  * - whoever has `edit` on its space creates it, whoever has `edit` on it changes it, which the
  *   application checks first with `access-role.policy.ts` ("Who sees a list" of
  *   `openapi/public/lists.yaml`, decision 2 of P3b-1);
- * - its switch "Accès de l’organisation" (`organizationAccess`) is on unless the creation or a
+ * - its switch "Organization access" (`organizationAccess`) is on unless the creation or a
  *   change turns it off; a change of the switch is a change of access, apart from the content;
  * - each change that changes something takes the next version, and a change of its grants too
  *   (`recordAccessChange`); one that changes nothing keeps the same instance, so nothing is

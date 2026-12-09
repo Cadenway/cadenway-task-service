@@ -40,7 +40,7 @@ function managed(
 }
 
 /**
- * Produit (Camille Martin) with Backlog and Sprint 14 (switch off), Marketing (Inès Robert), the
+ * Product (Camille Martin) with Backlog and Sprint 14 (switch off), Marketing (Inès Robert), the
  * private Design (Hugo Dubois) with Maquettes, shared with Léa Petit; Nadia Benali edits Backlog.
  */
 function atelierNord(): InMemorySpaces {
@@ -49,7 +49,7 @@ function atelierNord(): InMemorySpaces {
     lists: [
       backlogState(),
       sprintState({ organizationAccess: false }),
-      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' }),
+      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' }),
     ],
     grants: [spaceGrantOf(DESIGN, LEA, 'view'), listGrantOf(PRODUIT, BACKLOG, NADIA, 'edit')],
   });

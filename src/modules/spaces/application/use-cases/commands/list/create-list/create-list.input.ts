@@ -91,7 +91,7 @@ export interface CreateListInput {
    * Property organizationAccess
    *
    * @description
-   * The switch "Accès de l’organisation" of the new list; the presentation layer turns it on when
+   * The switch "Organization access" of the new list; the presentation layer turns it on when
    * the body leaves it out.
    *
    * @type {boolean}

@@ -187,7 +187,7 @@ export interface TaskEvents {
    * @param {Task} task - The task at the version of its erasure (`Task.purge`).
    * @param {string} entryId - The entry.
    * @param {TaskKey} rootKey - The key of the root of the entry, the task's own for the root.
-   * @param {EventActor} actor - Who erased it: the person, the requester of "Vider la corbeille",
+   * @param {EventActor} actor - Who erased it: the person, the requester of "Empty trash",
    * or task-service for the daily purge.
    * @returns {Promise<void>} Resolves once appended.
    */

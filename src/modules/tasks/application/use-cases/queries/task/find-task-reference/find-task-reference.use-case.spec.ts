@@ -49,7 +49,7 @@ describe('FindTaskReference: a task by its key, whoever looks', () => {
     expect(reference).toEqual({
       id: CAD_482,
       key: 'CAD-482',
-      name: 'Refondre l’écran de connexion SSO',
+      name: 'Redesign the SSO sign-in screen',
       status: 'progress',
       listId: SPRINT_14,
       spaceId: PRODUIT,

@@ -24,7 +24,7 @@ import type { ListTrashEntriesOutput } from './list-trash-entries.output.js';
  * `openapi/public/trash.yaml`): the entries of the lists on which the actor has `edit` as if the
  * lists and their spaces were not deleted (`ListTrashLists` of spaces gives every role, the module
  * keeps `edit` with `canWriteTasksOf`; deleted lists included), still
- * in the trash (not handed to the purge by "Vider la corbeille"), the most recently deleted first
+ * in the trash (not handed to the purge by "Empty trash"), the most recently deleted first
  * (`trashed_at desc, id desc`), with `total` on every page. Each entry carries its root as it reads
  * now, its stored parent, its subtasks, its list with its name and state (`active`, `archived` or
  * `deleted`), who deleted it and when, and when it is erased. One read-only `REPEATABLE READ`

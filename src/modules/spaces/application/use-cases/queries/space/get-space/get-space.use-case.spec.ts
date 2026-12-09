@@ -25,7 +25,7 @@ import type { GetSpaceInput } from './get-space.input.js';
 import { GetSpace } from './get-space.use-case.js';
 
 /**
- * Builds the reading of the space "Produit" by Léa Petit.
+ * Builds the reading of the space "Product" by Léa Petit.
  *
  * @param overrides - Fields to replace.
  * @returns The input.
@@ -34,7 +34,7 @@ function getProduit(overrides: Partial<GetSpaceInput> = {}): GetSpaceInput {
   return { organizationId: ATELIER_NORD, actorUserId: LEA, spaceId: PRODUIT, ...overrides };
 }
 
-/** Atelier Nord with "Produit" (CAD) and the private "Design" (DES, Hugo Dubois). */
+/** Atelier Nord with "Product" (CAD) and the private "Design" (DES, Hugo Dubois). */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState()],
@@ -43,7 +43,7 @@ function atelierNord(): InMemorySpaces {
 }
 
 describe('GetSpace: a member reads a space they see, with its next key', () => {
-  it('returns Produit with the key CAD-482 for its next task, edit for a member who does not manage it', async () => {
+  it('returns Product with the key CAD-482 for its next task, edit for a member who does not manage it', async () => {
     const view = await new GetSpace(atelierNord(), atelierNordMembers()).execute(getProduit());
 
     expect(view).toEqual({

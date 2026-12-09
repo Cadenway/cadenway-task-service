@@ -59,8 +59,8 @@ describe('AddChecklistItem: an unticked item is added at the end of the checklis
 
     expect(task.version).toBe(13);
     expect(task.checklist.map((item) => item.text)).toEqual([
-      'Maquette validée',
-      'Recette en préproduction',
+      'Approved mockup',
+      'Pre-production acceptance',
       'Revue de code',
     ]);
     expect(task.checklist.at(-1)).toEqual({

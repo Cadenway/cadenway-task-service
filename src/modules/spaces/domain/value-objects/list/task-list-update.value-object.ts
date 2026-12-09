@@ -6,7 +6,7 @@ import type { TaskListField } from './task-list-field.value-object.js';
  *
  * @description
  * The result of a change of a list: the list after it, the members of its content that changed
- * and whether its switch "Accès de l’organisation" changed. When `changed` is empty and
+ * and whether its switch "Organization access" changed. When `changed` is empty and
  * `accessChanged` is `false`, nothing changed and `list` is the same instance as before: the
  * application stores nothing and emits nothing. A change of the content emits `list.updated.v1`
  * with `changed`, a change of the switch `list.access-changed.v1`, both with the one next version
@@ -40,7 +40,7 @@ export interface TaskListUpdate {
    * Property accessChanged
    *
    * @description
-   * Whether the switch "Accès de l’organisation" changed.
+   * Whether the switch "Organization access" changed.
    *
    * @type {boolean}
    * @readonly

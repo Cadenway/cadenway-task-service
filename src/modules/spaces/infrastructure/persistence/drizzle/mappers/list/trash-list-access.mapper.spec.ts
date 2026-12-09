@@ -4,7 +4,7 @@ import { toTrashListAccess } from './trash-list-access.mapper.js';
 import type { TrashListAccessRow } from './trash-list-access.mapper.js';
 
 /**
- * Builds a lean row of the trash: Sprint 14 of Produit, both deleted.
+ * Builds a lean row of the trash: Sprint 14 of Product, both deleted.
  *
  * @param overrides - Fields to replace.
  * @returns The row.

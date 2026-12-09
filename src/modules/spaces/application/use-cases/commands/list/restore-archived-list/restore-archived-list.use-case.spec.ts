@@ -47,7 +47,7 @@ function restore(overrides: Partial<RestoreArchivedListInput> = {}): RestoreArch
   };
 }
 
-/** Atelier Nord: Backlog and the archived Sprint 14 (version 4) in "Produit", "Maquettes" archived in "Design". */
+/** Atelier Nord: Backlog and the archived Sprint 14 (version 4) in "Product", "Mockups" archived in "Design". */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState()],
@@ -57,7 +57,7 @@ function atelierNord(): InMemorySpaces {
       backlogState({
         id: MAQUETTES,
         spaceId: DESIGN,
-        name: 'Maquettes',
+        name: 'Mockups',
         archivedAt: ARCHIVED_AT,
         archivedBy: BY_CAMILLE,
       }),

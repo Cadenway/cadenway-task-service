@@ -20,7 +20,7 @@ import type { UpdateChecklistItemInput } from './update-checklist-item.input.js'
 import { UpdateChecklistItem } from './update-checklist-item.use-case.js';
 
 /**
- * Builds the ticking of "Recette en préproduction" of CAD-482 by Camille Martin.
+ * Builds the ticking of "Pre-production acceptance" of CAD-482 by Camille Martin.
  *
  * @param overrides - Fields to replace.
  * @returns The input.

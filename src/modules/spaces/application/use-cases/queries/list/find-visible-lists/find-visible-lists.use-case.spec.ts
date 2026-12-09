@@ -42,14 +42,14 @@ function find(overrides: Partial<FindVisibleListsInput> = {}): FindVisibleListsI
   };
 }
 
-/** Atelier Nord: Backlog and Sprint 14 (archived) in "Produit", "Maquettes" in the private "Design". */
+/** Atelier Nord: Backlog and Sprint 14 (archived) in "Product", "Mockups" in the private "Design". */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState()],
     lists: [
       backlogState(),
       sprintState({ archivedAt: ARCHIVED_AT, archivedBy: { type: 'user', id: CAMILLE } }),
-      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' }),
+      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' }),
     ],
   });
 }

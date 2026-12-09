@@ -17,7 +17,7 @@ import type { ListCurrentSprintsOutput } from './list-current-sprints.output.js'
  * after it, ordered by end date, then creation, at most `limit`, each with the role of the member;
  * an archived sprint leaves "Accueil" ("Lists" of `openapi/public/archives.yaml`). A
  * guest gets the sprints shared with them; any other member those of the spaces of the whole
- * organization whose switch "Accès de l’organisation" is on, those of the spaces they own, and
+ * organization whose switch "Organization access" is on, those of the spaces they own, and
  * those shared with them through their space or themselves, never one of a space awaiting an
  * owner (the one visibility condition of the lists, then `listRoleOf`). The role comes from the
  * caller, which read it from the copy of the memberships. It runs in `SpacesUnitOfWork.run`, which

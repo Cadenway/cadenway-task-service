@@ -36,7 +36,7 @@ function rowOf(overrides: Partial<RawTrashEntryRow> = {}): RawTrashEntryRow {
     rootErased: false,
     rootKeyPrefix: 'CAD',
     rootKeyNumber: 482,
-    rootName: 'Refondre l’écran de connexion SSO',
+    rootName: 'Redesign the SSO sign-in screen',
     rootStatus: 'progress',
     ...overrides,
   };
@@ -54,12 +54,12 @@ describe('toTrashEntryRecord: a row of the trash becomes the entry it stores', (
       rootErased: false,
       trashedAt: TRASHED_AT,
       trashedBy: { type: 'user', id: CAMILLE },
-      root: { key: 'CAD-482', name: 'Refondre l’écran de connexion SSO', status: 'progress' },
+      root: { key: 'CAD-482', name: 'Redesign the SSO sign-in screen', status: 'progress' },
       purgeRequest: null,
     });
   });
 
-  it('reads the hand-over of "Vider la corbeille"', () => {
+  it('reads the hand-over of "Empty trash"', () => {
     expect(
       toTrashEntryRecord(
         rowOf({
@@ -86,7 +86,7 @@ describe('toTrashEntryRecord: a row of the trash becomes the entry it stores', (
     expect(entry.taskCount).toBe(200);
     expect(entry.root).toEqual({
       key: 'CAD-482',
-      name: 'Refondre l’écran de connexion SSO',
+      name: 'Redesign the SSO sign-in screen',
       status: 'progress',
     });
     expect(entry.purgeRequest).toEqual({

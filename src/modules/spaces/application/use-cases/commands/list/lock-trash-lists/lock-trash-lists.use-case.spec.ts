@@ -31,15 +31,15 @@ import { LockTrashLists } from './lock-trash-lists.use-case.js';
 /** Who deleted the lists in these specs. */
 const BY_CAMILLE = { type: 'user', id: CAMILLE } as const;
 
-/** "Maquettes", a list of the space "Design", with a higher id than Sprint 14. */
+/** "Mockups", a list of the space "Design", with a higher id than Sprint 14. */
 const MAQUETTES = '019a7100-0000-7000-8000-000000000003';
 
 /** Léa Petit, a member of Atelier Nord. */
 const LEA_MEMBER = { userId: LEA, role: 'member' } as const;
 
 /**
- * Atelier Nord: "Design", private, created before "Produit" though its id is higher, holds the
- * deleted archived list "Maquettes" and is shared with Inès Robert for comment; "Produit" holds the
+ * Atelier Nord: "Design", private, created before "Product" though its id is higher, holds the
+ * deleted archived list "Mockups" and is shared with Inès Robert for comment; "Product" holds the
  * deleted Sprint 14 and the live Backlog.
  *
  * @returns The fake store.
@@ -53,7 +53,7 @@ function atelierNord(): InMemorySpaces {
       backlogState({
         id: MAQUETTES,
         spaceId: DESIGN,
-        name: 'Maquettes',
+        name: 'Mockups',
         archivedAt: ARCHIVED_AT,
         archivedBy: BY_CAMILLE,
         deletedAt: DELETED_AT,

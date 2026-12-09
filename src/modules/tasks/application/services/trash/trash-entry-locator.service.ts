@@ -15,7 +15,7 @@ import type { SpaceDirectory } from '../../ports/outbound/spaces/space/space-dir
  * Finds a trash entry the actor may restore ("Who" of `openapi/public/trash.yaml`: "the entries of
  * the lists the caller could change, with `edit` (for a deleted list, the role they would have on
  * it); deleting, restoring and erasing need the same"): an entry still in the trash, not handed to
- * the purge by "Vider la corbeille", of a list on which the actor has `edit` as if neither the list
+ * the purge by "Empty trash", of a list on which the actor has `edit` as if neither the list
  * nor its space were deleted. Any other entry is not found, and the answer says nothing of why
  * (`404 trash-entry.not-found`, no `403`). The organization of the request scopes every read.
  */
@@ -78,7 +78,7 @@ export class TrashEntryLocator {
    * @description
    * Finds the entry as `findRestorable` does, then locks it `FOR UPDATE` and checks it again on the
    * locked row: a restoration or an erasure of the same entry that committed meanwhile leaves it
-   * gone, and "Vider la corbeille" leaves it handed over.
+   * gone, and "Empty trash" leaves it handed over.
    *
    * @param {TasksStore} store - The store of the transaction.
    * @param {string} organizationId - The organization of the request.

@@ -150,7 +150,7 @@ export function trashTotalStatement(organizationId: string, listIds: readonly st
  * @description
  * Locks `FOR UPDATE` the entries of some lists still in the trash, in one statement ordered by
  * id (the entries of the organization still in the trash, `trash_entries_trashed_index`, filtered
- * by list, as the hand-over reads them), before "Vider la corbeille" locks their lists: entries
+ * by list, as the hand-over reads them), before "Empty trash" locks their lists: entries
  * before spaces and lists, the global lock order.
  *
  * @param {string} organizationId - The organization of the transaction.
@@ -168,7 +168,7 @@ export function lockInTrashOfListsStatement(
  * Function requestPurgeStatement
  *
  * @description
- * "Vider la corbeille" in one statement: some entries still in the trash, which the caller locked,
+ * "Empty trash" in one statement: some entries still in the trash, which the caller locked,
  * get the instant and the actor of their hand-over to the purge job, and leave the trash.
  *
  * @param {string} organizationId - The organization of the transaction.
@@ -190,7 +190,7 @@ export function requestPurgeStatement(
  * Function handedOverEntriesStatement
  *
  * @description
- * The oldest entries "Vider la corbeille" handed to the purge (`purge_requested_at`, then id), at
+ * The oldest entries "Empty trash" handed to the purge (`purge_requested_at`, then id), at
  * most `limit`, locked `FOR UPDATE OF entry SKIP LOCKED`, each with its root: an ordered scan of
  * the partial index `trash_entries_purge_requested_index`. Two purge jobs of one organization
  * share them.

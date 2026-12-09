@@ -33,7 +33,7 @@ function updateSpace(
 }
 
 /**
- * Builds a change of the space "Produit" by Hugo Dubois, a member who sees it.
+ * Builds a change of the space "Product" by Hugo Dubois, a member who sees it.
  *
  * @param overrides - Fields to replace.
  * @returns The input.
@@ -51,7 +51,7 @@ function updateProduit(overrides: Partial<UpdateSpaceInput> = {}): UpdateSpaceIn
 
 /** A list of the private space "Design". */
 const MAQUETTES = '019a7100-0000-7000-8000-000000000003';
-/** Atelier Nord with "Produit" (CAD, version 3, owned by Camille Martin) and the private "Design" (DES, Hugo Dubois). */
+/** Atelier Nord with "Product" (CAD, version 3, owned by Camille Martin) and the private "Design" (DES, Hugo Dubois). */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState({ version: 3 }), designState()],
@@ -96,7 +96,7 @@ describe('UpdateSpace: a member with edit on the space changes it', () => {
     );
 
     expect(spaces.spaces.get(PRODUIT)).toMatchObject({
-      name: 'Produit',
+      name: 'Product',
       prefix: 'CAD',
       icon: 'rocket',
       color: 'violet',
@@ -135,7 +135,7 @@ describe('UpdateSpace: a change that changes nothing stores nothing and emits no
     const spaces = atelierNord();
 
     await updateSpace(spaces, atelierNordMembers()).execute(
-      updateProduit({ patch: { name: ' Produit ', color: 'violet', visibility: 'organization' } }),
+      updateProduit({ patch: { name: ' Product ', color: 'violet', visibility: 'organization' } }),
     );
 
     expect(spaces.spaces.get(PRODUIT)?.version).toBe(3);
@@ -163,7 +163,7 @@ describe('UpdateSpace: the version sent in If-Match is the stored version', () =
     );
 
     expect(refusal).toEqual({ reason: 'version-mismatch', version: 3 });
-    expect(spaces.spaces.get(PRODUIT)?.name).toBe('Produit');
+    expect(spaces.spaces.get(PRODUIT)?.name).toBe('Product');
     expect(spaces.events).toEqual([]);
   });
 
@@ -462,7 +462,7 @@ describe('UpdateSpace: a space the caller does not see is unknown', () => {
 });
 
 describe('UpdateSpace: a space made private is never left to an owner who is no longer a member', () => {
-  /** "Produit" at version 3, owned by Hugo Dubois, who has since left the organization. */
+  /** "Product" at version 3, owned by Hugo Dubois, who has since left the organization. */
   function ownedByALeaver(): InMemorySpaces {
     return new InMemorySpaces({ spaces: [spaceState({ ownerUserId: HUGO, version: 3 })] });
   }
@@ -614,7 +614,7 @@ describe('UpdateSpace: a change of a space needs edit on it, then the version, t
   function designSharedWithLea(role: 'edit' | 'comment' | 'view'): InMemorySpaces {
     return new InMemorySpaces({
       spaces: [designState({ version: 2 })],
-      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' })],
+      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' })],
       grants: [spaceGrantOf(DESIGN, LEA, role), listGrantOf(DESIGN, MAQUETTES, NADIA, 'edit')],
     });
   }

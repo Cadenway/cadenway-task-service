@@ -18,7 +18,7 @@ import {
 } from '../../../tasks.fixture.js';
 import { ListSpaceMilestones } from './list-space-milestones.use-case.js';
 
-/** First page of milestones in Produit for its owner. */
+/** First page of milestones in Product for its owner. */
 const request = {
   organizationId: ATELIER_NORD,
   actorUserId: CAMILLE,

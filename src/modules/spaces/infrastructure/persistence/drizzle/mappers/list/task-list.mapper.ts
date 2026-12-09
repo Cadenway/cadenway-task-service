@@ -35,7 +35,7 @@ function toSprint(row: TaskListRow): Sprint | null {
  * Function toTaskList
  *
  * @description
- * Maps a row to the list it stores, its switch "Accès de l’organisation", its archive and its
+ * Maps a row to the list it stores, its switch "Organization access", its archive and its
  * tombstone included. The sprint dates stay `YYYY-MM-DD` strings.
  *
  * @param {TaskListRow} row - The row.

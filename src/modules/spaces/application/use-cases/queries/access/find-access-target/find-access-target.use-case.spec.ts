@@ -38,7 +38,7 @@ function find(overrides: Partial<FindAccessTargetInput> = {}): FindAccessTargetI
   };
 }
 
-/** Produit with Sprint 14 (switch off) shared with Nadia Benali; the private Design shared with Inès Robert. */
+/** Product with Sprint 14 (switch off) shared with Nadia Benali; the private Design shared with Inès Robert. */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState()],
@@ -91,7 +91,7 @@ describe('FindAccessTarget: the target of an access request, seen or not', () =>
     expect(ofNadia).toEqual({
       kind: 'list',
       spaceId: PRODUIT,
-      spaceName: 'Produit',
+      spaceName: 'Product',
       spaceOwnerUserId: CAMILLE,
       listId: SPRINT_14,
       listName: 'Sprint 14',

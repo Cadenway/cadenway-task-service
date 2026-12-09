@@ -304,7 +304,7 @@ export class DrizzleTaskListRepository implements TaskListRepository {
    * Method update
    *
    * @description
-   * Writes the name, the look, the sprint, the switch "Accès de l’organisation", the archive
+   * Writes the name, the look, the sprint, the switch "Organization access", the archive
    * (`archived_at`, `archived_by_*`, `restored_at`) and the tombstone (`deleted_at`,
    * `deleted_by_*`) of a locked list, with its version and `updated_at`. The space of a list never
    * changes.

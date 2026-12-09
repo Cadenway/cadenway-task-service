@@ -38,7 +38,7 @@ function createDesign(overrides: Partial<CreateSpaceInput> = {}): CreateSpaceInp
   };
 }
 
-/** Atelier Nord with its space "Produit" (CAD). */
+/** Atelier Nord with its space "Product" (CAD). */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({ spaces: [spaceState()] });
 }

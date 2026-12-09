@@ -2,7 +2,7 @@
  * Interface EmptyTrashInput
  *
  * @description
- * "Vider la corbeille": every entry the actor may restore, handed to the purge.
+ * "Empty trash": every entry the actor may restore, handed to the purge.
  */
 export interface EmptyTrashInput {
   // #region Properties

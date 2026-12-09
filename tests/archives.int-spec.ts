@@ -102,7 +102,7 @@ const atelierDeltaId = '01938f6e-0000-7000-8000-000000000002';
 /** The date of the scenarios, inside Sprint 14. */
 const today = '2026-11-08';
 
-/** A date inside Sprint 13, for the current sprints of "Accueil". */
+/** A date inside Sprint 13, for the current sprints of "Home". */
 const inSprint13 = '2026-10-25';
 
 /** An `If-Match` no version of the scenarios reaches. */
@@ -126,13 +126,13 @@ const ines: Person = {
   memberId: '01938f6e-9000-7000-8000-0000000000c2',
 };
 
-/** Hugo Dubois (HD), member of Atelier Nord, owner of the private space "Recherche". */
+/** Hugo Dubois (HD), member of Atelier Nord, owner of the private space "Research". */
 const hugo: Person = {
   userId: '01938f6e-8a42-7d5b-b2c9-5e1f3a6d9c26',
   memberId: '01938f6e-9000-7000-8000-0000000000c3',
 };
 
-/** Léa Petit (LP), member of Atelier Nord, given `view` on "Recherche". */
+/** Léa Petit (LP), member of Atelier Nord, given `view` on "Research". */
 const lea: Person = {
   userId: '01938f6e-8a42-7d5b-b2c9-5e1f3a6d9c27',
   memberId: '01938f6e-9000-7000-8000-0000000000c4',
@@ -226,16 +226,16 @@ type TaskBody = z.output<typeof GetTaskInternalResponse>;
 /** The overview of a space. */
 type OverviewBody = z.output<typeof GetSpaceOverviewInternalResponse>;
 
-/** The task part of "Accueil". */
+/** The task part of "Home". */
 type HomeBody = z.output<typeof GetHomeInternalResponse>;
 
-/** One page of "Mes tâches". */
+/** One page of "My tasks". */
 type MyTasksBody = z.output<typeof ListMyTasksInternalResponse>;
 
-/** One page of the tab "Listes" of "Archives". */
+/** One page of the tab "Lists" of "Archives". */
 type ArchivedListPageBody = z.output<typeof ListArchivedListsInternalResponse>;
 
-/** One page of the tab "Tâches" of "Archives". */
+/** One page of the tab "Tasks" of "Archives". */
 type ArchivedTaskPageBody = z.output<typeof ListArchivedTasksInternalResponse>;
 
 /**
@@ -505,13 +505,13 @@ describe('the archives of lists and tasks', () => {
   let migrator: pg.Pool;
 
   // The fixture every scenario shares, created once the members are known.
-  let produit: SpaceCreated;
+  let product: SpaceCreated;
   let sprint13: ListBody;
   let sprint14: ListBody;
   let backlog: ListBody;
-  let recherche: SpaceCreated;
-  let entretiens: ListBody;
-  let synthese: ListBody;
+  let research: SpaceCreated;
+  let interviews: ListBody;
+  let synthesis: ListBody;
   let gridUpdate: TaskBody;
   let cookieBanner: TaskBody;
   let interviewGuide: TaskBody;
@@ -1009,11 +1009,11 @@ describe('the archives of lists and tasks', () => {
   }
 
   /**
-   * Reads the task part of "Accueil".
+   * Reads the task part of "Home".
    *
    * @param actor - Who reads.
    * @param on - The date of the caller.
-   * @returns "Accueil".
+   * @returns "Home".
    */
   async function homeOf(actor: Person, on: string = today): Promise<HomeBody> {
     return read(GetHomeInternalResponse, `/internal/v1/users/${actor.userId}/home`, actor, {
@@ -1022,7 +1022,7 @@ describe('the archives of lists and tasks', () => {
   }
 
   /**
-   * Reads the open tasks of "Mes tâches".
+   * Reads the open tasks of "My tasks".
    *
    * @param actor - Who reads.
    * @returns The first page of 100 with the counts of both tabs.
@@ -1138,7 +1138,7 @@ describe('the archives of lists and tasks', () => {
   }
 
   /**
-   * Reads a page of the tab "Listes" of "Archives".
+   * Reads a page of the tab "Lists" of "Archives".
    *
    * @param actor - Who reads.
    * @param query - Cursor and limit; 100 by default.
@@ -1152,7 +1152,7 @@ describe('the archives of lists and tasks', () => {
   }
 
   /**
-   * Reads a page of the tab "Tâches" of "Archives".
+   * Reads a page of the tab "Tasks" of "Archives".
    *
    * @param actor - Who reads.
    * @param query - Cursor and limit; 100 by default.
@@ -1328,56 +1328,56 @@ describe('the archives of lists and tasks', () => {
       { timeout: 60_000, interval: 500 },
     );
 
-    // "Produit" of Camille, the first space of the organization, with Sprint 13, Sprint 14 and the
-    // backlog; "Recherche", the private space of Hugo, which Léa sees with `view`.
-    produit = await createSpace(camille, {
-      name: 'Produit',
+    // "Product" of Camille, the first space of the organization, with Sprint 13, Sprint 14 and the
+    // backlog; "Research", the private space of Hugo, which Léa sees with `view`.
+    product = await createSpace(camille, {
+      name: 'Product',
       prefix: 'CAD',
       icon: 'rocket',
       color: 'violet',
     });
-    sprint13 = await createList(camille, produit.space.id, {
+    sprint13 = await createList(camille, product.space.id, {
       name: 'Sprint 13',
       icon: 'lightning',
       color: 'violet',
       sprint: {
         startDate: '2026-10-20',
         endDate: '2026-11-02',
-        goal: 'Livrer les invitations par lien.',
+        goal: 'Ship invitations by link.',
       },
     });
-    sprint14 = await createList(camille, produit.space.id, {
+    sprint14 = await createList(camille, product.space.id, {
       name: 'Sprint 14',
       icon: 'lightning',
       color: 'violet',
       sprint: {
         startDate: '2026-11-03',
         endDate: '2026-11-17',
-        goal: 'Livrer la connexion SSO et la page des quotas d’organisation.',
+        goal: 'Ship SSO sign-in and the organization quotas page.',
       },
     });
-    backlog = await createList(camille, produit.space.id, { name: 'Backlog produit' });
+    backlog = await createList(camille, product.space.id, { name: 'Product backlog' });
     gridUpdate = await createTask(camille, sprint13.id, {
-      name: 'Mettre à jour la grille tarifaire',
+      name: 'Update the pricing grid',
       priority: 'haute',
       assigneeIds: [lea.userId],
       dueDate: '2026-11-10',
-      labels: ['Tarifs'],
+      labels: ['Pricing'],
     });
     cookieBanner = await createTask(camille, sprint13.id, {
-      name: 'Bandeau cookies',
+      name: 'Cookie banner',
       status: 'done',
-      subtasks: [{ name: 'Texte du bandeau' }],
+      subtasks: [{ name: 'Banner text' }],
     });
-    recherche = await createSpace(hugo, {
-      name: 'Recherche',
+    research = await createSpace(hugo, {
+      name: 'Research',
       prefix: 'RCH',
       visibility: 'private',
     });
-    entretiens = await createList(hugo, recherche.space.id, { name: 'Entretiens' });
-    synthese = await createList(hugo, recherche.space.id, { name: 'Synthèse' });
-    await grant(hugo, 'spaces', recherche.space.id, lea.userId, 'view');
-    interviewGuide = await createTask(hugo, entretiens.id, { name: 'Guide d’entretien' });
+    interviews = await createList(hugo, research.space.id, { name: 'Interviews' });
+    synthesis = await createList(hugo, research.space.id, { name: 'Synthesis' });
+    await grant(hugo, 'spaces', research.space.id, lea.userId, 'view');
+    interviewGuide = await createTask(hugo, interviews.id, { name: 'Interview guide' });
   }, 240_000);
 
   afterAll(async () => {
@@ -1392,8 +1392,8 @@ describe('the archives of lists and tasks', () => {
   });
 
   describe('without an archive, every Task and TaskList answers archivedAt and archivedBy null', () => {
-    it('answers every TaskList with archivedAt and archivedBy null: a creation, a read, a patch, the lists of a space, the counters, the overview and "Accueil"', async () => {
-      const answers: unknown[] = [produit, sprint13, sprint14, backlog];
+    it('answers every TaskList with archivedAt and archivedBy null: a creation, a read, a patch, the lists of a space, the counters, the overview and "Home"', async () => {
+      const answers: unknown[] = [product, sprint13, sprint14, backlog];
       answers.push(await readList(sprint14.id));
       const patched = await send('patch', `/internal/v1/lists/${backlog.id}`, camille, {
         body: { color: 'azur' },
@@ -1403,7 +1403,7 @@ describe('the archives of lists and tasks', () => {
       answers.push(
         await read(
           ListListsInternalResponse,
-          `/internal/v1/spaces/${produit.space.id}/lists`,
+          `/internal/v1/spaces/${product.space.id}/lists`,
           camille,
         ),
       );
@@ -1417,7 +1417,7 @@ describe('the archives of lists and tasks', () => {
           },
         ),
       );
-      answers.push(await overviewOf(produit.space.id));
+      answers.push(await overviewOf(product.space.id));
       answers.push(await homeOf(camille, inSprint13));
       answers.push(await homeOf(lea));
 
@@ -1428,13 +1428,13 @@ describe('the archives of lists and tasks', () => {
 
     it('answers every Task with archivedAt and archivedBy null: a creation, a read, a patch, a subtask, an assignee, a label, a checklist item and the detail', async () => {
       const sso = await createTask(camille, sprint14.id, {
-        name: 'Refondre l’écran de connexion SSO',
+        name: 'Redesign the SSO sign-in screen',
         priority: 'urgente',
       });
       const answers: unknown[] = [sso, gridUpdate, cookieBanner, interviewGuide];
       answers.push(await readTask(sso.key));
-      answers.push(await patchTask(sso.key, { name: 'Refondre l’écran de connexion SSO (v2)' }));
-      answers.push(await createSubtask(sso.key, { name: 'Maquette validée' }));
+      answers.push(await patchTask(sso.key, { name: 'Redesign the SSO sign-in screen (v2)' }));
+      answers.push(await createSubtask(sso.key, { name: 'Approved mockup' }));
       const assigned = await send(
         'put',
         `/internal/v1/tasks/${sso.key}/assignees/${hugo.userId}`,
@@ -1444,12 +1444,12 @@ describe('the archives of lists and tasks', () => {
       expect(assigned.status, assigned.text).toBe(200);
       answers.push(conforms(AssignTaskInternalResponse, bodyOf(assigned)));
       const labelled = await send('post', `/internal/v1/tasks/${sso.key}/labels/add`, camille, {
-        body: { name: 'Sécurité' },
+        body: { name: 'Security' },
       });
       expect(labelled.status, labelled.text).toBe(200);
       answers.push(conforms(AddTaskLabelInternalResponse, bodyOf(labelled)));
       const item = await send('post', `/internal/v1/tasks/${sso.key}/checklist-items`, camille, {
-        body: { text: 'Relire les écrans' },
+        body: { text: 'Review the screens' },
       });
       expect(item.status, item.text).toBe(201);
       answers.push(conforms(AddChecklistItemInternalResponse, bodyOf(item)));
@@ -1472,7 +1472,7 @@ describe('the archives of lists and tasks', () => {
 
   describe('archiving a list hides it from its space and keeps it readable by its id', () => {
     it('archives Sprint 13 for Camille: 200 with archivedAt, archivedBy, the next version and its ETag, and list.archived.v1 at the same instant', async () => {
-      overviewBefore = await overviewOf(produit.space.id);
+      overviewBefore = await overviewOf(product.space.id);
       homeInSprint13Before = await homeOf(camille, inSprint13);
       leaMyTasksBefore = await myTasksOf(lea);
       leaHomeBefore = await homeOf(lea);
@@ -1502,14 +1502,14 @@ describe('the archives of lists and tasks', () => {
         actor: { type: 'user', id: camille.userId },
         version: archived.version,
         listId: sprint13.id,
-        spaceId: produit.space.id,
+        spaceId: product.space.id,
         name: 'Sprint 13',
         icon: 'lightning',
         color: 'violet',
         sprint: {
           startDate: '2026-10-20',
           endDate: '2026-11-02',
-          goal: 'Livrer les invitations par lien.',
+          goal: 'Ship invitations by link.',
         },
         organizationAccess: true,
       });
@@ -1534,7 +1534,7 @@ describe('the archives of lists and tasks', () => {
     it('answers 404 list.not-found for an unknown list and for a list the actor does not see', async () => {
       for (const [actor, listId] of [
         [camille, randomUUID()],
-        [camille, entretiens.id],
+        [camille, interviews.id],
         [chloe, sprint14.id],
       ] as const) {
         expectProblem(await act('archive', 'lists', listId, actor), 404, 'list.not-found');
@@ -1546,7 +1546,7 @@ describe('the archives of lists and tasks', () => {
       const total = await outboxTotal();
 
       expectProblem(
-        await act('archive', 'lists', entretiens.id, lea),
+        await act('archive', 'lists', interviews.id, lea),
         403,
         'access.role-insufficient',
         {
@@ -1555,8 +1555,8 @@ describe('the archives of lists and tasks', () => {
         },
       );
 
-      expect(await readList(entretiens.id, hugo)).toMatchObject({
-        version: entretiens.version,
+      expect(await readList(interviews.id, hugo)).toMatchObject({
+        version: interviews.version,
         archivedAt: null,
         archivedBy: null,
       });
@@ -1564,29 +1564,29 @@ describe('the archives of lists and tasks', () => {
     });
 
     it('checks If-Match after the role: 404, then 403, then 412 with the version, and archives with the right one', async () => {
-      const version = (await readList(synthese.id, hugo)).version;
+      const version = (await readList(synthesis.id, hugo)).version;
 
       expectProblem(
-        await act('archive', 'lists', synthese.id, camille, { headers: stale }),
+        await act('archive', 'lists', synthesis.id, camille, { headers: stale }),
         404,
         'list.not-found',
       );
       expectProblem(
-        await act('archive', 'lists', synthese.id, lea, { headers: stale }),
+        await act('archive', 'lists', synthesis.id, lea, { headers: stale }),
         403,
         'access.role-insufficient',
         { role: 'view', requiredRole: 'edit' },
       );
       expectProblem(
-        await act('archive', 'lists', synthese.id, hugo, { headers: stale }),
+        await act('archive', 'lists', synthesis.id, hugo, { headers: stale }),
         412,
         'request.version-mismatch',
         { version },
       );
-      expect((await readList(synthese.id, hugo)).archivedAt).toBeNull();
+      expect((await readList(synthesis.id, hugo)).archivedAt).toBeNull();
 
       const archived = listAnswer(
-        await act('archive', 'lists', synthese.id, hugo, {
+        await act('archive', 'lists', synthesis.id, hugo, {
           headers: { 'If-Match': etagOf(version) },
         }),
         ArchiveListInternalResponse,
@@ -1615,8 +1615,8 @@ describe('the archives of lists and tasks', () => {
     });
   });
 
-  describe('an archived list leaves its space, the overview and "Accueil", and keeps the rest', () => {
-    it('leaves Sprint 13 out of the lists of Produit, of the overview (lists, listCount, taskCount) and of the sprints and lists of "Accueil"', async () => {
+  describe('an archived list leaves its space, the overview and "Home", and keeps the rest', () => {
+    it('leaves Sprint 13 out of the lists of Product, of the overview (lists, listCount, taskCount) and of the sprints and lists of "Home"', async () => {
       const counts = await read(
         GetListCountsInternalResponse,
         `/internal/v1/lists/${sprint13.id}/counts`,
@@ -1627,12 +1627,12 @@ describe('the archives of lists and tasks', () => {
       );
       expect(counts.counts.total).toBe(2);
 
-      expect(await listNamesOf(produit.space.id)).toEqual([
+      expect(await listNamesOf(product.space.id)).toEqual([
         FRENCH_CATALOG.firstListName,
         'Sprint 14',
-        'Backlog produit',
+        'Product backlog',
       ]);
-      const overview = await overviewOf(produit.space.id);
+      const overview = await overviewOf(product.space.id);
       expect(overview.items.map((item) => item.list.name)).toEqual(
         overviewBefore.items.map((item) => item.list.name).filter((name) => name !== 'Sprint 13'),
       );
@@ -1645,12 +1645,12 @@ describe('the archives of lists and tasks', () => {
       expect(home.sprints.map((item) => item.list.id)).not.toContain(sprint13.id);
       expect(
         home.lists
-          .filter((item) => item.list.spaceId === produit.space.id)
+          .filter((item) => item.list.spaceId === product.space.id)
           .map((item) => item.list.name),
-      ).toEqual([FRENCH_CATALOG.firstListName, 'Sprint 14', 'Backlog produit']);
+      ).toEqual([FRENCH_CATALOG.firstListName, 'Sprint 14', 'Product backlog']);
     });
 
-    it('keeps its tasks in "Mes tâches", the stats and priorities of "Accueil" and the labels', async () => {
+    it('keeps its tasks in "My tasks", the stats and priorities of "Home" and the labels', async () => {
       expect(await myTasksOf(lea)).toEqual(leaMyTasksBefore);
       expect(leaMyTasksBefore.items.map((task) => task.key)).toContain(gridUpdate.key);
       const home = await homeOf(lea);
@@ -1658,7 +1658,7 @@ describe('the archives of lists and tasks', () => {
       expect(home.priorities).toEqual(leaHomeBefore.priorities);
       expect(home.priorities.map((task) => task.key)).toContain(gridUpdate.key);
       expect(await labelsOf(lea)).toEqual(leaLabelsBefore);
-      expect(leaLabelsBefore).toContain('Tarifs');
+      expect(leaLabelsBefore).toContain('Pricing');
     });
 
     it('keeps Sprint 13 readable by its id with its archive, with its tasks, counters and activity, and its tasks readable and changeable by key', async () => {
@@ -1738,7 +1738,7 @@ describe('the archives of lists and tasks', () => {
         expect(response.status, response.text).toBe(200);
         expect(conforms(CheckListAccessInternalResponse, bodyOf(response))).toEqual({
           role,
-          spaceId: produit.space.id,
+          spaceId: product.space.id,
           listId: sprint13.id,
           taskKey: null,
         });
@@ -1747,7 +1747,7 @@ describe('the archives of lists and tasks', () => {
 
     it('still takes new tasks: POST /lists/{id}/tasks creates a live task in an archived list', async () => {
       const created = await createTask(camille, sprint13.id, {
-        name: 'Nouvelle grille des offres',
+        name: 'New plans grid',
       });
 
       expect(created).toMatchObject({ listId: sprint13.id, archivedAt: null, archivedBy: null });
@@ -1757,7 +1757,7 @@ describe('the archives of lists and tasks', () => {
   });
 
   describe('restoring a list puts it back at the end of its space', () => {
-    it('restores Sprint 13: 200 with archivedAt null and the next version, list.unarchived.v1, and the list last in Produit and in "Accueil"', async () => {
+    it('restores Sprint 13: 200 with archivedAt null and the next version, list.unarchived.v1, and the list last in Product and in "Home"', async () => {
       const before = await readList(sprint13.id);
       const eventsBefore = (await outboxOf('listId', sprint13.id)).length;
 
@@ -1777,22 +1777,22 @@ describe('the archives of lists and tasks', () => {
         actor: { type: 'user', id: camille.userId },
         version: restored.version,
         listId: sprint13.id,
-        spaceId: produit.space.id,
+        spaceId: product.space.id,
         name: 'Sprint 13',
         color: 'indigo',
         organizationAccess: true,
       });
 
-      const order = [FRENCH_CATALOG.firstListName, 'Sprint 14', 'Backlog produit', 'Sprint 13'];
-      expect(await listNamesOf(produit.space.id)).toEqual(order);
+      const order = [FRENCH_CATALOG.firstListName, 'Sprint 14', 'Product backlog', 'Sprint 13'];
+      expect(await listNamesOf(product.space.id)).toEqual(order);
       const home = await homeOf(camille, inSprint13);
       expect(
         home.lists
-          .filter((item) => item.list.spaceId === produit.space.id)
+          .filter((item) => item.list.spaceId === product.space.id)
           .map((item) => item.list.name),
       ).toEqual(order);
       expect(home.sprints.map((item) => item.list.id)).toContain(sprint13.id);
-      expect((await overviewOf(produit.space.id)).listCount).toBe(overviewBefore.listCount);
+      expect((await overviewOf(product.space.id)).listCount).toBe(overviewBefore.listCount);
     });
 
     it('answers a list that is not archived with 200 and the same version, and emits nothing', async () => {
@@ -1804,45 +1804,45 @@ describe('the archives of lists and tasks', () => {
     });
 
     it('refuses a restoration as an archive: 404 for a list the actor does not see, 403 for a view grantee, then 412, and restores with the right version', async () => {
-      const version = (await readList(synthese.id, hugo)).version;
+      const version = (await readList(synthesis.id, hugo)).version;
 
       expectProblem(
-        await act('unarchive', 'lists', synthese.id, camille, { headers: stale }),
+        await act('unarchive', 'lists', synthesis.id, camille, { headers: stale }),
         404,
         'list.not-found',
       );
       expectProblem(
-        await act('unarchive', 'lists', synthese.id, lea, { headers: stale }),
+        await act('unarchive', 'lists', synthesis.id, lea, { headers: stale }),
         403,
         'access.role-insufficient',
         { role: 'view', requiredRole: 'edit' },
       );
       expectProblem(
-        await act('unarchive', 'lists', synthese.id, hugo, { headers: stale }),
+        await act('unarchive', 'lists', synthesis.id, hugo, { headers: stale }),
         412,
         'request.version-mismatch',
         { version },
       );
-      expect((await readList(synthese.id, hugo)).archivedAt).not.toBeNull();
+      expect((await readList(synthesis.id, hugo)).archivedAt).not.toBeNull();
 
       const restored = listAnswer(
-        await act('unarchive', 'lists', synthese.id, hugo, {
+        await act('unarchive', 'lists', synthesis.id, hugo, {
           headers: { 'If-Match': etagOf(version) },
         }),
         UnarchiveListInternalResponse,
       );
       expect(restored).toMatchObject({ version: version + 1, archivedAt: null });
-      expect(await listNamesOf(recherche.space.id, hugo)).toEqual([
+      expect(await listNamesOf(research.space.id, hugo)).toEqual([
         FRENCH_CATALOG.firstListName,
-        'Entretiens',
-        'Synthèse',
+        'Interviews',
+        'Synthesis',
       ]);
     });
   });
 
-  // The tree of « Ancienne page des tarifs » in "Refonte du site" (Produit): the root, two
+  // The tree of "Old pricing page" in "Site redesign" (Product): the root, two
   // subtasks, a grandchild and a subtask archived on its own before the root.
-  let refonte: ListBody;
+  let redesign: ListBody;
   let maintenance: ListBody;
   let oldPricing: TaskBody;
   let oldGrid: TaskBody;
@@ -1852,25 +1852,25 @@ describe('the archives of lists and tasks', () => {
   let pricingItemId = '';
 
   describe('archiving a task archives its live subtree as one archive', () => {
-    it('archives « Ancienne page des tarifs » with its live subtasks at every level, whatever their status: one instant, actor and next version each, and task.archived.v1 root first then by depth', async () => {
-      refonte = await createList(camille, produit.space.id, { name: 'Refonte du site' });
-      maintenance = await createList(camille, produit.space.id, { name: 'Maintenance du site' });
-      oldPricing = await createTask(camille, refonte.id, {
-        name: 'Ancienne page des tarifs',
+    it('archives "Old pricing page" with its live subtasks at every level, whatever their status: one instant, actor and next version each, and task.archived.v1 root first then by depth', async () => {
+      redesign = await createList(camille, product.space.id, { name: 'Site redesign' });
+      maintenance = await createList(camille, product.space.id, { name: 'Site maintenance' });
+      oldPricing = await createTask(camille, redesign.id, {
+        name: 'Old pricing page',
         status: 'done',
         priority: 'basse',
         assigneeIds: [hugo.userId],
         labels: ['Front'],
         estimateMinutes: 120,
       });
-      oldGrid = await createSubtask(oldPricing.key, { name: 'Captures de l’ancienne grille' });
+      oldGrid = await createSubtask(oldPricing.key, { name: 'Screenshots of the old grid' });
       redirect = await createSubtask(oldPricing.key, {
-        name: 'Rediriger l’ancienne URL',
+        name: 'Redirect the old URL',
         status: 'done',
       });
-      pdfs = await createSubtask(oldPricing.key, { name: 'Archiver les PDF de la grille' });
+      pdfs = await createSubtask(oldPricing.key, { name: 'Archive the grid PDFs' });
       exportShots = await createSubtask(oldGrid.key, {
-        name: 'Exporter les captures',
+        name: 'Export the screenshots',
         status: 'blocked',
       });
       const item = await send(
@@ -1878,7 +1878,7 @@ describe('the archives of lists and tasks', () => {
         `/internal/v1/tasks/${oldPricing.key}/checklist-items`,
         camille,
         {
-          body: { text: 'Vérifier les liens' },
+          body: { text: 'Check the links' },
         },
       );
       expect(item.status, item.text).toBe(201);
@@ -1948,8 +1948,8 @@ describe('the archives of lists and tasks', () => {
           actor: { type: 'user', id: camille.userId },
           rootKey: oldPricing.key,
           version: (before.get(payload.key)?.version ?? 0) + 1,
-          listId: refonte.id,
-          spaceId: produit.space.id,
+          listId: redesign.id,
+          spaceId: product.space.id,
           parentKey: before.get(payload.key)?.parentKey,
         });
         // One instant for every event, the archivedAt of the archive.
@@ -1957,7 +1957,7 @@ describe('the archives of lists and tasks', () => {
         expect(payload.occurredAt).toBe(archived.archivedAt);
       }
       expect(payloads[0]).toMatchObject({
-        name: 'Ancienne page des tarifs',
+        name: 'Old pricing page',
         status: 'done',
         priority: 'basse',
         assigneeIds: [hugo.userId],
@@ -2022,7 +2022,7 @@ describe('the archives of lists and tasks', () => {
     });
   });
 
-  // « Pages publiques » (Produit): what an archived task is left out of.
+  // "Public pages" (Product): what an archived task is left out of.
   let publicPages: ListBody;
   let homePage: TaskBody;
   let homeMockup: TaskBody;
@@ -2042,25 +2042,25 @@ describe('the archives of lists and tasks', () => {
   let archivedActivity = 0;
 
   describe('an archived task is left out of every collection and count, and reads by its key', () => {
-    it('leaves « Ancienne FAQ » and its subtask out of the tasks of its list, its groups and counters, and the overview', async () => {
-      publicPages = await createList(camille, produit.space.id, { name: 'Pages publiques' });
-      homePage = await createTask(camille, publicPages.id, { name: 'Refondre la page d’accueil' });
-      homeMockup = await createSubtask(homePage.key, { name: 'Maquette de la page d’accueil' });
-      homeTexts = await createSubtask(homePage.key, { name: 'Textes de la page d’accueil' });
+    it('leaves "Old FAQ" and its subtask out of the tasks of its list, its groups and counters, and the overview', async () => {
+      publicPages = await createList(camille, product.space.id, { name: 'Public pages' });
+      homePage = await createTask(camille, publicPages.id, { name: 'Redesign the home page' });
+      homeMockup = await createSubtask(homePage.key, { name: 'Home page mockup' });
+      homeTexts = await createSubtask(homePage.key, { name: 'Home page copy' });
       oldFaq = await createTask(camille, publicPages.id, {
-        name: 'Ancienne FAQ',
+        name: 'Old FAQ',
         priority: 'haute',
         assigneeIds: [hugo.userId],
         dueDate: '2026-11-05',
         labels: ['FAQ'],
       });
       obsoleteQuestions = await createSubtask(oldFaq.key, {
-        name: 'Questions obsolètes',
+        name: 'Obsolete questions',
         assigneeIds: [hugo.userId],
         dueDate: today,
         labels: ['FAQ'],
       });
-      oldContact = await createSubtask(oldFaq.key, { name: 'Ancienne rubrique contact' });
+      oldContact = await createSubtask(oldFaq.key, { name: 'Old contact section' });
       oldContact = await archiveTask(oldContact.key);
 
       rootsBefore = await tasksOf(publicPages.id);
@@ -2086,7 +2086,7 @@ describe('the archives of lists and tasks', () => {
           },
         )
       ).counts;
-      publicOverviewBefore = await overviewOf(produit.space.id);
+      publicOverviewBefore = await overviewOf(product.space.id);
       hugoMyTasksBefore = await myTasksOf(hugo);
       hugoHomeBefore = await homeOf(hugo);
       hugoLabelsBefore = await labelsOf(hugo);
@@ -2129,12 +2129,12 @@ describe('the archives of lists and tasks', () => {
         open: countsBefore.open - 1,
         late: 0,
       });
-      const overview = await overviewOf(produit.space.id);
+      const overview = await overviewOf(product.space.id);
       expect(overview.taskCount).toBe(publicOverviewBefore.taskCount - 1);
       expect(overview.items.find((item) => item.list.id === publicPages.id)?.counts.total).toBe(1);
     });
 
-    it('leaves them out of "Mes tâches", the stats and priorities of "Accueil" and the labels: a label only archived tasks carry disappears', async () => {
+    it('leaves them out of "My tasks", the stats and priorities of "Home" and the labels: a label only archived tasks carry disappears', async () => {
       expect(hugoMyTasksBefore.items.map((task) => task.key)).toEqual(
         expect.arrayContaining([oldFaq.key, obsoleteQuestions.key]) as unknown,
       );
@@ -2200,7 +2200,7 @@ describe('the archives of lists and tasks', () => {
       expect(await subtasksOf(oldFaq.key)).toEqual({ keys: [obsoleteQuestions.key], total: 1 });
       expect((await detailOf(obsoleteQuestions.key)).parent).toEqual({
         key: oldFaq.key,
-        name: 'Ancienne FAQ',
+        name: 'Old FAQ',
         status: 'todo',
       });
       // An archive alone shows no subtask of the archive of its parent.
@@ -2219,20 +2219,20 @@ describe('the archives of lists and tasks', () => {
         expect(response.status, response.text).toBe(200);
         expect(conforms(CheckTaskAccessInternalResponse, bodyOf(response))).toEqual({
           role: 'edit',
-          spaceId: produit.space.id,
+          spaceId: product.space.id,
           listId: publicPages.id,
           taskId: oldFaqId,
           taskKey: oldFaq.key,
         });
       }
-      const archivedInRecherche = await send(
+      const archivedInResearch = await send(
         'get',
         `/internal/v1/tasks/${interviewGuide.key}/access`,
         lea,
         realtime,
       );
-      expect(archivedInRecherche.status, archivedInRecherche.text).toBe(200);
-      expect(conforms(CheckTaskAccessInternalResponse, bodyOf(archivedInRecherche))).toMatchObject({
+      expect(archivedInResearch.status, archivedInResearch.text).toBe(200);
+      expect(conforms(CheckTaskAccessInternalResponse, bodyOf(archivedInResearch))).toMatchObject({
         role: 'view',
         taskId: await taskIdOf(interviewGuide.key),
         taskKey: interviewGuide.key,
@@ -2248,18 +2248,18 @@ describe('the archives of lists and tasks', () => {
       const total = await outboxTotal();
       const key = oldPricing.key;
       const calls: readonly (readonly [HttpMethod, string, object | undefined])[] = [
-        ['patch', `/internal/v1/tasks/${key}`, { name: 'Nouvelle page des tarifs' }],
+        ['patch', `/internal/v1/tasks/${key}`, { name: 'New pricing page' }],
         ['patch', `/internal/v1/tasks/${key}`, { status: 'progress' }],
         ['patch', `/internal/v1/tasks/${key}`, { listId: backlog.id }],
         ['patch', `/internal/v1/tasks/${key}`, { parentKey: null }],
         ['put', `/internal/v1/tasks/${key}/assignees/${lea.userId}`, {}],
         ['delete', `/internal/v1/tasks/${key}/assignees/${hugo.userId}`, undefined],
-        ['post', `/internal/v1/tasks/${key}/labels/add`, { name: 'Archivé' }],
+        ['post', `/internal/v1/tasks/${key}/labels/add`, { name: 'Archived' }],
         ['post', `/internal/v1/tasks/${key}/labels/remove`, { name: 'Front' }],
-        ['post', `/internal/v1/tasks/${key}/checklist-items`, { text: 'Relire' }],
+        ['post', `/internal/v1/tasks/${key}/checklist-items`, { text: 'Proofread' }],
         ['patch', `/internal/v1/tasks/${key}/checklist-items/${pricingItemId}`, { done: true }],
         ['delete', `/internal/v1/tasks/${key}/checklist-items/${pricingItemId}`, undefined],
-        ['post', `/internal/v1/tasks/${key}/subtasks`, { name: 'Nouvelle grille' }],
+        ['post', `/internal/v1/tasks/${key}/subtasks`, { name: 'New grid' }],
       ];
 
       for (const [method, path, body] of calls) {
@@ -2280,7 +2280,7 @@ describe('the archives of lists and tasks', () => {
       );
       expectProblem(
         await send('post', `/internal/v1/tasks/${exportShots.key}/subtasks`, camille, {
-          body: { name: 'Sous-capture' },
+          body: { name: 'Sub-screenshot' },
         }),
         409,
         'task.archived',
@@ -2294,7 +2294,7 @@ describe('the archives of lists and tasks', () => {
     });
 
     it('answers 409 with the key of the parent to a patch that attaches a live task under an archived one', async () => {
-      const loose = await createTask(camille, refonte.id, { name: 'Plan de redirection' });
+      const loose = await createTask(camille, redesign.id, { name: 'Redirection plan' });
       const total = await outboxTotal();
 
       for (const parent of [oldPricing, exportShots]) {
@@ -2316,7 +2316,7 @@ describe('the archives of lists and tasks', () => {
       for (const headers of [{}, stale]) {
         expectProblem(
           await send('patch', `/internal/v1/tasks/${interviewGuide.key}`, lea, {
-            body: { name: 'Fuite' },
+            body: { name: 'Leak' },
             headers,
           }),
           403,
@@ -2325,9 +2325,9 @@ describe('the archives of lists and tasks', () => {
         );
       }
       for (const [method, path, body] of [
-        ['patch', `/internal/v1/tasks/${oldPricing.key}`, { name: 'Autre nom' }],
+        ['patch', `/internal/v1/tasks/${oldPricing.key}`, { name: 'Other name' }],
         ['put', `/internal/v1/tasks/${oldPricing.key}/assignees/${lea.userId}`, {}],
-        ['post', `/internal/v1/tasks/${oldPricing.key}/labels/add`, { name: 'Autre' }],
+        ['post', `/internal/v1/tasks/${oldPricing.key}/labels/add`, { name: 'Other' }],
       ] as const) {
         expectProblem(
           await send(method, path, camille, { body, headers: stale }),
@@ -2340,8 +2340,8 @@ describe('the archives of lists and tasks', () => {
     });
   });
 
-  // « Plan de la refonte » with its subtask archived, then 25 live ones; « Migrer les
-  // redirections » with its subtask archived, then moved.
+  // "Redesign plan" with its subtask archived, then 25 live ones; "Migrate the redirects" with its
+  // subtask archived, then moved.
   let plan: TaskBody;
   let inventory: TaskBody;
   let migration: TaskBody;
@@ -2349,16 +2349,16 @@ describe('the archives of lists and tasks', () => {
 
   describe('archived subtasks do not count among the 25 subtasks of a parent, and stay put when it moves', () => {
     it('lets a parent take 25 live subtasks once one of its subtasks is archived, and refuses the 26th', async () => {
-      plan = await createTask(camille, refonte.id, { name: 'Plan de la refonte' });
-      inventory = await createSubtask(plan.key, { name: 'Inventaire de l’existant' });
+      plan = await createTask(camille, redesign.id, { name: 'Redesign plan' });
+      inventory = await createSubtask(plan.key, { name: 'Inventory of the existing site' });
       inventory = await archiveTask(inventory.key);
 
       for (let step = 1; step <= 25; step += 1) {
-        await createSubtask(plan.key, { name: `Étape ${String(step)}` });
+        await createSubtask(plan.key, { name: `Step ${String(step)}` });
       }
       expectProblem(
         await send('post', `/internal/v1/tasks/${plan.key}/subtasks`, camille, {
-          body: { name: 'Étape 26' },
+          body: { name: 'Step 26' },
         }),
         422,
         'task.subtask-limit-reached',
@@ -2370,10 +2370,10 @@ describe('the archives of lists and tasks', () => {
     });
 
     it('leaves an archived subtask in its list when its parent moves to another list: it keeps its stored parent and reads as detached', async () => {
-      migration = await createTask(camille, refonte.id, { name: 'Migrer les redirections' });
-      oldRules = await createSubtask(migration.key, { name: 'Anciennes règles nginx' });
+      migration = await createTask(camille, redesign.id, { name: 'Migrate the redirects' });
+      oldRules = await createSubtask(migration.key, { name: 'Old nginx rules' });
       oldRules = await archiveTask(oldRules.key);
-      expect(oldRules).toMatchObject({ listId: refonte.id, parentKey: migration.key });
+      expect(oldRules).toMatchObject({ listId: redesign.id, parentKey: migration.key });
       const total = (await outboxOf('key', oldRules.key)).length;
 
       const moved = await patchTask(migration.key, { listId: maintenance.id });
@@ -2389,15 +2389,15 @@ describe('the archives of lists and tasks', () => {
           where organization_id = $1 and id = $2`,
         [atelierNordId, await taskIdOf(oldRules.key)],
       );
-      expect(stored).toEqual({ list_id: refonte.id, parent_id: await taskIdOf(migration.key) });
+      expect(stored).toEqual({ list_id: redesign.id, parent_id: await taskIdOf(migration.key) });
       expect(await outboxOf('key', oldRules.key)).toHaveLength(total);
     });
   });
 
-  // « Plan de tests » in "Recette", archived with its list; « Audit des liens » archived after its
-  // subtask; « Refonte du tunnel d’achat » attached deeper after its subtask was archived.
+  // "Test plan" in "Acceptance testing", archived with its list; "Link audit" archived after its
+  // subtask; "Checkout funnel redesign" attached deeper after its subtask was archived.
   describe('restoring a task restores its whole archive from its root', () => {
-    it('restores the archive of « Ancienne page des tarifs » from a grandchild: 200 with the root, every member live at the next version, and task.unarchived.v1 root first with rootKey', async () => {
+    it('restores the archive of "Old pricing page" from a grandchild: 200 with the root, every member live at the next version, and task.unarchived.v1 root first with rootKey', async () => {
       const members = [oldPricing.key, oldGrid.key, redirect.key, exportShots.key];
       const before = new Map<string, TaskBody>();
       for (const key of members) {
@@ -2421,7 +2421,7 @@ describe('the archives of lists and tasks', () => {
         const member = await readTask(key);
         expect(member, key).toMatchObject({
           parentKey: before.get(key)?.parentKey,
-          listId: refonte.id,
+          listId: redesign.id,
           version: (before.get(key)?.version ?? 0) + 1,
           archivedAt: null,
           archivedBy: null,
@@ -2445,11 +2445,11 @@ describe('the archives of lists and tasks', () => {
           rootKey: oldPricing.key,
           version: (before.get(payload.key)?.version ?? 0) + 1,
           parentKey: before.get(payload.key)?.parentKey,
-          listId: refonte.id,
+          listId: redesign.id,
         });
       }
       expect(await taskActivityTotal(oldPricing.key)).toBe(activityBeforeRestore);
-      expect((await tasksOf(refonte.id)).keys).toContain(oldPricing.key);
+      expect((await tasksOf(redesign.id)).keys).toContain(oldPricing.key);
     });
 
     it('keeps the parent of a restored root that can take it', async () => {
@@ -2475,23 +2475,25 @@ describe('the archives of lists and tasks', () => {
     });
 
     it('restores the archived list of a restored task with it: list.unarchived.v1 comes before the task events', async () => {
-      const recette = await createList(camille, produit.space.id, { name: 'Recette' });
-      const testPlan = await createTask(camille, recette.id, { name: 'Plan de tests' });
-      const paymentCases = await createSubtask(testPlan.key, { name: 'Cas de paiement' });
+      const acceptance = await createList(camille, product.space.id, {
+        name: 'Acceptance testing',
+      });
+      const testPlan = await createTask(camille, acceptance.id, { name: 'Test plan' });
+      const paymentCases = await createSubtask(testPlan.key, { name: 'Payment cases' });
       await archiveTask(testPlan.key);
-      const archivedList = await archiveList(recette.id);
-      const eventsBefore = (await outboxOf('listId', recette.id)).length;
+      const archivedList = await archiveList(acceptance.id);
+      const eventsBefore = (await outboxOf('listId', acceptance.id)).length;
 
       const root = await unarchiveTask(paymentCases.key);
 
-      expect(root).toMatchObject({ key: testPlan.key, archivedAt: null, listId: recette.id });
-      expect(await readList(recette.id)).toMatchObject({
+      expect(root).toMatchObject({ key: testPlan.key, archivedAt: null, listId: acceptance.id });
+      expect(await readList(acceptance.id)).toMatchObject({
         version: archivedList.version + 1,
         archivedAt: null,
         archivedBy: null,
       });
       expect((await readTask(paymentCases.key)).archivedAt).toBeNull();
-      const events = await outboxSince('listId', recette.id, eventsBefore);
+      const events = await outboxSince('listId', acceptance.id, eventsBefore);
       expect(events.map((event) => event.event_name)).toEqual([
         'list.unarchived.v1',
         'task.unarchived.v1',
@@ -2499,7 +2501,7 @@ describe('the archives of lists and tasks', () => {
       ]);
       expect(conforms(taskEventSchemas['list.unarchived.v1'], events[0]?.payload)).toMatchObject({
         actor: { type: 'user', id: camille.userId },
-        listId: recette.id,
+        listId: acceptance.id,
         version: archivedList.version + 1,
       });
       expect(
@@ -2507,12 +2509,12 @@ describe('the archives of lists and tasks', () => {
           .slice(1)
           .map((event) => conforms(taskEventSchemas['task.unarchived.v1'], event.payload).key),
       ).toEqual([testPlan.key, paymentCases.key]);
-      expect(await listNamesOf(produit.space.id)).toContain('Recette');
+      expect(await listNamesOf(product.space.id)).toContain('Acceptance testing');
     });
 
     it('detaches the restored root from a parent that is archived: parentKey null in the task and in task.unarchived.v1', async () => {
-      const audit = await createTask(camille, refonte.id, { name: 'Audit des liens' });
-      const broken = await createSubtask(audit.key, { name: 'Liens cassés' });
+      const audit = await createTask(camille, redesign.id, { name: 'Link audit' });
+      const broken = await createSubtask(audit.key, { name: 'Broken links' });
       await archiveTask(broken.key);
       const archivedAudit = await archiveTask(audit.key);
       const eventsBefore = (await outboxOf('rootKey', broken.key)).length;
@@ -2522,14 +2524,14 @@ describe('the archives of lists and tasks', () => {
       expect(restored).toMatchObject({
         key: broken.key,
         parentKey: null,
-        listId: refonte.id,
+        listId: redesign.id,
         archivedAt: null,
       });
       expect(await readTask(audit.key)).toEqual(archivedAudit);
       expect(await unarchivedSince(broken.key, eventsBefore)).toEqual([
         { key: broken.key, rootKey: broken.key, parentKey: null },
       ]);
-      expect((await tasksOf(refonte.id)).keys).toContain(broken.key);
+      expect((await tasksOf(redesign.id)).keys).toContain(broken.key);
     });
 
     it('detaches the restored root from a parent that holds 25 live subtasks', async () => {
@@ -2545,11 +2547,11 @@ describe('the archives of lists and tasks', () => {
     });
 
     it('detaches the restored root when its parent was attached deeper meanwhile and the archive would exceed 3 levels', async () => {
-      const checkout = await createTask(camille, refonte.id, { name: 'Refonte du tunnel d’achat' });
-      const cart = await createSubtask(checkout.key, { name: 'Panier' });
-      const summary = await createSubtask(cart.key, { name: 'Récapitulatif de commande' });
+      const checkout = await createTask(camille, redesign.id, { name: 'Checkout funnel redesign' });
+      const cart = await createSubtask(checkout.key, { name: 'Cart' });
+      const summary = await createSubtask(cart.key, { name: 'Order summary' });
       await archiveTask(cart.key);
-      const programme = await createTask(camille, refonte.id, { name: 'Chantier e-commerce' });
+      const programme = await createTask(camille, redesign.id, { name: 'E-commerce project' });
       expect(await patchTask(checkout.key, { parentKey: programme.key })).toMatchObject({
         parentKey: programme.key,
       });
@@ -2574,7 +2576,7 @@ describe('the archives of lists and tasks', () => {
       expect(restored).toMatchObject({
         key: oldRules.key,
         parentKey: null,
-        listId: refonte.id,
+        listId: redesign.id,
         archivedAt: null,
       });
       expect((await readTask(migration.key)).listId).toBe(maintenance.id);
@@ -2624,10 +2626,10 @@ describe('the archives of lists and tasks', () => {
     });
   });
 
-  // « Refondre les emails » of "Emails transactionnels" (Produit) moves to "Emails marketing" once
-  // its subtask « Email de bienvenue » is archived with its own subtask; Mathis, a guest with
-  // `edit` on "Emails transactionnels" alone, does not see "Emails marketing". « Refondre les
-  // notifications » moves there and back.
+  // "Redesign the emails" of "Transactional emails" (Product) moves to "Marketing emails" once
+  // its subtask "Welcome email" is archived with its own subtask; Mathis, a guest with
+  // `edit` on "Transactional emails" alone, does not see "Marketing emails". "Redesign the
+  // notifications" moves there and back.
   describe('an archived root whose parent moved to another list reads as detached, as its restoration leaves it', () => {
     let transactional: ListBody;
     let marketingEmails: ListBody;
@@ -2651,14 +2653,14 @@ describe('the archives of lists and tasks', () => {
     }
 
     it('reads the root with parentKey null in the task, its detail (parent null) and the page "Archives", for Mathis and for Camille, and never names the parent to Mathis', async () => {
-      transactional = await createList(camille, produit.space.id, {
-        name: 'Emails transactionnels',
+      transactional = await createList(camille, product.space.id, {
+        name: 'Transactional emails',
       });
-      marketingEmails = await createList(camille, produit.space.id, { name: 'Emails marketing' });
+      marketingEmails = await createList(camille, product.space.id, { name: 'Marketing emails' });
       await grant(camille, 'lists', transactional.id, mathis.userId, 'edit');
-      emails = await createTask(camille, transactional.id, { name: 'Refondre les emails' });
-      welcome = await createSubtask(emails.key, { name: 'Email de bienvenue' });
-      welcomeText = await createSubtask(welcome.key, { name: 'Texte de l’email de bienvenue' });
+      emails = await createTask(camille, transactional.id, { name: 'Redesign the emails' });
+      welcome = await createSubtask(emails.key, { name: 'Welcome email' });
+      welcomeText = await createSubtask(welcome.key, { name: 'Welcome email text' });
       const archived = await archiveTask(welcome.key);
       // Archived under a parent of its list, it reads under it.
       expect(archived).toMatchObject({ parentKey: emails.key, listId: transactional.id });
@@ -2747,9 +2749,9 @@ describe('the archives of lists and tasks', () => {
 
     it('reads the parent again once it moves back into the list of the root, and the restoration keeps the root under it', async () => {
       const notifications = await createTask(camille, transactional.id, {
-        name: 'Refondre les notifications',
+        name: 'Redesign the notifications',
       });
-      const reminder = await createSubtask(notifications.key, { name: 'Notification de rappel' });
+      const reminder = await createSubtask(notifications.key, { name: 'Reminder notification' });
       const archived = await archiveTask(reminder.key);
       await patchTask(notifications.key, { listId: marketingEmails.id });
       expect((await readTask(reminder.key, mathis)).parentKey).toBeNull();
@@ -2764,7 +2766,7 @@ describe('the archives of lists and tasks', () => {
       );
       expect(detail.parent).toEqual({
         key: notifications.key,
-        name: 'Refondre les notifications',
+        name: 'Redesign the notifications',
         status: 'todo',
       });
       expect(
@@ -2791,8 +2793,8 @@ describe('the archives of lists and tasks', () => {
     });
   });
 
-  // "Marketing" of Camille: « Campagne de rentrée », « Salon 2026 », « Budget 2027 » (closed to
-  // the organization) and « Réseaux sociaux », with the tasks archived for the pages "Archives".
+  // "Marketing" of Camille: "Back-to-school campaign", "Trade fair 2026", "Budget 2027" (closed to
+  // the organization) and "Social media", with the tasks archived for the pages "Archives".
   let marketing: SpaceCreated;
   let campaign: ListBody;
   let fair: ListBody;
@@ -2814,24 +2816,24 @@ describe('the archives of lists and tasks', () => {
         icon: 'megaphone',
         color: 'orange',
       });
-      campaign = await createList(camille, marketing.space.id, { name: 'Campagne de rentrée' });
-      fair = await createList(camille, marketing.space.id, { name: 'Salon 2026' });
+      campaign = await createList(camille, marketing.space.id, { name: 'Back-to-school campaign' });
+      fair = await createList(camille, marketing.space.id, { name: 'Trade fair 2026' });
       budget = await createList(camille, marketing.space.id, {
         name: 'Budget 2027',
         organizationAccess: false,
       });
-      socials = await createList(camille, marketing.space.id, { name: 'Réseaux sociaux' });
-      await createTask(camille, campaign.id, { name: 'Affiche de rentrée' });
+      socials = await createList(camille, marketing.space.id, { name: 'Social media' });
+      await createTask(camille, campaign.id, { name: 'Back-to-school poster' });
       await createTask(camille, campaign.id, {
-        name: 'Newsletter de septembre',
-        subtasks: [{ name: 'Objet du message' }],
+        name: 'September newsletter',
+        subtasks: [{ name: 'Message subject' }],
       });
-      oldVisual = await createTask(camille, campaign.id, { name: 'Ancien visuel de rentrée' });
-      calendar = await createTask(camille, socials.id, { name: 'Calendrier éditorial' });
-      const posts = await createSubtask(calendar.key, { name: 'Posts de novembre' });
-      await createSubtask(posts.key, { name: 'Visuels des posts' });
-      booth = await createTask(camille, fair.id, { name: 'Réserver le stand' });
-      boothCost = await createTask(camille, budget.id, { name: 'Chiffrer le stand' });
+      oldVisual = await createTask(camille, campaign.id, { name: 'Old back-to-school visual' });
+      calendar = await createTask(camille, socials.id, { name: 'Editorial calendar' });
+      const posts = await createSubtask(calendar.key, { name: 'November posts' });
+      await createSubtask(posts.key, { name: 'Post visuals' });
+      booth = await createTask(camille, fair.id, { name: 'Book the booth' });
+      boothCost = await createTask(camille, budget.id, { name: 'Cost the booth' });
       await grant(camille, 'lists', fair.id, nadia.userId, 'view');
       listsBaseline = await archivedListsOf(camille);
       tasksBaseline = await archivedTasksOf(camille);
@@ -2886,7 +2888,7 @@ describe('the archives of lists and tasks', () => {
       expect(ofSocials).toMatchObject({
         task: {
           key: calendar.key,
-          name: 'Calendrier éditorial',
+          name: 'Editorial calendar',
           parentKey: null,
           listId: socials.id,
           subtaskCounts: { total: 1, closed: 0 },
@@ -2895,7 +2897,7 @@ describe('the archives of lists and tasks', () => {
         list: {
           id: socials.id,
           spaceId: marketing.space.id,
-          name: 'Réseaux sociaux',
+          name: 'Social media',
           state: 'active',
         },
         subtaskCount: 2,
@@ -2904,7 +2906,7 @@ describe('the archives of lists and tasks', () => {
       expect(instantOf(ofSocials?.archivedAt)).toBe(instantOf(calendar.archivedAt));
       expect(ofCampaign).toMatchObject({
         task: { key: oldVisual.key },
-        list: { id: campaign.id, name: 'Campagne de rentrée', state: 'archived' },
+        list: { id: campaign.id, name: 'Back-to-school campaign', state: 'archived' },
         subtaskCount: 0,
       });
       expect(ofFair).toMatchObject({ list: { id: fair.id, state: 'archived' }, subtaskCount: 0 });
@@ -2933,8 +2935,8 @@ describe('the archives of lists and tasks', () => {
       expect(tasks.nextCursor).not.toBeNull();
 
       for (const [path, query] of [
-        ['/internal/v1/archives/lists', { cursor: 'pas-un-curseur' }],
-        ['/internal/v1/archives/tasks', { cursor: 'pas-un-curseur' }],
+        ['/internal/v1/archives/lists', { cursor: 'not-a-cursor' }],
+        ['/internal/v1/archives/tasks', { cursor: 'not-a-cursor' }],
         ['/internal/v1/archives/lists', { cursor: tasks.nextCursor ?? '' }],
         ['/internal/v1/archives/tasks', { cursor: lists.nextCursor ?? '' }],
       ] as const) {
@@ -2950,7 +2952,7 @@ describe('the archives of lists and tasks', () => {
         });
       }
       for (const path of ['/internal/v1/archives/lists', '/internal/v1/archives/tasks']) {
-        for (const limit of ['0', '101', 'dix']) {
+        for (const limit of ['0', '101', 'ten']) {
           expectProblem(
             await send('get', `${path}?limit=${limit}`, camille),
             400,
@@ -2980,7 +2982,7 @@ describe('the archives of lists and tasks', () => {
       expect(leaTasks.total).toBe(leaKeys.length);
       expect(
         leaTasks.items.find((item) => item.task.key === interviewGuide.key)?.list,
-      ).toMatchObject({ id: entretiens.id, state: 'active' });
+      ).toMatchObject({ id: interviews.id, state: 'active' });
 
       const ofNadia = await archivedListsOf(nadia);
       expect(ofNadia).toEqual({
@@ -3026,7 +3028,7 @@ describe('the archives of lists and tasks', () => {
       expect(ofNoe.find((item) => item.target === 'task')).toMatchObject({
         spaceId: marketing.space.id,
         listId: socials.id,
-        task: { key: calendar.key, name: 'Calendrier éditorial', status: 'todo' },
+        task: { key: calendar.key, name: 'Editorial calendar', status: 'todo' },
         state: 'pending',
       });
     });
@@ -3082,16 +3084,12 @@ describe('the archives of lists and tasks', () => {
     let deltaTask: TaskBody;
 
     it('answers 404 to the owner of the second organization for an archive, a restoration or the pages of Atelier Nord', async () => {
-      const boutique = await createSpace(
-        solene,
-        { name: 'Boutique', prefix: 'BOU' },
-        atelierDeltaId,
-      );
-      deltaList = boutique.firstList;
+      const shop = await createSpace(solene, { name: 'Shop', prefix: 'BOU' }, atelierDeltaId);
+      deltaList = shop.firstList;
       deltaTask = await createTask(
         solene,
         deltaList.id,
-        { name: 'Ancienne fiche produit' },
+        { name: 'Old product sheet' },
         atelierDeltaId,
       );
       const delta = { organizationId: atelierDeltaId };
@@ -3394,7 +3392,7 @@ describe('the archives of lists and tasks', () => {
   });
 
   describe('restoring a task needs edit on its list, also when the list is archived', () => {
-    it('refuses Nadia, who views the archived « Salon 2026 », the restoration of « Réserver le stand » with 403 access.role-insufficient before 412, and leaves the list and the task archived without an event', async () => {
+    it('refuses Nadia, who views the archived "Trade fair 2026", the restoration of "Book the booth" with 403 access.role-insufficient before 412, and leaves the list and the task archived without an event', async () => {
       const total = await outboxTotal();
       const listEvents = (await outboxOf('listId', fair.id)).length;
       expect(await readList(fair.id, nadia)).toMatchObject({
@@ -3422,7 +3420,7 @@ describe('the archives of lists and tasks', () => {
   });
 
   describe('a cursor of the pages "Archives" reused after the loss of a grant skips what is no longer seen', () => {
-    it('leaves « Salon 2026 » and « Réserver le stand » out of the next page of Lucie once her grant is removed, and drops the totals', async () => {
+    it('leaves "Trade fair 2026" and "Book the booth" out of the next page of Lucie once her grant is removed, and drops the totals', async () => {
       for (const list of [campaign, fair, budget]) {
         await grant(camille, 'lists', list.id, lucie.userId, 'view');
       }
@@ -3434,7 +3432,7 @@ describe('the archives of lists and tasks', () => {
       expect(tasks).toMatchObject({ total: 3 });
       expect(tasks.items.map((item) => item.task.key)).toEqual([boothCost.key]);
       expect(tasks.nextCursor).not.toBeNull();
-      // Without the loss, the next pages would hold « Salon 2026 » and « Réserver le stand ».
+      // Without the loss, the next pages would hold "Trade fair 2026" and "Book the booth".
       expect(
         (await archivedListsOf(lucie, { limit: 1, cursor: lists.nextCursor ?? '' })).items.map(
           (item) => item.list.id,
@@ -3474,15 +3472,15 @@ describe('the archives of lists and tasks', () => {
   });
 
   describe('the overview pages the lists of a space in the order of the sidebar, a restored list last', () => {
-    it('pages « Support » by two: « Tickets entrants » and « Base de connaissances » first, then the first list, restored from the archives, with listCount 3 on both pages', async () => {
+    it('pages "Support" by two: "Incoming tickets" and "Knowledge base" first, then the first list, restored from the archives, with listCount 3 on both pages', async () => {
       const support = await createSpace(camille, { name: 'Support', prefix: 'SUP' });
       const first = support.firstList;
-      const tickets = await createList(camille, support.space.id, { name: 'Tickets entrants' });
+      const tickets = await createList(camille, support.space.id, { name: 'Incoming tickets' });
       const knowledge = await createList(camille, support.space.id, {
-        name: 'Base de connaissances',
+        name: 'Knowledge base',
       });
-      await createTask(camille, first.id, { name: 'Répondre aux tickets en attente' });
-      await createTask(camille, tickets.id, { name: 'Trier les tickets du jour' });
+      await createTask(camille, first.id, { name: 'Answer the pending tickets' });
+      await createTask(camille, tickets.id, { name: 'Sort the tickets of the day' });
       await archiveList(first.id);
       const restored = await unarchiveList(first.id);
       const path = `/internal/v1/spaces/${support.space.id}/overview`;
@@ -3504,8 +3502,8 @@ describe('the archives of lists and tasks', () => {
       expect(pageTwo.items[0]?.list).toEqual(restored);
       expect(pageTwo).toMatchObject({ listCount: 3, taskCount: 2, nextCursor: null });
       expect(await listNamesOf(support.space.id)).toEqual([
-        'Tickets entrants',
-        'Base de connaissances',
+        'Incoming tickets',
+        'Knowledge base',
         FRENCH_CATALOG.firstListName,
       ]);
     });
@@ -3579,9 +3577,9 @@ describe('the archives of lists and tasks', () => {
     }
 
     it('restores one archive through two of its members at once: both answer 200, one restores and the other answers the restored task', async () => {
-      const translations = await createTask(camille, refonte.id, { name: 'Traductions du site' });
-      const english = await createSubtask(translations.key, { name: 'Traductions anglaises' });
-      const legal = await createSubtask(english.key, { name: 'Pages légales en anglais' });
+      const translations = await createTask(camille, redesign.id, { name: 'Site translations' });
+      const english = await createSubtask(translations.key, { name: 'English translations' });
+      const legal = await createSubtask(english.key, { name: 'Legal pages in English' });
       const members = [translations.key, english.key, legal.key];
       const restoreRoot = (): Promise<request.Response> =>
         act('unarchive', 'tasks', translations.key, camille);
@@ -3646,14 +3644,14 @@ describe('the archives of lists and tasks', () => {
     });
 
     it('archives a subtask created while the archive waited for its parent: the creation that takes the parent first is archived with it', async () => {
-      const batch = await createTask(camille, refonte.id, { name: 'Lot de recette' });
-      const preparation = await createSubtask(batch.key, { name: 'Préparer le lot de recette' });
+      const batch = await createTask(camille, redesign.id, { name: 'Acceptance batch' });
+      const preparation = await createSubtask(batch.key, { name: 'Prepare the acceptance batch' });
 
       const [created, archived] = await inOrderBehind(
         preparation.key,
         () =>
           send('post', `/internal/v1/tasks/${preparation.key}/subtasks`, camille, {
-            body: { name: 'Finitions du lot de recette' },
+            body: { name: 'Finishing touches of the acceptance batch' },
           }),
         () => act('archive', 'tasks', batch.key, camille),
       );
@@ -3678,15 +3676,15 @@ describe('the archives of lists and tasks', () => {
     });
 
     it('refuses a subtask creation that waited for a parent an archive took first with 409 task.archived', async () => {
-      const batch = await createTask(camille, refonte.id, { name: 'Lot de production' });
-      const preparation = await createSubtask(batch.key, { name: 'Préparer le lot de production' });
+      const batch = await createTask(camille, redesign.id, { name: 'Production batch' });
+      const preparation = await createSubtask(batch.key, { name: 'Prepare the production batch' });
 
       const [archived, created] = await inOrderBehind(
         preparation.key,
         () => act('archive', 'tasks', batch.key, camille),
         () =>
           send('post', `/internal/v1/tasks/${preparation.key}/subtasks`, camille, {
-            body: { name: 'Finitions du lot de production' },
+            body: { name: 'Finishing touches of the production batch' },
           }),
       );
 
@@ -3698,15 +3696,15 @@ describe('the archives of lists and tasks', () => {
 
     it('races an archive with a subtask creation, unforced: the subtask is archived with it or the creation answers 409, and no live task is left under an archived one', async () => {
       for (let round = 1; round <= 4; round += 1) {
-        const batch = await createTask(camille, refonte.id, { name: `Lot ${String(round)}` });
+        const batch = await createTask(camille, redesign.id, { name: `Batch ${String(round)}` });
         const preparation = await createSubtask(batch.key, {
-          name: `Lot ${String(round)} : préparation`,
+          name: `Batch ${String(round)}: preparation`,
         });
 
         const [archived, created] = await Promise.all([
           act('archive', 'tasks', batch.key, camille),
           send('post', `/internal/v1/tasks/${preparation.key}/subtasks`, camille, {
-            body: { name: `Lot ${String(round)} : finitions` },
+            body: { name: `Batch ${String(round)}: finishing touches` },
           }),
         ]);
 
@@ -3769,7 +3767,7 @@ describe('the archives of lists and tasks', () => {
         return new Map(rows.map((row) => [row.key, row]));
       }
 
-      it('races the archive of « Lot de traduction » with the move of its subtask « Traduire les emails » and its own subtask to « Maintenance du site »: the move commits first and stays live, or answers 409 and is archived with the rest', async () => {
+      it('races the archive of "Translation batch" with the move of its subtask "Translate the emails" and its own subtask to "Site maintenance": the move commits first and stays live, or answers 409 and is archived with the rest', async () => {
         const unforced: Race = async (_held, archive, move) => Promise.all([archive(), move()]);
         const unforcedMoveSent: Race = async (_held, archive, move) => {
           const [byMove, byArchive] = await Promise.all([move(), archive()]);
@@ -3803,13 +3801,13 @@ describe('the archives of lists and tasks', () => {
 
         for (const [index, [name, expected, race]] of rounds.entries()) {
           const round = String(index + 1);
-          const batch = await createTask(camille, refonte.id, {
-            name: `Lot de traduction ${round}`,
+          const batch = await createTask(camille, redesign.id, {
+            name: `Translation batch ${round}`,
           });
-          const pages = await createSubtask(batch.key, { name: `Traduire les pages ${round}` });
-          const mails = await createSubtask(batch.key, { name: `Traduire les emails ${round}` });
+          const pages = await createSubtask(batch.key, { name: `Translate the pages ${round}` });
+          const mails = await createSubtask(batch.key, { name: `Translate the emails ${round}` });
           const subject = await createSubtask(mails.key, {
-            name: `Traduire les objets ${round}`,
+            name: `Translate the subjects ${round}`,
           });
 
           const [archived, moved] = await race(
@@ -3827,7 +3825,7 @@ describe('the archives of lists and tasks', () => {
           const asArchived = (key: string, parentKey: string | null): void => {
             const row = rows.get(key);
             expect(row, `${name}: ${key}`).toMatchObject({
-              list_id: refonte.id,
+              list_id: redesign.id,
               parent_key: parentKey,
               archive_root_key: batch.key,
             });
@@ -3909,12 +3907,12 @@ describe('the archives of lists and tasks', () => {
   // The clocks of the spaces and tasks transactions truncate `now()` to the millisecond as the
   // outbox writer stamps `occurredAt`; rounding instead (the first version of PR 2) made half of
   // the archives one millisecond after their event. Twenty archives catch a regression with odds
-  // above 99.9999 %.
+  // above 99.9999%.
   describe('the outbox stamps an archive with the archivedAt it stores', () => {
     it('stamps list.archived.v1 and task.archived.v1 with the exact archivedAt of the list and of the task', async () => {
-      const quality = await createSpace(camille, { name: 'Qualité', prefix: 'QUA' });
+      const quality = await createSpace(camille, { name: 'Quality', prefix: 'QUA' });
       const list = quality.firstList;
-      const task = await createTask(camille, list.id, { name: 'Contrôle des horodatages' });
+      const task = await createTask(camille, list.id, { name: 'Timestamp check' });
       const stamps: {
         readonly archivedAt: string | null | undefined;
         readonly occurredAt: string;
@@ -3949,10 +3947,10 @@ describe('the archives of lists and tasks', () => {
 
   describe('a restoration appends its events in the trace of its request', () => {
     it('stamps list.unarchived.v1 and the task.unarchived.v1 of one restoration with one traceparent, in another trace than the archives before it', async () => {
-      const press = await createList(camille, marketing.space.id, { name: 'Relations presse' });
+      const press = await createList(camille, marketing.space.id, { name: 'Press relations' });
       const kit = await createTask(camille, press.id, {
-        name: 'Dossier de presse 2026',
-        subtasks: [{ name: 'Communiqué de lancement' }],
+        name: 'Press kit 2026',
+        subtasks: [{ name: 'Launch press release' }],
       });
       await archiveTask(kit.key);
       await archiveList(press.id);
@@ -3998,7 +3996,7 @@ describe('the archives of lists and tasks', () => {
     });
   });
 
-  // « Reprise de l’existant » in « Reprise des données », the largest tree the rules allow: the
+  // "Migration of the existing data" in "Data migration", the largest tree the rules allow: the
   // root, 25 subtasks and 25 subtasks under each, seeded through the routes (each subtask created
   // with its 25 subtasks, then attached under the root), so that the keys come from `space_prefixes`.
   describe('an archive and a restoration of a full tree of 651 tasks keep to their bounds', () => {
@@ -4098,17 +4096,17 @@ describe('the archives of lists and tasks', () => {
     }
 
     it('archives the tree in one request, then restores it in one: every task archived then live, 651 task.archived.v1 then 651 task.unarchived.v1, two statements per event and a few dozen more', async () => {
-      const reprise = await createSpace(camille, { name: 'Reprise des données', prefix: 'REP' });
-      const list = reprise.firstList;
-      const root = await createTask(camille, list.id, { name: 'Reprise de l’existant' });
+      const dataMigration = await createSpace(camille, { name: 'Data migration', prefix: 'REP' });
+      const list = dataMigration.firstList;
+      const root = await createTask(camille, list.id, { name: 'Migration of the existing data' });
       for (let batch = 1; batch <= 25; batch += 1) {
-        const lot = await createTask(camille, list.id, {
-          name: `Lot ${String(batch)}`,
+        const branch = await createTask(camille, list.id, {
+          name: `Batch ${String(batch)}`,
           subtasks: Array.from({ length: 25 }, (_, index) => ({
-            name: `Lot ${String(batch)} : fiche ${String(index + 1)}`,
+            name: `Batch ${String(batch)}: record ${String(index + 1)}`,
           })),
         });
-        await patchTask(lot.key, { parentKey: root.key });
+        await patchTask(branch.key, { parentKey: root.key });
       }
       expect((await readTask(root.key)).subtaskCounts.total).toBe(25);
       expect((await tasksOf(list.id, 'all')).total).toBe(treeSize);

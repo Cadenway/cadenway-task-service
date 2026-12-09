@@ -39,7 +39,7 @@ describe('refuseUnstorableValues: a text with U+0000 is refused, PostgreSQL cann
   });
 
   it('accepts the other control characters, an accent and an emoji', () => {
-    expect(issuesOf('Produit\n\té🚀')).toEqual([]);
+    expect(issuesOf('Product\n\té🚀')).toEqual([]);
   });
 
   it('accepts the text "0" and an empty text', () => {
@@ -211,7 +211,7 @@ describe('the bodies of the spaces and the lists refuse unstorable values on the
         sprint: {
           startDate: '2026-11-03',
           endDate: '2026-11-17',
-          goal: 'Livrer la connexion SSO et la page des quotas d’organisation.',
+          goal: 'Ship SSO sign-in and the organization quotas page.',
         },
       }).success,
     ).toBe(true);

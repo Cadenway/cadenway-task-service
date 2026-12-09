@@ -53,7 +53,7 @@ function grandchild(overrides: Partial<TaskState> = {}): TaskState {
     key: TaskKey.of('CAD', 484),
     parentId: CAD_483,
     parentKey: TaskKey.of('CAD', 483),
-    name: 'Libellé du bouton',
+    name: 'Button label',
     ...overrides,
   });
 }
@@ -155,7 +155,7 @@ describe('RestoreTrashEntry: an entry comes back to its list, its root and every
     const restored = await useCase.execute(restore());
 
     expect(restored).toMatchObject({
-      task: { key: 'CAD-482', version: 14, checklist: [{ text: 'Maquette validée' }, {}] },
+      task: { key: 'CAD-482', version: 14, checklist: [{ text: 'Approved mockup' }, {}] },
       list: { id: SPRINT_14, callerRole: 'edit' },
       subtaskCount: 2,
       detached: false,
@@ -574,7 +574,7 @@ describe('RestoreTrashEntry: an entry the actor may not restore is not found', (
   it.each<[string, Partial<StoredTrashEntry>, Partial<RestoreTrashEntryInput>]>([
     ['an unknown entry', {}, { entryId: '019a7006-7a8b-7c9d-8e0f-1a2b3c4d5e99' }],
     [
-      'an entry handed to the purge by "Vider la corbeille"',
+      'an entry handed to the purge by "Empty trash"',
       { purgeRequest: { at: NOW, by: camille } },
       {},
     ],

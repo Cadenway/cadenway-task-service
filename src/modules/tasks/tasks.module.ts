@@ -201,7 +201,7 @@ markIdempotent(TaskTimeController.prototype, 'create');
  * log of a task and of a list, and the queries (the tasks of a list with their filters, sorts and
  * groups, the counters of a list and of a space, the labels, "Mes tâches" and "Accueil") and the
  * archives of the tasks (P3b-1: archive, restoration and the page "Archives") and the trash
- * (P3b-1 PR 3: deletion, restoration, erasure, "Vider la corbeille" and the page "Corbeille"). The
+ * (P3b-1 PR 3: deletion, restoration, erasure, "Empty trash" and the page "Corbeille"). The
  * use cases run on one tenant unit of work that appends their events to the outbox, and inserts
  * the jobs of the trash, in the same transaction. They read the role of the actor, and of the
  * people to assign, from `OrganizationMembersModule` through the `MemberDirectory` port, never from

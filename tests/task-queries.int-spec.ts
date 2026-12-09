@@ -73,7 +73,7 @@ import {
 // nothing. Rows are aged and seeded as the migrator role, which sets the system access of the
 // policies, since row-level security is forced on every table.
 //
-// The semantic scenarios work on a fixture created through the routes in the "Backlog produit" list
+// The semantic scenarios work on a fixture created through the routes in the "Product backlog" list
 // of Atelier Nord and are checked against a reference model written in this file, which computes
 // every filter, sort, group and counter in plain TypeScript from the fixture. The "Sprint 14" list
 // of the mockup is seeded by SQL with its 98 tasks. The measurement at the end seeds a large list
@@ -148,7 +148,7 @@ const chloe: Person = {
   memberId: '01938f6e-9000-7000-8000-0000000000cc',
 };
 
-/** Théo Garnier, member of Atelier Nord, assigned to more tasks than "Accueil" shows. */
+/** Théo Garnier, member of Atelier Nord, assigned to more tasks than "Home" shows. */
 const theo: Person = {
   userId: '01938f6e-8a42-7d5b-b2c9-5e1f3a6d9c2f',
   memberId: '01938f6e-9000-7000-8000-0000000000ce',
@@ -160,18 +160,18 @@ const stranger: Person = {
   memberId: '01938f6e-9000-7000-8000-0000000000ff',
 };
 
-/** The labels of the mockup (`openapi/public/tasks.yaml:1362-1372`), by key and by name. */
+/** The labels of the mockup (example of the labels route, `openapi/public/tasks.yaml`), by key and name. */
 const mockupLabels: readonly (readonly [string, string])[] = [
   ['auth', 'Auth'],
   ['back', 'Back'],
   ['bug', 'Bug'],
-  ['contenu', 'Contenu'],
+  ['content', 'Content'],
   ['design', 'Design'],
   ['docs', 'Docs'],
-  ['facturation', 'Facturation'],
+  ['billing', 'Billing'],
   ['front', 'Front'],
-  ['recherche', 'Recherche'],
-  ['sécurité', 'Sécurité'],
+  ['research', 'Research'],
+  ['security', 'Security'],
 ];
 
 /** HTTP verbs the spec uses. */
@@ -202,10 +202,10 @@ type OverviewBody = z.output<typeof GetSpaceOverviewInternalResponse>;
 /** A page of labels, as the route answers it. */
 type LabelPageBody = z.output<typeof ListLabelsInternalResponse>;
 
-/** A page of "Mes tâches", as the route answers it. */
+/** A page of "My tasks", as the route answers it. */
 type MyTaskPageBody = z.output<typeof ListMyTasksInternalResponse>;
 
-/** "Accueil", as the route answers it. */
+/** "Home", as the route answers it. */
 type HomeBody = z.output<typeof GetHomeInternalResponse>;
 
 /** A list or a sprint, as the routes answer it. */
@@ -427,7 +427,7 @@ interface Seed {
   readonly due: string | null;
   readonly labels: readonly string[];
   /** The list the task is created in; a subtask lives in the list of its parent. */
-  readonly list: 'backlog' | 'recherche' | 'direction' | 'marketing';
+  readonly list: 'backlog' | 'research' | 'leadership' | 'marketing';
   /** The index in the seeds of the parent, for a subtask. */
   readonly parent?: number;
   /** Why the task is cancelled. */
@@ -453,7 +453,7 @@ const seenByEveryone: readonly string[] = [
 
 /**
  * Who sees the tasks of a list of the fixture: everyone, except for the private spaces of Hugo
- * (Recherche) and of Camille (Direction), which only their owner sees.
+ * (Research) and of Camille (Leadership), which only their owner sees.
  *
  * @param list - The list of the task.
  * @param person - The viewer.
@@ -461,9 +461,9 @@ const seenByEveryone: readonly string[] = [
  */
 function sees(list: Seed['list'], person: Person): boolean {
   switch (list) {
-    case 'recherche':
+    case 'research':
       return person.userId === hugo.userId;
-    case 'direction':
+    case 'leadership':
       return person.userId === camille.userId;
     case 'backlog':
     case 'marketing':
@@ -576,7 +576,7 @@ function comparatorOf(sort: string): (left: Row, right: Row) => number {
 }
 
 /**
- * The order of "Mes tâches" and "Accueil": by due date with the undated last, then in the order of
+ * The order of "My tasks" and "Home": by due date with the undated last, then in the order of
  * creation.
  *
  * @param left - A row.
@@ -590,14 +590,14 @@ function byDueThenCreation(left: Row, right: Row): number {
 // #endregion
 
 /**
- * The fixture of the scenarios, in the order of creation: twenty tasks of "Backlog produit" built to
+ * The fixture of the scenarios, in the order of creation: twenty tasks of "Product backlog" built to
  * exercise every filter, tie, accent, case, `none`, `me` and subtask, the subtasks of three of them,
  * the tasks of the private spaces of Hugo and Camille, which the others must never see, and three
  * tasks of Marketing. The first task is CAD-482, the task of the mockup.
  */
 const seeds: readonly Seed[] = [
   {
-    name: 'Refondre l’écran de connexion SSO',
+    name: 'Redesign the SSO sign-in screen',
     status: 'progress',
     priority: 'haute',
     assignees: [camille, hugo],
@@ -606,7 +606,7 @@ const seeds: readonly Seed[] = [
     list: 'backlog',
   },
   {
-    name: 'Page des quotas d’organisation',
+    name: 'Organization quotas page',
     status: 'todo',
     priority: 'moyenne',
     assignees: [hugo, theo],
@@ -615,7 +615,7 @@ const seeds: readonly Seed[] = [
     list: 'backlog',
   },
   {
-    name: 'Écran des événements à venir',
+    name: 'Évry meetup events page',
     status: 'review',
     priority: 'basse',
     assignees: [lea, theo],
@@ -624,7 +624,7 @@ const seeds: readonly Seed[] = [
     list: 'backlog',
   },
   {
-    name: 'Corriger le bug du calendrier',
+    name: 'Fix the calendar bug',
     status: 'blocked',
     priority: 'urgente',
     assignees: [],
@@ -633,25 +633,25 @@ const seeds: readonly Seed[] = [
     list: 'backlog',
   },
   {
-    name: 'élaborer le cahier des charges',
+    name: 'évry meetup requirements',
     status: 'backlog',
     priority: 'basse',
     assignees: [],
     due: null,
-    labels: ['Recherche'],
+    labels: ['Research'],
     list: 'backlog',
   },
   {
-    name: 'Mise à jour de la facturation',
+    name: 'Billing update',
     status: 'testing',
     priority: 'haute',
     assignees: [camille, theo],
     due: '2026-11-20',
-    labels: ['Facturation', 'auth'],
+    labels: ['Billing', 'auth'],
     list: 'backlog',
   },
   {
-    name: 'Exporter les tâches en CSV',
+    name: 'Export the tasks to CSV',
     status: 'done',
     priority: 'moyenne',
     assignees: [hugo],
@@ -660,7 +660,7 @@ const seeds: readonly Seed[] = [
     list: 'backlog',
   },
   {
-    name: 'Intégrer le SSO du fournisseur',
+    name: 'Integrate the provider SSO',
     status: 'cancelled',
     priority: 'moyenne',
     assignees: [lea],
@@ -670,16 +670,16 @@ const seeds: readonly Seed[] = [
     cancel: 'duplicate',
   },
   {
-    name: 'Notifications par courriel',
+    name: 'Email notifications',
     status: 'triage',
     priority: 'moyenne',
     assignees: [theo],
     due: '2026-11-09',
-    labels: ['Back', 'Contenu'],
+    labels: ['Back', 'Content', 'Québec'],
     list: 'backlog',
   },
   {
-    name: 'Documentation de l’API',
+    name: 'API documentation',
     status: 'waiting',
     priority: 'basse',
     assignees: [camille, lea],
@@ -688,16 +688,16 @@ const seeds: readonly Seed[] = [
     list: 'backlog',
   },
   {
-    name: 'Sécurité des sessions',
+    name: 'Session security',
     status: 'progress',
     priority: 'urgente',
     assignees: [theo, hugo],
     due: '2026-11-08',
-    labels: ['Sécurité', 'Auth'],
+    labels: ['Security', 'Auth'],
     list: 'backlog',
   },
   {
-    name: 'Revue de code',
+    name: 'Code review',
     status: 'todo',
     priority: 'moyenne',
     assignees: [theo],
@@ -706,7 +706,7 @@ const seeds: readonly Seed[] = [
     list: 'backlog',
   },
   {
-    name: 'revue de code',
+    name: 'code review',
     status: 'todo',
     priority: 'moyenne',
     assignees: [],
@@ -715,7 +715,7 @@ const seeds: readonly Seed[] = [
     list: 'backlog',
   },
   {
-    name: 'Zèbre du tableau de bord',
+    name: 'Zebra stripes on the dashboard',
     status: 'progress',
     priority: 'haute',
     assignees: [theo],
@@ -724,7 +724,7 @@ const seeds: readonly Seed[] = [
     list: 'backlog',
   },
   {
-    name: 'API publique v2',
+    name: 'Public API v2',
     status: 'todo',
     priority: 'basse',
     assignees: [camille],
@@ -733,7 +733,7 @@ const seeds: readonly Seed[] = [
     list: 'backlog',
   },
   {
-    name: 'Ajouter la connexion par lien magique',
+    name: 'Add magic link sign-in',
     status: 'todo',
     priority: 'haute',
     assignees: [],
@@ -742,26 +742,26 @@ const seeds: readonly Seed[] = [
     list: 'backlog',
   },
   {
-    name: 'Étude de la facturation SSO',
+    name: 'Évry SSO billing study',
     status: 'done',
     priority: 'basse',
     assignees: [theo],
     due: '2026-11-03',
-    labels: ['Facturation'],
+    labels: ['Billing'],
     list: 'backlog',
   },
   {
-    name: 'Rédiger la newsletter',
+    name: 'Write the newsletter',
     status: 'cancelled',
     priority: 'basse',
     assignees: [hugo],
     due: null,
-    labels: ['Contenu'],
+    labels: ['Content'],
     list: 'backlog',
     cancel: 'wontdo',
   },
   {
-    name: 'Préparer la démo',
+    name: 'Prepare the demo',
     status: 'review',
     priority: 'urgente',
     assignees: [camille, theo],
@@ -770,7 +770,7 @@ const seeds: readonly Seed[] = [
     list: 'backlog',
   },
   {
-    name: 'Tâche 100 % couverte_x',
+    name: 'Task 100 % complete_x',
     status: 'todo',
     priority: 'moyenne',
     assignees: [],
@@ -778,10 +778,10 @@ const seeds: readonly Seed[] = [
     labels: [],
     list: 'backlog',
   },
-  // The subtasks of "Refondre l’écran de connexion SSO", of "Préparer la démo" and of "Zèbre du
-  // tableau de bord".
+  // The subtasks of "Redesign the SSO sign-in screen", of "Prepare the demo" and of "Zebra stripes
+  // on the dashboard".
   {
-    name: 'Maquette validée',
+    name: 'Approved mockup',
     status: 'done',
     priority: 'moyenne',
     assignees: [theo],
@@ -791,7 +791,7 @@ const seeds: readonly Seed[] = [
     parent: 0,
   },
   {
-    name: 'Revue sécurité',
+    name: 'Security review',
     status: 'todo',
     priority: 'haute',
     assignees: [hugo],
@@ -801,7 +801,7 @@ const seeds: readonly Seed[] = [
     parent: 0,
   },
   {
-    name: 'Jeu de données',
+    name: 'Dataset',
     status: 'progress',
     priority: 'moyenne',
     assignees: [theo],
@@ -821,7 +821,7 @@ const seeds: readonly Seed[] = [
     parent: 18,
   },
   {
-    name: 'Axe des ordonnées',
+    name: 'Y axis',
     status: 'blocked',
     priority: 'moyenne',
     assignees: [theo],
@@ -832,13 +832,13 @@ const seeds: readonly Seed[] = [
   },
   // The private spaces: Théo is assigned in the space of Hugo, who alone sees it.
   {
-    name: 'Carnet de recherche',
+    name: 'Research notebook',
     status: 'progress',
     priority: 'urgente',
     assignees: [theo, hugo],
     due: '2026-11-07',
-    labels: ['AUTH', 'Confidentiel'],
-    list: 'recherche',
+    labels: ['AUTH', 'Confidential'],
+    list: 'research',
   },
   {
     name: 'Budget 2027',
@@ -847,11 +847,11 @@ const seeds: readonly Seed[] = [
     assignees: [camille],
     due: '2026-11-09',
     labels: ['Budget'],
-    list: 'direction',
+    list: 'leadership',
   },
   // Marketing: one task is late, one is done.
   {
-    name: 'Planifier l’envoi',
+    name: 'Schedule the send',
     status: 'todo',
     priority: 'moyenne',
     assignees: [],
@@ -860,7 +860,7 @@ const seeds: readonly Seed[] = [
     list: 'marketing',
   },
   {
-    name: 'Rédiger le communiqué',
+    name: 'Write the press release',
     status: 'done',
     priority: 'moyenne',
     assignees: [],
@@ -869,7 +869,7 @@ const seeds: readonly Seed[] = [
     list: 'marketing',
   },
   {
-    name: 'Préparer le lancement',
+    name: 'Prepare the launch',
     status: 'progress',
     priority: 'haute',
     assignees: [],
@@ -888,18 +888,18 @@ interface Sprint {
 }
 
 /**
- * The sprints created for "Accueil": Sprint 14 of the mockup, Sprint 15 of Marketing, and a space
+ * The sprints created for "Home": Sprint 14 of the mockup, Sprint 15 of Marketing, and a space
  * of its own with twelve current sprints, one that ended and one that has not started. Sprint 14
- * and "Sprint 17 nov." end the same day: the one created first comes first.
+ * and "Sprint Nov 17" end the same day: the one created first comes first.
  */
 const sprints: readonly Sprint[] = [
-  { name: 'Sprint 14', start: '2026-11-03', end: '2026-11-17', space: 'Produit' },
+  { name: 'Sprint 14', start: '2026-11-03', end: '2026-11-17', space: 'Product' },
   { name: 'Sprint 15', start: '2026-11-08', end: '2026-11-22', space: 'Marketing' },
   { name: 'Sprint 12', start: '2026-10-26', end: '2026-11-07', space: 'Sprints' },
   { name: 'Sprint 16', start: '2026-11-09', end: '2026-11-20', space: 'Sprints' },
-  { name: 'Sprint du jour', start: '2026-11-08', end: '2026-11-08', space: 'Sprints' },
+  { name: 'One-day sprint', start: '2026-11-08', end: '2026-11-08', space: 'Sprints' },
   ...Array.from({ length: 11 }, (_, index): Sprint => ({
-    name: `Sprint ${String(9 + index)} nov.`,
+    name: `Sprint Nov ${String(9 + index)}`,
     start: '2026-11-01',
     end: `2026-11-${String(9 + index).padStart(2, '0')}`,
     space: 'Sprints',
@@ -917,15 +917,15 @@ describe('task queries', () => {
   let telemetry: TelemetryHandle | undefined;
 
   // The spaces and lists of Atelier Nord the scenarios work in.
-  let produit: SpaceBody;
-  let produitFirstList: ListBody;
+  let product: SpaceBody;
+  let productFirstList: ListBody;
   let backlog: ListBody;
   let sprint14: ListBody;
   let marketing: SpaceBody;
   let marketingFirstList: ListBody;
-  let recherche: SpaceBody;
-  let rechercheList: ListBody;
-  let directionList: ListBody;
+  let research: SpaceBody;
+  let researchList: ListBody;
+  let leadershipList: ListBody;
   let sprintsSpace: SpaceBody;
   let sprintsFirstList: ListBody;
   /** The lists of the sprints, by name. */
@@ -1126,8 +1126,8 @@ describe('task queries', () => {
   async function createFixture(): Promise<Row[]> {
     const listIds: Record<Seed['list'], string> = {
       backlog: backlog.id,
-      recherche: rechercheList.id,
-      direction: directionList.id,
+      research: researchList.id,
+      leadership: leadershipList.id,
       marketing: marketingFirstList.id,
     };
     const created: Row[] = [];
@@ -1141,7 +1141,7 @@ describe('task queries', () => {
         ...(seed.due === null ? {} : { dueDate: seed.due }),
         ...(seed.cancel === undefined ? {} : { cancelReason: seed.cancel }),
       };
-      const creator = seed.list === 'recherche' ? hugo : camille;
+      const creator = seed.list === 'research' ? hugo : camille;
       const parent = seed.parent === undefined ? undefined : created[seed.parent];
       let key: string;
       if (parent === undefined) {
@@ -1191,7 +1191,7 @@ describe('task queries', () => {
       `insert into tasks (organization_id, space_id, list_id, key_prefix, key_number, name, status,
                           priority, due_date, completed_at, cancel_reason, created_at, created_by_type,
                           created_by_id)
-       select $1, $2, $3, 'CAD', $4::int + n, 'Tâche du sprint ' || n, st.status,
+       select $1, $2, $3, 'CAD', $4::int + n, 'Sprint task ' || n, st.status,
               (array['urgente', 'haute', 'moyenne', 'basse'])[1 + n % 4],
               case when n in (30, 31) then date '2026-11-05' + (n - 30)
                    when n = 32 then date '2026-11-07'
@@ -1208,14 +1208,14 @@ describe('task queries', () => {
                           when n <= 26 then 'cancelled'
                           else (array['todo', 'progress', 'review', 'testing', 'backlog', 'triage', 'waiting', 'blocked'])[1 + n % 8]
                      end as status) as st`,
-      [atelierNordId, produit.id, sprint14.id, sprint14Base, camille.userId],
+      [atelierNordId, product.id, sprint14.id, sprint14Base, camille.userId],
     );
     await asSystem(
       `insert into tasks (organization_id, space_id, list_id, parent_id, key_prefix, key_number, name,
                           status, priority, due_date, completed_at, created_at, created_by_type,
                           created_by_id)
        select p.organization_id, p.space_id, p.list_id, p.id, 'CAD',
-              $3::int + 98 + (p.key_number - $3::int - 1) * 2 + k, 'Sous-tâche ' || k || ' de ' || p.name,
+              $3::int + 98 + (p.key_number - $3::int - 1) * 2 + k, 'Subtask ' || k || ' of ' || p.name,
               case k when 1 then 'progress' else 'done' end, 'moyenne',
               case k when 1 then date '2026-11-01' end,
               case k when 2 then timestamptz '2026-11-05 09:00+00' end,
@@ -1351,28 +1351,28 @@ describe('task queries', () => {
       { timeout: 90_000, interval: 500 },
     );
 
-    // The spaces, in the order that gives the sidebar its order: Produit, Marketing, then the two
-    // private spaces, then the space of the sprints. The keys of Produit start at CAD-482, the task
+    // The spaces, in the order that gives the sidebar its order: Product, Marketing, then the two
+    // private spaces, then the space of the sprints. The keys of Product start at CAD-482, the task
     // of the mockup: the counter stands at 481.
-    const produitCreated = await createSpace(camille, {
-      name: 'Produit',
+    const productCreated = await createSpace(camille, {
+      name: 'Product',
       prefix: 'CAD',
       icon: 'rocket',
       color: 'violet',
     });
-    produit = produitCreated.space;
-    produitFirstList = produitCreated.firstList;
+    product = productCreated.space;
+    productFirstList = productCreated.firstList;
     await asSystem(
       `update space_prefixes set last_number = 481 where organization_id = $1 and prefix = 'CAD'`,
       [atelierNordId],
     );
-    backlog = await createList(camille, produit.id, { name: 'Backlog produit' });
-    sprint14 = await createList(camille, produit.id, {
+    backlog = await createList(camille, product.id, { name: 'Product backlog' });
+    sprint14 = await createList(camille, product.id, {
       name: 'Sprint 14',
       sprint: {
         startDate: '2026-11-03',
         endDate: '2026-11-17',
-        goal: 'Livrer la connexion SSO et la page des quotas d’organisation.',
+        goal: 'Ship SSO sign-in and the organization quotas page.',
       },
     });
     sprintLists.set('Sprint 14', sprint14);
@@ -1384,23 +1384,23 @@ describe('task queries', () => {
       'Sprint 15',
       await createList(camille, marketing.id, {
         name: 'Sprint 15',
-        sprint: { startDate: '2026-11-08', endDate: '2026-11-22', goal: 'Lancer la campagne.' },
+        sprint: { startDate: '2026-11-08', endDate: '2026-11-22', goal: 'Launch the campaign.' },
       }),
     );
 
-    const rechercheCreated = await createSpace(hugo, {
-      name: 'Recherche',
+    const researchCreated = await createSpace(hugo, {
+      name: 'Research',
       prefix: 'RCH',
       visibility: 'private',
     });
-    recherche = rechercheCreated.space;
-    rechercheList = rechercheCreated.firstList;
-    const directionCreated = await createSpace(camille, {
-      name: 'Direction',
+    research = researchCreated.space;
+    researchList = researchCreated.firstList;
+    const leadershipCreated = await createSpace(camille, {
+      name: 'Leadership',
       prefix: 'DIR',
       visibility: 'private',
     });
-    directionList = directionCreated.firstList;
+    leadershipList = leadershipCreated.firstList;
 
     const sprintsCreated = await createSpace(camille, { name: 'Sprints', prefix: 'SPR' });
     sprintsSpace = sprintsCreated.space;
@@ -1442,7 +1442,7 @@ describe('task queries', () => {
   }
 
   /**
-   * The top-level rows of "Backlog produit".
+   * The top-level rows of "Product backlog".
    *
    * @returns The rows, in the order of creation.
    */
@@ -1471,7 +1471,7 @@ describe('task queries', () => {
   }
 
   /**
-   * Reads the tasks of "Backlog produit" as a member.
+   * Reads the tasks of "Product backlog" as a member.
    *
    * @param query - The query parameters.
    * @param actor - Who reads, Camille by default.
@@ -1581,7 +1581,7 @@ describe('task queries', () => {
       keep: (row) => row.assignees.length === 0,
     },
     {
-      title: 'assignee "me,none" adds the caller’s tasks and the unassigned ones',
+      title: 'assignee "me,none" adds the tasks of the caller and the unassigned ones',
       query: { assignee: 'me,none' },
       keep: (row) => isAssignedTo(row, camille) || row.assignees.length === 0,
     },
@@ -1602,18 +1602,18 @@ describe('task queries', () => {
     },
     {
       title: 'label keeps accents significant for a spelling in upper case',
-      query: { label: 'SÉCURITÉ' },
-      keep: (row) => hasLabel(row, 'sécurité'),
+      query: { label: 'QUÉBEC' },
+      keep: (row) => hasLabel(row, 'québec'),
     },
     {
       title: 'label without its accents is another label and finds nothing',
-      query: { label: 'securite' },
+      query: { label: 'quebec' },
       keep: () => false,
     },
     {
       title: 'label adds the labels asked up',
-      query: { label: 'docs,Contenu' },
-      keep: (row) => hasLabel(row, 'docs') || hasLabel(row, 'contenu'),
+      query: { label: 'docs,Content' },
+      keep: (row) => hasLabel(row, 'docs') || hasLabel(row, 'content'),
     },
     {
       title: 'search finds a word of the name ignoring case',
@@ -1621,24 +1621,24 @@ describe('task queries', () => {
       keep: (row) => found(row, 'sso'),
     },
     {
-      title: 'search ignores accents on both sides: "elaborer" finds "élaborer"',
-      query: { search: 'elaborer' },
-      keep: (row) => found(row, 'elaborer'),
+      title: 'search ignores accents on both sides: "evry" finds "évry"',
+      query: { search: 'evry' },
+      keep: (row) => found(row, 'evry'),
     },
     {
-      title: 'search ignores accents on both sides: "ÉCRAN" finds "écran"',
-      query: { search: 'ÉCRAN' },
-      keep: (row) => found(row, 'ecran'),
+      title: 'search ignores accents on both sides: "ÉVRY" finds "Évry" and "évry"',
+      query: { search: 'ÉVRY' },
+      keep: (row) => found(row, 'evry'),
     },
     {
-      title: 'search finds the labels: "facturation" finds the name and the label',
-      query: { search: 'facturation' },
-      keep: (row) => found(row, 'facturation'),
+      title: 'search finds the labels: "billing" finds the name and the label',
+      query: { search: 'billing' },
+      keep: (row) => found(row, 'billing'),
     },
     {
       title: 'search finds an accented label from its plain spelling',
-      query: { search: 'securite' },
-      keep: (row) => found(row, 'securite'),
+      query: { search: 'quebec' },
+      keep: (row) => found(row, 'quebec'),
     },
     {
       title: 'search finds a task by a part of its key',
@@ -1657,7 +1657,7 @@ describe('task queries', () => {
     },
     {
       title: 'search finds nothing for a text no task holds',
-      query: { search: 'introuvable' },
+      query: { search: 'unfindable' },
       keep: () => false,
     },
     {
@@ -1777,7 +1777,7 @@ describe('task queries', () => {
       expect(page.items.map((item) => item.key)).toEqual(roots().map((row) => row.key));
       expect(page.items[0]).toMatchObject({
         key: 'CAD-482',
-        name: 'Refondre l’écran de connexion SSO',
+        name: 'Redesign the SSO sign-in screen',
         status: 'progress',
         priority: 'haute',
         assignees: [{ userId: camille.userId }, { userId: hugo.userId }],
@@ -1785,7 +1785,7 @@ describe('task queries', () => {
         labels: ['Design', 'Auth'],
         parentKey: null,
         listId: backlog.id,
-        spaceId: produit.id,
+        spaceId: product.id,
         subtaskCounts: { total: 2, closed: 1 },
       });
     });
@@ -1796,7 +1796,7 @@ describe('task queries', () => {
       expect(namesOf(page)).toEqual(namesOfRows(rowsOf('backlog')));
       expect(page.total).toBe(rowsOf('backlog').length);
       expect(page.items.filter((item) => item.parentKey !== null).map((item) => item.name)).toEqual(
-        ['Maquette validée', 'Revue sécurité', 'Jeu de données', 'Script', 'Axe des ordonnées'],
+        ['Approved mockup', 'Security review', 'Dataset', 'Script', 'Y axis'],
       );
     });
 
@@ -1895,11 +1895,11 @@ describe('task queries', () => {
 
     it('puts the five undated tasks last in the order of creation, going up or down by due date', async () => {
       const undated = [
-        'élaborer le cahier des charges',
-        'Revue de code',
-        'revue de code',
-        'Ajouter la connexion par lien magique',
-        'Rédiger la newsletter',
+        'évry meetup requirements',
+        'Code review',
+        'code review',
+        'Add magic link sign-in',
+        'Write the newsletter',
       ];
 
       const ascending = await listBacklog({ sort: 'dueDate' });
@@ -1907,15 +1907,15 @@ describe('task queries', () => {
 
       expect(namesOf(ascending).slice(-5)).toEqual(undated);
       expect(namesOf(descending).slice(-5)).toEqual(undated);
-      expect(namesOf(ascending)[0]).toBe('Étude de la facturation SSO');
+      expect(namesOf(ascending)[0]).toBe('Évry SSO billing study');
       expect(namesOf(descending).slice(0, 2)).toEqual([
-        'Documentation de l’API',
-        'Tâche 100 % couverte_x',
+        'API documentation',
+        'Task 100 % complete_x',
       ]);
     });
 
     it('keeps the order of the list among the ties of a reversed key, but reverses it for -manual', async () => {
-      const urgent = ['Corriger le bug du calendrier', 'Sécurité des sessions', 'Préparer la démo'];
+      const urgent = ['Fix the calendar bug', 'Session security', 'Prepare the demo'];
 
       const priority = await listBacklog({ sort: 'priority' });
       const lowest = await listBacklog({ sort: '-priority' });
@@ -1924,24 +1924,24 @@ describe('task queries', () => {
       expect(namesOf(priority).slice(0, 3)).toEqual(urgent);
       expect(namesOf(lowest).slice(-3)).toEqual(urgent);
       expect(namesOf(lowest).slice(0, 2)).toEqual([
-        'Écran des événements à venir',
-        'élaborer le cahier des charges',
+        'Évry meetup events page',
+        'évry meetup requirements',
       ]);
-      expect(namesOf(manual)[0]).toBe('Tâche 100 % couverte_x');
+      expect(namesOf(manual)[0]).toBe('Task 100 % complete_x');
     });
 
-    it('sorts names without regard to case or accents, and keeps "Revue de code" before "revue de code"', async () => {
+    it('sorts names without regard to case or accents, and keeps "Code review" before "code review"', async () => {
       const page = await listBacklog({ sort: 'name' });
 
-      expect(namesOf(page).slice(3, 8)).toEqual([
-        'Documentation de l’API',
-        'Écran des événements à venir',
-        'élaborer le cahier des charges',
-        'Étude de la facturation SSO',
-        'Exporter les tâches en CSV',
+      expect(namesOf(page).slice(5, 10)).toEqual([
+        'Email notifications',
+        'Évry meetup events page',
+        'évry meetup requirements',
+        'Évry SSO billing study',
+        'Export the tasks to CSV',
       ]);
       const names = namesOf(page);
-      expect(names.indexOf('Revue de code') + 1).toBe(names.indexOf('revue de code'));
+      expect(names.indexOf('Code review') + 1).toBe(names.indexOf('code review'));
     });
 
     it('walks every sort page by page with the cursor, without a repeat or a gap, and the same total', async () => {
@@ -2041,7 +2041,7 @@ describe('task queries', () => {
   }
 
   /**
-   * Reads the groups of "Backlog produit".
+   * Reads the groups of "Product backlog".
    *
    * @param query - The query parameters.
    * @param actor - Who reads, Camille by default.
@@ -2198,10 +2198,10 @@ describe('task queries', () => {
     });
 
     it('takes "me" and "none" as filters of the groups, and the search ignoring case and accents', async () => {
-      const page = await groupsOf({ groupBy: 'priority', assignee: 'me,none', search: 'ÉCRAN' });
+      const page = await groupsOf({ groupBy: 'priority', assignee: 'me,none', search: 'ÉVRY' });
 
       const expected = roots().filter(
-        (row) => (isAssignedTo(row, camille) || row.assignees.length === 0) && found(row, 'ecran'),
+        (row) => (isAssignedTo(row, camille) || row.assignees.length === 0) && found(row, 'evry'),
       );
       expect(page.items).toEqual(expectedGroups(expected, 'priority'));
       expect(page.total).toBe(expected.length);
@@ -2327,16 +2327,16 @@ describe('task queries', () => {
   const noCounts: Counts = { total: 0, open: 0, done: 0, cancelled: 0, late: 0 };
   const sprint14Counts: Counts = { total: 98, open: 72, done: 24, cancelled: 2, late: 3 };
 
-  describe('the counters of a list count its top-level tasks, « Terminées » being the done ones', () => {
-    it('counts "Backlog produit": all, open, done, cancelled and late before the date of the caller', async () => {
+  describe('the counters of a list count its top-level tasks, "Done" being the done ones', () => {
+    it('counts "Product backlog": all, open, done, cancelled and late before the date of the caller', async () => {
       const body = await countsOfList(backlog.id);
 
       expect(body.counts).toEqual(countsOf(rowsOf('backlog'), today));
       expect(body.counts).toEqual({ total: 20, open: 16, done: 2, cancelled: 2, late: 1 });
       expect(body.list).toMatchObject({
         id: backlog.id,
-        spaceId: produit.id,
-        name: 'Backlog produit',
+        spaceId: product.id,
+        name: 'Product backlog',
         sprint: null,
       });
     });
@@ -2344,7 +2344,7 @@ describe('task queries', () => {
     it('leaves the subtasks out of every counter, the late ones included', async () => {
       const body = await countsOfList(backlog.id, '2026-11-09');
 
-      // "Axe des ordonnées", "Revue sécurité" and the other subtasks are late on that date, not counted.
+      // "Y axis", "Security review" and the other subtasks are late on that date, not counted.
       expect(body.counts).toEqual(countsOf(rowsOf('backlog'), '2026-11-09'));
       expect(body.counts.total).toBe(20);
     });
@@ -2352,7 +2352,7 @@ describe('task queries', () => {
     it('counts a task late strictly before the date: due on the day is not late, and a closed task never is', async () => {
       expect((await countsOfList(backlog.id, '2026-11-06')).counts.late).toBe(0);
       expect((await countsOfList(backlog.id, '2026-11-07')).counts.late).toBe(1);
-      // "Intégrer le SSO du fournisseur" is cancelled and due 2026-11-07, "Exporter" is done and due
+      // "Integrate the provider SSO" is cancelled and due 2026-11-07, "Export" is done and due
       // 2026-11-04: neither is late on 2026-11-30.
       const later = await countsOfList(backlog.id, '2026-12-01');
       expect(later.counts).toEqual(countsOf(rowsOf('backlog'), '2026-12-01'));
@@ -2360,11 +2360,11 @@ describe('task queries', () => {
     });
 
     it('answers zeros for a list without a task', async () => {
-      const body = await countsOfList(produitFirstList.id);
+      const body = await countsOfList(productFirstList.id);
 
       expect(body.counts).toEqual(noCounts);
       expect(body.list).toMatchObject({
-        id: produitFirstList.id,
+        id: productFirstList.id,
         name: FRENCH_CATALOG.firstListName,
       });
     });
@@ -2378,7 +2378,7 @@ describe('task queries', () => {
         sprint: {
           startDate: '2026-11-03',
           endDate: '2026-11-17',
-          goal: 'Livrer la connexion SSO et la page des quotas d’organisation.',
+          goal: 'Ship SSO sign-in and the organization quotas page.',
         },
       });
     });
@@ -2426,13 +2426,13 @@ describe('task queries', () => {
   });
 
   describe('the overview of a space lists its lists in the order of creation, with the counters of each', () => {
-    it('lists the first list, "Backlog produit" and "Sprint 14" with their counters, zeros for the empty one', async () => {
-      const body = await overviewOf(produit.id);
+    it('lists the first list, "Product backlog" and "Sprint 14" with their counters, zeros for the empty one', async () => {
+      const body = await overviewOf(product.id);
 
-      expect(body.spaceId).toBe(produit.id);
+      expect(body.spaceId).toBe(product.id);
       expect(body.items.map((item) => item.list.name)).toEqual([
         FRENCH_CATALOG.firstListName,
-        'Backlog produit',
+        'Product backlog',
         'Sprint 14',
       ]);
       expect(body.items.map((item) => item.counts)).toEqual([
@@ -2444,12 +2444,12 @@ describe('task queries', () => {
     });
 
     it('answers listCount and taskCount of the whole space on every page, whatever the page size', async () => {
-      const pages = await walk((cursor) => overviewOf(produit.id, { limit: 1, cursor }));
+      const pages = await walk((cursor) => overviewOf(product.id, { limit: 1, cursor }));
 
       expect(pages).toHaveLength(3);
       expect(pages.map((page) => page.items.map((item) => item.list.name))).toEqual([
         [FRENCH_CATALOG.firstListName],
-        ['Backlog produit'],
+        ['Product backlog'],
         ['Sprint 14'],
       ]);
       expect(pages.map((page) => [page.listCount, page.taskCount])).toEqual([
@@ -2472,12 +2472,12 @@ describe('task queries', () => {
     });
 
     it('shows the private space of Hugo to Hugo alone, as the 404 space.not-found of the others', async () => {
-      const own = await overviewOf(recherche.id, {}, hugo);
+      const own = await overviewOf(research.id, {}, hugo);
 
       expect(own).toMatchObject({ listCount: 1, taskCount: 1 });
       for (const viewer of [camille, ines, lea, theo, nadia]) {
         expectProblem(
-          await refused(`/internal/v1/spaces/${recherche.id}/overview`, viewer, { today }),
+          await refused(`/internal/v1/spaces/${research.id}/overview`, viewer, { today }),
           404,
           'space.not-found',
         );
@@ -2491,7 +2491,7 @@ describe('task queries', () => {
         'space.not-found',
       );
       expectProblem(
-        await refused(`/internal/v1/spaces/${produit.id}/overview`, nadia, { today }),
+        await refused(`/internal/v1/spaces/${product.id}/overview`, nadia, { today }),
         404,
         'space.not-found',
       );
@@ -2537,21 +2537,22 @@ describe('task queries', () => {
   }
 
   describe('the labels are those of the tasks the caller sees, one per label whatever its case', () => {
-    it('lists the ten labels of the mockup, and the one of the private space of Camille, in the order of their folded key', async () => {
+    it('lists the ten labels of the mockup, the accented one of the backlog and the one of the private space of Camille, in the order of their folded key', async () => {
       const page = await labelsOf();
 
       expect(page.items.map((label) => label.name)).toEqual([
         'Auth',
         'Back',
+        'Billing',
         'Budget',
         'Bug',
-        'Contenu',
+        'Content',
         'Design',
         'Docs',
-        'Facturation',
         'Front',
-        'Recherche',
-        'Sécurité',
+        'Québec',
+        'Research',
+        'Security',
       ]);
       expect(page.items.map((label) => label.name)).toEqual(expectedLabels(camille));
       expect(page.nextCursor).toBeNull();
@@ -2568,7 +2569,7 @@ describe('task queries', () => {
 
       expect(page.items.map((label) => label.name)).toEqual(expectedLabels(hugo));
       expect(page.items.map((label) => label.name)).toContain('AUTH');
-      expect(page.items.map((label) => label.name)).toContain('Confidentiel');
+      expect(page.items.map((label) => label.name)).toContain('Confidential');
       expect(page.items.map((label) => label.name)).not.toContain('Budget');
     });
 
@@ -2576,27 +2577,27 @@ describe('task queries', () => {
       for (const viewer of [camille, ines, lea, theo]) {
         const names = (await labelsOf({}, viewer)).items.map((label) => label.name);
 
-        expect(names).not.toContain('Confidentiel');
+        expect(names).not.toContain('Confidential');
         expect(names).not.toContain('AUTH');
       }
       expect((await labelsOf({}, theo)).items.map((label) => label.name)).not.toContain('Budget');
     });
 
     it('searches ignoring case and accents, in the label itself', async () => {
-      expect((await labelsOf({ search: 'SECURITE' })).items).toEqual([{ name: 'Sécurité' }]);
-      expect((await labelsOf({ search: 'sécu' })).items).toEqual([{ name: 'Sécurité' }]);
+      expect((await labelsOf({ search: 'QUEBEC' })).items).toEqual([{ name: 'Québec' }]);
+      expect((await labelsOf({ search: 'québ' })).items).toEqual([{ name: 'Québec' }]);
       expect((await labelsOf({ search: 'bu' })).items).toEqual([
         { name: 'Budget' },
         { name: 'Bug' },
       ]);
-      expect((await labelsOf({ search: 'introuvable' })).items).toEqual([]);
-      expect((await labelsOf({ search: 'CONF' }, hugo)).items).toEqual([{ name: 'Confidentiel' }]);
+      expect((await labelsOf({ search: 'unfindable' })).items).toEqual([]);
+      expect((await labelsOf({ search: 'CONF' }, hugo)).items).toEqual([{ name: 'Confidential' }]);
     });
 
     it('pages the labels with the cursor, three at a time, without a repeat or a gap', async () => {
       const pages = await walk((cursor) => labelsOf({ limit: 3, cursor }));
 
-      expect(pages.map((page) => page.items.length)).toEqual([3, 3, 3, 2]);
+      expect(pages.map((page) => page.items.length)).toEqual([3, 3, 3, 3]);
       expect(pages.flatMap((page) => page.items.map((label) => label.name))).toEqual(
         expectedLabels(camille),
       );
@@ -2616,10 +2617,10 @@ describe('task queries', () => {
 
   // #endregion
 
-  // #region Mes tâches and Accueil
+  // #region My tasks and Home
 
   /**
-   * The tasks assigned to a person in the spaces they see, in the order of "Mes tâches": by due
+   * The tasks assigned to a person in the spaces they see, in the order of "My tasks": by due
    * date with the undated last, then in the order of creation.
    *
    * @param person - The person.
@@ -2638,7 +2639,7 @@ describe('task queries', () => {
   }
 
   /**
-   * Reads "Mes tâches".
+   * Reads "My tasks".
    *
    * @param actor - Whose tasks, and who reads.
    * @param query - The query parameters.
@@ -2654,7 +2655,7 @@ describe('task queries', () => {
   }
 
   /**
-   * Reads "Accueil".
+   * Reads "Home".
    *
    * @param actor - Whose home, and who reads.
    * @param on - The date of the caller.
@@ -2666,33 +2667,33 @@ describe('task queries', () => {
     });
   }
 
-  describe('"Mes tâches" lists the tasks assigned to the caller, subtasks included, by due date', () => {
+  describe('"My tasks" lists the tasks assigned to the caller, subtasks included, by due date', () => {
     it('lists the open tab by due date, the undated last, then by creation, with the subtasks among them', async () => {
       const page = await myTasksOf(theo);
 
       expect(namesOf(page)).toEqual(namesOfRows(assignedTo(theo, 'open')));
       expect(namesOf(page)).toEqual([
-        'Axe des ordonnées',
-        'Écran des événements à venir',
-        'Sécurité des sessions',
-        'Jeu de données',
-        'Notifications par courriel',
-        'Page des quotas d’organisation',
-        'Préparer la démo',
-        'Zèbre du tableau de bord',
-        'Mise à jour de la facturation',
-        'Revue de code',
+        'Y axis',
+        'Évry meetup events page',
+        'Session security',
+        'Dataset',
+        'Email notifications',
+        'Organization quotas page',
+        'Prepare the demo',
+        'Zebra stripes on the dashboard',
+        'Billing update',
+        'Code review',
       ]);
       expect(page.nextCursor).toBeNull();
     });
 
-    it('lists the closed tab, « Terminées », with the done and the cancelled tasks', async () => {
+    it('lists the closed tab, "Done", with the done and the cancelled tasks', async () => {
       const page = await myTasksOf(theo, { state: 'closed' });
 
-      expect(namesOf(page)).toEqual(['Étude de la facturation SSO', 'Maquette validée']);
+      expect(namesOf(page)).toEqual(['Évry SSO billing study', 'Approved mockup']);
       expect(namesOf(page)).toEqual(namesOfRows(assignedTo(theo, 'closed')));
       const hugoClosed = await myTasksOf(hugo, { state: 'closed' });
-      expect(namesOf(hugoClosed)).toEqual(['Exporter les tâches en CSV', 'Rédiger la newsletter']);
+      expect(namesOf(hugoClosed)).toEqual(['Export the tasks to CSV', 'Write the newsletter']);
     });
 
     it('opens on the "open" tab, and counts both tabs on every page', async () => {
@@ -2715,8 +2716,8 @@ describe('task queries', () => {
       const own = await myTasksOf(hugo);
       const others = await myTasksOf(theo);
 
-      expect(namesOf(own)).toContain('Carnet de recherche');
-      expect(namesOf(others)).not.toContain('Carnet de recherche');
+      expect(namesOf(own)).toContain('Research notebook');
+      expect(namesOf(others)).not.toContain('Research notebook');
       expect(namesOf(await myTasksOf(camille))).toContain('Budget 2027');
       expect(namesOf(await myTasksOf(hugo))).not.toContain('Budget 2027');
       expect(own.counts).toEqual({ open: assignedTo(hugo, 'open').length, closed: 2 });
@@ -2775,7 +2776,7 @@ describe('task queries', () => {
     });
   });
 
-  describe('"Accueil" shows the counters of the caller, the next seven tasks, the current sprints and the first six lists', () => {
+  describe('"Home" shows the counters of the caller, the next seven tasks, the current sprints and the first six lists', () => {
     it('counts the assigned tasks, subtasks included: not closed, late, due today and done', async () => {
       const home = await homeOf(theo);
 
@@ -2808,13 +2809,13 @@ describe('task queries', () => {
         namesOfRows(assignedTo(theo, 'open').slice(0, 7)),
       );
       expect(home.priorities.map((task) => task.name)).toEqual([
-        'Axe des ordonnées',
-        'Écran des événements à venir',
-        'Sécurité des sessions',
-        'Jeu de données',
-        'Notifications par courriel',
-        'Page des quotas d’organisation',
-        'Préparer la démo',
+        'Y axis',
+        'Évry meetup events page',
+        'Session security',
+        'Dataset',
+        'Email notifications',
+        'Organization quotas page',
+        'Prepare the demo',
       ]);
     });
 
@@ -2830,15 +2831,15 @@ describe('task queries', () => {
       expect(home.sprints.map((summary) => summary.list.name)).toEqual(expected);
       expect(home.sprints).toHaveLength(10);
       expect(home.sprints.map((summary) => summary.list.name)).toEqual([
-        'Sprint du jour',
-        'Sprint 9 nov.',
-        'Sprint 10 nov.',
-        'Sprint 11 nov.',
-        'Sprint 12 nov.',
-        'Sprint 13 nov.',
-        'Sprint 14 nov.',
-        'Sprint 15 nov.',
-        'Sprint 16 nov.',
+        'One-day sprint',
+        'Sprint Nov 9',
+        'Sprint Nov 10',
+        'Sprint Nov 11',
+        'Sprint Nov 12',
+        'Sprint Nov 13',
+        'Sprint Nov 14',
+        'Sprint Nov 15',
+        'Sprint Nov 16',
         'Sprint 14',
       ]);
       const sprint14Summary = home.sprints.find((summary) => summary.list.id === sprint14.id);
@@ -2855,13 +2856,13 @@ describe('task queries', () => {
       const before = (await homeOf(theo, '2026-11-07')).sprints.map((summary) => summary.list.name);
       const after = (await homeOf(theo, '2026-11-18')).sprints.map((summary) => summary.list.name);
 
-      expect(names).toContain('Sprint du jour');
+      expect(names).toContain('One-day sprint');
       expect(names).not.toContain('Sprint 12');
       expect(names).not.toContain('Sprint 16');
       expect(before).toContain('Sprint 12');
-      expect(before).not.toContain('Sprint du jour');
+      expect(before).not.toContain('One-day sprint');
       expect(after).toContain('Sprint 16');
-      expect(after).not.toContain('Sprint du jour');
+      expect(after).not.toContain('One-day sprint');
     });
 
     it('lists the first six lists in the order of the sidebar, with the counters of their top-level tasks', async () => {
@@ -2869,16 +2870,16 @@ describe('task queries', () => {
 
       expect(home.lists.map((summary) => summary.list.name)).toEqual([
         FRENCH_CATALOG.firstListName,
-        'Backlog produit',
+        'Product backlog',
         'Sprint 14',
         FRENCH_CATALOG.firstListName,
         'Sprint 15',
         FRENCH_CATALOG.firstListName,
       ]);
       expect(home.lists.map((summary) => summary.list.spaceId)).toEqual([
-        produit.id,
-        produit.id,
-        produit.id,
+        product.id,
+        product.id,
+        product.id,
         marketing.id,
         marketing.id,
         sprintsSpace.id,
@@ -2902,11 +2903,11 @@ describe('task queries', () => {
       expect(assignedTo(theo, 'open').some((row) => row.parent !== undefined)).toBe(true);
     });
 
-    it('puts the private list of its owner in the sixth place of the sidebar, and no one else’s', async () => {
+    it('puts the private list of its owner in the sixth place of the sidebar, and no other private list', async () => {
       const hugoHome = await homeOf(hugo);
       const camilleHome = await homeOf(camille);
 
-      expect(hugoHome.lists.at(-1)?.list.id).toBe(rechercheList.id);
+      expect(hugoHome.lists.at(-1)?.list.id).toBe(researchList.id);
       expect(hugoHome.lists.at(-1)?.counts).toEqual({
         total: 1,
         open: 1,
@@ -2914,7 +2915,7 @@ describe('task queries', () => {
         cancelled: 0,
         late: 1,
       });
-      expect(camilleHome.lists.at(-1)?.list.id).toBe(directionList.id);
+      expect(camilleHome.lists.at(-1)?.list.id).toBe(leadershipList.id);
       expect(camilleHome.lists.at(-1)?.counts).toEqual({
         total: 1,
         open: 1,
@@ -2971,7 +2972,7 @@ describe('task queries', () => {
       { name: 'list counts', path: `/internal/v1/lists/${backlog.id}/counts`, query: { today } },
       {
         name: 'space overview',
-        path: `/internal/v1/spaces/${produit.id}/overview`,
+        path: `/internal/v1/spaces/${product.id}/overview`,
         query: { today },
       },
       { name: 'labels', path: '/internal/v1/labels', query: {} },
@@ -3039,23 +3040,23 @@ describe('task queries', () => {
     it('answers 404 list.not-found on the list of a private space to everyone but its owner, and answers the owner', async () => {
       for (const viewer of [camille, ines, lea, theo]) {
         for (const [path, query] of [
-          [`/internal/v1/lists/${rechercheList.id}/tasks`, {}],
-          [`/internal/v1/lists/${rechercheList.id}/task-groups`, { groupBy: 'status' }],
-          [`/internal/v1/lists/${rechercheList.id}/counts`, { today }],
+          [`/internal/v1/lists/${researchList.id}/tasks`, {}],
+          [`/internal/v1/lists/${researchList.id}/task-groups`, { groupBy: 'status' }],
+          [`/internal/v1/lists/${researchList.id}/counts`, { today }],
         ] as const) {
           expectProblem(await refused(path, viewer, query), 404, 'list.not-found');
         }
       }
       const own = await read(
         ListTasksInternalResponse,
-        `/internal/v1/lists/${rechercheList.id}/tasks`,
+        `/internal/v1/lists/${researchList.id}/tasks`,
         hugo,
       );
-      expect(namesOf(own)).toEqual(['Carnet de recherche']);
+      expect(namesOf(own)).toEqual(['Research notebook']);
     });
 
     it('answers 404 list.not-found to a guest on every list, public ones included', async () => {
-      for (const listId of [backlog.id, sprint14.id, produitFirstList.id]) {
+      for (const listId of [backlog.id, sprint14.id, productFirstList.id]) {
         for (const [path, query] of [
           [`/internal/v1/lists/${listId}/tasks`, {}],
           [`/internal/v1/lists/${listId}/task-groups`, { groupBy: 'status' }],
@@ -3078,7 +3079,7 @@ describe('task queries', () => {
     });
 
     it('leaves every task of a private space out of every collection of the others', async () => {
-      const hidden = ['Carnet de recherche', 'Budget 2027'];
+      const hidden = ['Research notebook', 'Budget 2027'];
 
       const everything = [
         ...namesOf(await listBacklog({ level: 'all' }, theo)),
@@ -3087,13 +3088,13 @@ describe('task queries', () => {
         ...(await homeOf(theo)).priorities.map((task) => task.name),
       ];
       expect(everything.filter((name) => hidden.includes(name))).toEqual([]);
-      const overview = await overviewOf(produit.id, {}, theo);
+      const overview = await overviewOf(product.id, {}, theo);
       expect(overview.taskCount).toBe(118);
       expect((await homeOf(theo)).lists.map((summary) => summary.list.id)).not.toContain(
-        rechercheList.id,
+        researchList.id,
       );
       expect((await homeOf(theo)).lists.map((summary) => summary.list.id)).not.toContain(
-        directionList.id,
+        leadershipList.id,
       );
     });
   });
@@ -3118,7 +3119,7 @@ describe('task queries', () => {
       const cursors: Record<string, string | null> = {
         'list tasks': (await listBacklog({ limit: 1 }, theo)).nextCursor,
         'task groups': (await groupsOf({ groupBy: 'status', limit: 1 }, theo)).nextCursor,
-        'space overview': (await overviewOf(produit.id, { limit: 1 }, theo)).nextCursor,
+        'space overview': (await overviewOf(product.id, { limit: 1 }, theo)).nextCursor,
         labels: (await labelsOf({ limit: 1 }, theo)).nextCursor,
         'my tasks': (await myTasksOf(theo, { limit: 1 })).nextCursor,
       };
@@ -3144,7 +3145,7 @@ describe('task queries', () => {
       const tasks = (await listBacklog({ limit: 1, sort: 'priority', status: 'todo,progress' }))
         .nextCursor;
       const groups = (await groupsOf({ groupBy: 'assignee', limit: 1 })).nextCursor;
-      const overview = (await overviewOf(produit.id, { limit: 1 })).nextCursor;
+      const overview = (await overviewOf(product.id, { limit: 1 })).nextCursor;
       const labels = (await labelsOf({ limit: 1, search: 'a' })).nextCursor;
       const mine = (await myTasksOf(theo, { limit: 1 })).nextCursor;
       const base = `/internal/v1/lists/${backlog.id}`;
@@ -3206,7 +3207,7 @@ describe('task queries', () => {
 
       for (const [path, query] of [
         [`/internal/v1/lists/${listId}/counts`, { today: '0000-11-08' }],
-        [`/internal/v1/spaces/${produit.id}/overview`, { today: '0000-01-01' }],
+        [`/internal/v1/spaces/${product.id}/overview`, { today: '0000-01-01' }],
         [`/internal/v1/users/${camille.userId}/home`, { today: '0000-12-31' }],
         [`/internal/v1/lists/${listId}/tasks`, { dueFrom: '0000-01-01' }],
         [`/internal/v1/lists/${listId}/tasks`, { dueTo: '0000-12-31' }],
@@ -3232,9 +3233,9 @@ describe('task queries', () => {
         [`/internal/v1/lists/${backlog.id}/counts`, {}],
         [`/internal/v1/lists/${backlog.id}/counts`, { today: '2026-02-30' }],
         [`/internal/v1/lists/${backlog.id}/counts`, { today: '08/11/2026' }],
-        [`/internal/v1/spaces/${produit.id}/overview`, {}],
+        [`/internal/v1/spaces/${product.id}/overview`, {}],
         [`/internal/v1/users/${camille.userId}/home`, {}],
-        [`/internal/v1/lists/${backlog.id}/tasks`, { dueFrom: 'demain' }],
+        [`/internal/v1/lists/${backlog.id}/tasks`, { dueFrom: 'tomorrow' }],
       ] as const) {
         expectProblem(await refused(path, camille, query), 400, 'request.invalid');
       }
@@ -3256,7 +3257,7 @@ describe('task queries', () => {
       for (const query of [
         { status: 'doing' },
         { status: 'todo,' },
-        { priority: 'critique' },
+        { priority: 'critical' },
         { assignee: 'everyone' },
         { assignee: Array.from({ length: 21 }, () => 'me').join(',') },
         { label: 'x'.repeat(33) },
@@ -3329,11 +3330,11 @@ describe('task queries', () => {
       deltaList = created.firstList;
       for (const body of [
         {
-          name: 'Refondre le catalogue',
-          labels: ['Delta seul', 'Auth'],
+          name: 'Redesign the catalog',
+          labels: ['Delta only', 'Auth'],
           assigneeIds: [solene.userId],
         },
-        { name: 'Écrire la FAQ', labels: ['Delta seul'], priority: 'haute' },
+        { name: 'Write the FAQ', labels: ['Delta only'], priority: 'haute' },
       ]) {
         const response = await send('post', `/internal/v1/lists/${deltaList.id}/tasks`, solene, {
           body,
@@ -3389,11 +3390,11 @@ describe('task queries', () => {
         options,
       );
 
-      expect(namesOf(page)).toEqual(['Refondre le catalogue', 'Écrire la FAQ']);
+      expect(namesOf(page)).toEqual(['Redesign the catalog', 'Write the FAQ']);
       expect(counts.counts).toEqual({ total: 2, open: 2, done: 0, cancelled: 0, late: 0 });
       expect(overview).toMatchObject({ listCount: 1, taskCount: 2 });
-      expect(labels.items).toEqual([{ name: 'Auth' }, { name: 'Delta seul' }]);
-      expect(namesOf(mine)).toEqual(['Refondre le catalogue']);
+      expect(labels.items).toEqual([{ name: 'Auth' }, { name: 'Delta only' }]);
+      expect(namesOf(mine)).toEqual(['Redesign the catalog']);
       expect(home.stats.assigned).toBe(1);
       expect(home.lists.map((summary) => summary.list.spaceId)).toEqual([deltaSpace.id]);
     });
@@ -3411,7 +3412,7 @@ describe('task queries', () => {
         [`/internal/v1/lists/${backlog.id}/tasks`, {}, 'list.not-found'],
         [`/internal/v1/lists/${backlog.id}/task-groups`, { groupBy: 'status' }, 'list.not-found'],
         [`/internal/v1/lists/${backlog.id}/counts`, { today }, 'list.not-found'],
-        [`/internal/v1/spaces/${produit.id}/overview`, { today }, 'space.not-found'],
+        [`/internal/v1/spaces/${product.id}/overview`, { today }, 'space.not-found'],
       ] as const) {
         expectProblem(
           await refused(path, solene, query, { organizationId: atelierDeltaId }),
@@ -3424,7 +3425,7 @@ describe('task queries', () => {
     it('lists no label, no task and no count of the other organization', async () => {
       const names = (await labelsOf()).items.map((label) => label.name);
 
-      expect(names).not.toContain('Delta seul');
+      expect(names).not.toContain('Delta only');
       expect((await countsOfList(backlog.id)).counts.total).toBe(20);
       expect((await homeOf(camille)).lists.map((summary) => summary.list.spaceId)).not.toContain(
         deltaSpace.id,
@@ -3443,7 +3444,7 @@ describe('task queries', () => {
         rootsOnly: false,
       };
       const order: TaskOrder = { key: 'manual', descending: false };
-      const visible = await listsOf([produit.id, marketing.id, deltaSpace.id]);
+      const visible = await listsOf([product.id, marketing.id, deltaSpace.id]);
       const run = async (statement: SQL, organizationId: string): Promise<readonly unknown[]> => {
         const query = new PgDialect().sqlToQuery(statement);
         return inTenant(
@@ -3959,7 +3960,7 @@ describe('task queries', () => {
                           priority, due_date, completed_at, cancel_reason, created_at, created_by_type,
                           created_by_id)
        select $1, $2, $3, $4, $5::int + n,
-              case when n % 50 = 0 then 'Refonte SSO ' else 'Tâche ' end || md5(n::text) || ' n°' || n,
+              case when n % 50 = 0 then 'SSO redesign ' else 'Task ' end || md5(n::text) || ' no. ' || n,
               st.status, (array['urgente', 'haute', 'moyenne', 'basse'])[1 + n % 4],
               case when n % 3 = 0 then null else date '2026-10-01' + (n % 90) end,
               case when st.status = 'done' then timestamptz '2026-10-01 08:00+00' + n * interval '1 second' end,
@@ -3975,7 +3976,7 @@ describe('task queries', () => {
                             status, priority, due_date, completed_at, cancel_reason, created_at,
                             created_by_type, created_by_id)
          select p.organization_id, p.space_id, p.list_id, p.id, p.key_prefix, p.key_number + $6::int,
-                'Sous-tâche de ' || p.name, st.status, 'moyenne',
+                'Subtask of ' || p.name, st.status, 'moyenne',
                 case when p.key_number % 4 = 0 then null else date '2026-10-15' + (p.key_number % 60) end,
                 case when st.status = 'done' then timestamptz '2026-10-02 08:00+00' end,
                 case when st.status = 'cancelled' then 'obsolete' end,
@@ -4031,10 +4032,10 @@ describe('task queries', () => {
     const plans: PlanReport[] = [];
 
     beforeAll(async () => {
-      const created = await createSpace(camille, { name: 'Import massif', prefix: 'BLK' });
+      const created = await createSpace(camille, { name: 'Bulk import', prefix: 'BLK' });
       bigSpace = created.space;
       bigList = created.firstList;
-      siblingList = await createList(camille, bigSpace.id, { name: 'Import de l’an dernier' });
+      siblingList = await createList(camille, bigSpace.id, { name: 'Last year import' });
       // 20,000 top-level tasks and 5,000 subtasks in one list, 25,000 in a sibling list of the
       // same space and 25,000 in the other organization: the list is a minority of the table.
       await seedBulk(atelierNordId, bigSpace.id, bigList.id, 'BLK', 20_000, 5_000, [
@@ -4123,7 +4124,7 @@ describe('task queries', () => {
     });
 
     it('serves every page, total and status group of Sprint 14 from a range of the index of its list, the other lists being 75,000 tasks', async () => {
-      const probes = await probesOfList('Sprint 14', sprint14.id, 'sprint 5');
+      const probes = await probesOfList('Sprint 14', sprint14.id, 'sprint task 5');
 
       for (const probe of probes) {
         plans.push(await planOf(probe));
@@ -4157,15 +4158,15 @@ describe('task queries', () => {
 
     it('takes the plans of the large list and of the other statements of the routes, and keeps them for the report', async () => {
       const probes = await probesOfList('Import 20,000', bigList.id, 'sso');
-      const visible = await listsOf([produit.id, marketing.id, sprintsSpace.id, bigSpace.id]);
-      const lists = [produitFirstList.id, backlog.id, sprint14.id, bigList.id, siblingList.id];
+      const visible = await listsOf([product.id, marketing.id, sprintsSpace.id, bigSpace.id]);
+      const lists = [productFirstList.id, backlog.id, sprint14.id, bigList.id, siblingList.id];
       const own: Probe[] = [
         {
           scope: 'Overview',
-          label: 'counts of the lists of Produit',
+          label: 'counts of the lists of Product',
           statement: countsOfListsStatement(
             atelierNordId,
-            [produitFirstList.id, backlog.id, sprint14.id],
+            [productFirstList.id, backlog.id, sprint14.id],
             today,
           ),
         },
@@ -4175,7 +4176,7 @@ describe('task queries', () => {
           statement: countsOfListsStatement(
             atelierNordId,
             [
-              produitFirstList.id,
+              productFirstList.id,
               backlog.id,
               sprint14.id,
               marketingFirstList.id,
@@ -4212,7 +4213,7 @@ describe('task queries', () => {
             atelierNordId,
             visible,
             null,
-            { sortKey: 'contenu', labelKey: 'contenu' },
+            { sortKey: 'content', labelKey: 'content' },
             51,
           ),
         },
@@ -4262,10 +4263,10 @@ describe('task queries', () => {
       }
 
       expect(plans.length).toBeGreaterThan(100);
-      // The counters of the lists a space or "Accueil" shows are ranges of the lists, not a scan of
+      // The counters of the lists a space or "Home" shows are ranges of the lists, not a scan of
       // the table, whatever the size of the other lists.
       for (const label of [
-        'counts of the lists of Produit',
+        'counts of the lists of Product',
         'counts of the first six lists and the ten sprints',
       ]) {
         const plan = plans.find((entry) => entry.label === label);
@@ -4276,7 +4277,7 @@ describe('task queries', () => {
     }, 300_000);
 
     it('measures what the two indexes change, by dropping each inside a transaction that is rolled back', async () => {
-      const visible = await listsOf([produit.id, marketing.id, sprintsSpace.id, bigSpace.id]);
+      const visible = await listsOf([product.id, marketing.id, sprintsSpace.id, bigSpace.id]);
       const probes: Probe[] = [
         {
           scope: 'Sprint 14',
@@ -4439,7 +4440,7 @@ describe('task queries', () => {
         expect(p50, `${scope} ${label}`).toBeLessThan(bound);
       };
       const lists: readonly (readonly [string, string, number, string])[] = [
-        ['Sprint 14', sprint14.id, 300, 'sprint 5'],
+        ['Sprint 14', sprint14.id, 300, 'sprint task 5'],
         ['Import 20,000', bigList.id, 2_000, 'sso'],
       ];
 
@@ -4476,14 +4477,7 @@ describe('task queries', () => {
         );
         await check(scope, 'tasks label', tasksPath, { label: 'auth,design' }, camille, bound);
         await check(scope, `tasks search=${search}`, tasksPath, { search }, camille, bound);
-        await check(
-          scope,
-          'tasks search=SÉCURITÉ',
-          tasksPath,
-          { search: 'SÉCURITÉ' },
-          camille,
-          bound,
-        );
+        await check(scope, 'tasks search=QUÉBEC', tasksPath, { search: 'QUÉBEC' }, camille, bound);
         await check(
           scope,
           'tasks due range',
@@ -4522,15 +4516,15 @@ describe('task queries', () => {
       }
       await check(
         'Overview',
-        'Produit',
-        `/internal/v1/spaces/${produit.id}/overview`,
+        'Product',
+        `/internal/v1/spaces/${product.id}/overview`,
         { today },
         camille,
         300,
       );
       await check(
         'Overview',
-        'Import massif',
+        'Bulk import',
         `/internal/v1/spaces/${bigSpace.id}/overview`,
         { today },
         camille,
@@ -4547,9 +4541,9 @@ describe('task queries', () => {
       );
       await check(
         'Labels',
-        'search=sécurité',
+        'search=québec',
         '/internal/v1/labels',
-        { search: 'sécurité' },
+        { search: 'québec' },
         camille,
         2_000,
       );
@@ -4621,11 +4615,11 @@ describe('task queries', () => {
   describe('the fold also ignores the letters NFKD leaves whole, and a search without a letter finds nothing', () => {
     let typographyList: ListBody;
     const names = [
-      'Zèbre',
-      'Ordre du jour',
-      'Œuvre complète',
-      'Ours polaire',
-      'Opéra',
+      'Zoë',
+      'Order of the day',
+      'Œuvre catalog',
+      'Outreach plan',
+      'Opéra Garnier',
       'Ødegaard',
       'Æther',
       'Łódź',
@@ -4635,7 +4629,7 @@ describe('task queries', () => {
     const nearLabel = `${'ﷺ'.repeat(31)}x`;
 
     beforeAll(async () => {
-      const created = await createSpace(camille, { name: 'Typographie', prefix: 'TYP' });
+      const created = await createSpace(camille, { name: 'Typography', prefix: 'TYP' });
       typographyList = created.firstList;
       for (const [index, name] of names.entries()) {
         const response = await send(
@@ -4671,8 +4665,8 @@ describe('task queries', () => {
     }
 
     it('finds "Œuvre" by "oeuvre" and "ŒUVRE", and "Æther", "Łódź", "Đorđe" and "Ødegaard" by their plain letters', async () => {
-      expect(namesOf(await typographyTasks({ search: 'oeuvre' }))).toEqual(['Œuvre complète']);
-      expect(namesOf(await typographyTasks({ search: 'ŒUVRE' }))).toEqual(['Œuvre complète']);
+      expect(namesOf(await typographyTasks({ search: 'oeuvre' }))).toEqual(['Œuvre catalog']);
+      expect(namesOf(await typographyTasks({ search: 'ŒUVRE' }))).toEqual(['Œuvre catalog']);
       expect(namesOf(await typographyTasks({ search: 'aether' }))).toEqual(['Æther']);
       expect(namesOf(await typographyTasks({ search: 'lodz' }))).toEqual(['Łódź']);
       expect(namesOf(await typographyTasks({ search: 'dorde' }))).toEqual(['Đorđe']);
@@ -4687,10 +4681,10 @@ describe('task queries', () => {
 
       expect(expected.slice(3, 8)).toEqual([
         'Ødegaard',
-        'Œuvre complète',
-        'Opéra',
-        'Ordre du jour',
-        'Ours polaire',
+        'Œuvre catalog',
+        'Opéra Garnier',
+        'Order of the day',
+        'Outreach plan',
       ]);
       expect(namesOf(ascending)).toEqual(expected);
       expect(namesOf(descending)).toEqual([...expected].reverse());

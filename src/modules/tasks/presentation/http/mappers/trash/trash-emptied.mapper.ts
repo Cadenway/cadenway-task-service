@@ -6,7 +6,7 @@ import type { EmptyTrashOutput } from '../../../../application/use-cases/command
  * Function toTrashEmptied
  *
  * @description
- * Maps what "Vider la corbeille" took out to `TrashEmptied` of the contract.
+ * Maps what "Empty trash" took out to `TrashEmptied` of the contract.
  *
  * @param {EmptyTrashOutput} output - The count of the entries handed to the purge.
  * @returns {TrashEmptied} The body.

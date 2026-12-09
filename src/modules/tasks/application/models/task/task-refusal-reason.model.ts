@@ -22,7 +22,7 @@ import type { TaskActor } from '../../../domain/value-objects/task/task-actor.va
  *   key and name, its entry, the root of the entry, when and by whom it was deleted and when it is
  *   erased. Anyone else gets `task-not-found`.
  * - `trash-entry-not-found`: no entry with this id that the actor may restore: unknown, handed to
- *   the purge by "Vider la corbeille", or of a list the actor could not change; for a
+ *   the purge by "Empty trash", or of a list the actor could not change; for a
  *   restoration, also an entry of a deleted list whose deletion job has not moved all its tasks
  *   yet when the caller did not request its status.
  * - `trash-entry-not-restorable-yet`: an otherwise restorable entry awaits list deletion.

@@ -20,7 +20,7 @@ import type { ListArchivedListsOutput } from './list-archived-lists.output.js';
  * Lists the archived lists the actor has a role on ("Archives", tab "Listes";
  * `GET /internal/v1/archives/lists`), the most recently archived first (`archived_at desc, id
  * desc`), each with the role of the actor, its archive and the number of its live top-level tasks
- * ("Produit · 14 tâches"), and `total` on every page. The tasks module serves it because the count
+ * ("Product · 14 tâches"), and `total` on every page. The tasks module serves it because the count
  * needs its tables; the lists, their order and the roles come from the spaces module. It runs in
  * one read-only snapshot (`REPEATABLE READ`), so the page, the total and the counts agree; it takes
  * no lock. An empty page reads no task.

@@ -34,7 +34,7 @@ export interface RawTrashEntryRow {
   /** The id of who made it. */
   readonly trashedById: string;
 
-  /** When "Vider la corbeille" handed it over, or `null`. */
+  /** When "Empty trash" handed it over, or `null`. */
   readonly purgeRequestedAt: string | null;
 
   /** The type of who handed it over, or `null`. */

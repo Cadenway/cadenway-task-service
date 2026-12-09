@@ -29,7 +29,7 @@ import type { UpdateListOutput } from './update-list.output.js';
  * answers the stored version. A change writes the list at its next version, ONE for the whole
  * patch, and appends in the same tenant transaction `list.updated.v1` when its name, look or
  * sprint changed, then `list.access-changed.v1` (`changed: ['organizationAccess']`, no
- * `changedUserIds`, every grant of the list) when its switch "Accès de l’organisation" did, both
+ * `changedUserIds`, every grant of the list) when its switch "Organization access" did, both
  * with that version. The answer carries `callerRole: 'edit'`: the actor had it, and a change only
  * takes it away when a plain member turns the switch off, which answers the role the change was
  * made with.

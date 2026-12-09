@@ -20,7 +20,7 @@ import type { DeleteChecklistItemInput } from './delete-checklist-item.input.js'
 import { DeleteChecklistItem } from './delete-checklist-item.use-case.js';
 
 /**
- * Builds the removal of "Maquette validée" of CAD-482 by Camille Martin.
+ * Builds the removal of "Approved mockup" of CAD-482 by Camille Martin.
  *
  * @param overrides - Fields to replace.
  * @returns The input.

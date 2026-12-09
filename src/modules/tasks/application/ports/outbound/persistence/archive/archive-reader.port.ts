@@ -66,7 +66,7 @@ export interface ArchiveReader {
    *
    * @description
    * Counts the live top-level tasks of lists in one grouped statement: the `taskCount` of an
-   * archived list ("Produit · 14 tâches").
+   * archived list ("Product · 14 tâches").
    *
    * @param {string} organizationId - The organization of the transaction.
    * @param {readonly string[]} listIds - The lists.

@@ -317,7 +317,7 @@ describe('isHighestRole: no source raises edit, so a reading of the grants can s
 });
 
 describe('the policies fail closed on a tombstone ("Deletion" of lists.yaml and spaces.yaml)', () => {
-  /** A deleted space "Produit". */
+  /** A deleted space "Product". */
   const DELETED_SPACE: SpaceState = spaceState({
     deletedAt: DELETED_AT,
     deletedBy: { type: 'user', id: CAMILLE },

@@ -38,7 +38,7 @@ describe('FindTaskReferences: tasks by their ids, whoever looks', () => {
       {
         id: CAD_482,
         key: 'CAD-482',
-        name: 'Refondre l’écran de connexion SSO',
+        name: 'Redesign the SSO sign-in screen',
         status: 'progress',
         listId: SPRINT_14,
         spaceId: PRODUIT,
@@ -46,7 +46,7 @@ describe('FindTaskReferences: tasks by their ids, whoever looks', () => {
       {
         id: CAD_490,
         key: 'CAD-490',
-        name: 'Page des quotas d’organisation',
+        name: 'Organization quotas page',
         status: 'todo',
         listId: BUGS,
         spaceId: PRODUIT,

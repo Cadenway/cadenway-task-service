@@ -30,7 +30,7 @@ const MAQUETTES = '019a7100-0000-7000-8000-000000000021';
 /** A list of "Marketing". */
 const CAMPAGNES = '019a7100-0000-7000-8000-000000000022';
 
-/** A list of "Produit" created after Sprint 14, with a lower id than Backlog. */
+/** A list of "Product" created after Sprint 14, with a lower id than Backlog. */
 const ROADMAP = '019a7100-0000-7000-8000-000000000000';
 
 /**
@@ -50,8 +50,8 @@ function sidebar(overrides: Partial<ListSidebarListsInput> = {}): ListSidebarLis
 }
 
 /**
- * Atelier Nord: Produit (20 October) with Backlog, Sprint 14 and Roadmap, the private Design (20
- * October, after Produit by id) with Maquettes, Marketing (21 October) with Campagnes. The lists
+ * Atelier Nord: Product (20 October) with Backlog, Sprint 14 and Roadmap, the private Design (20
+ * October, after Product by id) with Maquettes, Marketing (21 October) with Campagnes. The lists
  * are stored out of order.
  */
 function atelierNord(): InMemorySpaces {
@@ -60,7 +60,7 @@ function atelierNord(): InMemorySpaces {
     lists: [
       backlogState({ id: CAMPAGNES, spaceId: MARKETING, name: 'Campagnes' }),
       backlogState({ id: ROADMAP, name: 'Roadmap', createdAt: new Date('2026-10-23T09:00:00Z') }),
-      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' }),
+      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' }),
       backlogState({
         id: SPRINT_14,
         name: 'Sprint 14',

@@ -81,7 +81,7 @@ function sprint(
   });
 }
 
-/** Atelier Nord: Produit, the private Design and Marketing, each with sprints around 8 November. */
+/** Atelier Nord: Product, the private Design and Marketing, each with sprints around 8 November. */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState(), marketingState()],

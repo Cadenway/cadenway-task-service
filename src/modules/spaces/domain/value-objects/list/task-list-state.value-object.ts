@@ -51,7 +51,7 @@ ull.
    * Property archivedAt
    *
    * @description
-   * When the list was archived ("archivée le 3 nov."), the instant of the transaction of the
+   * When the list was archived ("archived on Nov 3"), the instant of the transaction of the
    * archive; `null` for a live list. Set together with `archivedBy`.
    *
    * @type {Date | null}

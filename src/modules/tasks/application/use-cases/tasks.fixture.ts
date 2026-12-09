@@ -153,7 +153,7 @@ export const UNKNOWN_LIST = '019a7100-0000-7000-8000-0000000000ff';
 /** The space "Archives" (ARC), which no longer uses the status `testing`. */
 export const ARCHIVES = '019a7000-0000-7000-8000-000000000003';
 
-/** The list "Clôturés" of the space "Archives". */
+/** The list "Closed" of the space "Archives". */
 export const CLOTURES = '019a7100-0000-7000-8000-000000000005';
 
 /** An event the use cases appended to the outbox, as plain data. */
@@ -264,7 +264,7 @@ export interface StoredTrashEntry extends TrashEntryDraft {
   // #endregion
 }
 
-/** The switch of the writes of the trash, on: "Supprimer la tâche" and "Vider la corbeille" serve. */
+/** The switch of the writes of the trash, on: "Delete task" and "Empty trash" serve. */
 export const TRASH_WRITES_ON: TrashWrites = { isEnabled: (): boolean => true };
 
 /** The switch of the writes of the trash, off: they answer as a route the service does not have. */
@@ -304,7 +304,7 @@ export function storedEntry(overrides: Partial<StoredTrashEntry> = {}): StoredTr
 }
 
 /**
- * Builds the space "Produit" (CAD) as the spaces module answers it: seen by the whole
+ * Builds the space "Product" (CAD) as the spaces module answers it: seen by the whole
  * organization, owned by Camille Martin, every status used.
  *
  * @param overrides - Fields to replace.
@@ -313,7 +313,7 @@ export function storedEntry(overrides: Partial<StoredTrashEntry> = {}): StoredTr
 export function placedSpace(overrides: Partial<PlacedSpace> = {}): PlacedSpace {
   return {
     id: PRODUIT,
-    name: 'Produit',
+    name: 'Product',
     prefix: 'CAD',
     description: null,
     icon: 'rocket',
@@ -336,7 +336,7 @@ export function placedSpace(overrides: Partial<PlacedSpace> = {}): PlacedSpace {
 }
 
 /**
- * Builds the list "Sprint 14" of the space "Produit", placed in its space by its creation (never
+ * Builds the list "Sprint 14" of the space "Product", placed in its space by its creation (never
  * restored) unless the overrides give it a position.
  *
  * @param overrides - Fields to replace.
@@ -398,7 +398,7 @@ export function queryTask(index: number, overrides: Partial<TaskState> = {}): Ta
   return taskState({
     id: `019a7200-0000-7000-8000-000000000${String(800 + index)}`,
     key: TaskKey.of('CAD', 800 + index),
-    name: `Tâche ${String(index)}`,
+    name: `Task ${String(index)}`,
     description: null,
     status: 'todo',
     priority: 'moyenne',
@@ -443,8 +443,8 @@ export function byCreation(
 }
 
 /**
- * Builds the usual lists of Atelier Nord: "Sprint 14" and "Bugs" in "Produit", "Maquettes" in the
- * private space "Design" of Hugo Dubois, "Clôturés" in "Archives", every switch on.
+ * Builds the usual lists of Atelier Nord: "Sprint 14" and "Bugs" in "Product", "Mockups" in the
+ * private space "Design" of Hugo Dubois, "Closed" in "Archives", every switch on.
  *
  * @param overrides - Fields to replace in "Sprint 14".
  * @returns The lists.
@@ -453,18 +453,18 @@ export function atelierNordLists(overrides: Partial<PlacedList> = {}): readonly 
   return [
     placedList(overrides),
     placedList({ id: BUGS, name: 'Bugs', sprint: null }),
-    placedList({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes', sprint: null }),
-    placedList({ id: CLOTURES, spaceId: ARCHIVES, name: 'Clôturés', sprint: null }),
+    placedList({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups', sprint: null }),
+    placedList({ id: CLOTURES, spaceId: ARCHIVES, name: 'Closed', sprint: null }),
   ];
 }
 
 /** What a spec seeds in the fake spaces. */
 export interface InMemorySpaceSeed {
   // #region Properties
-  /** The spaces; the usual ones (Produit, Design, Archives) when left out. */
+  /** The spaces; the usual ones (Product, Design, Archives) when left out. */
   readonly spaces?: readonly PlacedSpace[];
 
-  /** The lists; the usual ones (Sprint 14, Bugs, Maquettes, Clôturés) when left out. */
+  /** The lists; the usual ones (Sprint 14, Bugs, Maquettes, Closed) when left out. */
   readonly lists?: readonly PlacedList[];
 
   /** The grants of the spaces: the role of each account, by space id; none when left out. */
@@ -1409,8 +1409,8 @@ export class InMemorySpaceDirectory implements SpaceDirectory {
 }
 
 /**
- * Builds the spaces of Atelier Nord with "Sprint 14" closed to the organization (its switch "Accès
- * de l’organisation" off) and shared with some accounts: Camille Martin, the owner of "Produit",
+ * Builds the spaces of Atelier Nord with "Sprint 14" closed to the organization (its switch "Organization
+ * access" off) and shared with some accounts: Camille Martin, the owner of "Product",
  * keeps `edit` on it; any other account, a guest included, has the role of its grant, or none.
  * Every other list is as usual.
  *

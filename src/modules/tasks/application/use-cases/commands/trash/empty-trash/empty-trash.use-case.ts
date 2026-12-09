@@ -16,7 +16,7 @@ import type { EmptyTrashOutput } from './empty-trash.output.js';
  * Class EmptyTrash
  *
  * @description
- * "Vider la corbeille" (`POST /internal/v1/trash/empty`; `openapi/public/trash.yaml`): takes every
+ * "Empty trash" (`POST /internal/v1/trash/empty`; `openapi/public/trash.yaml`): takes every
  * entry the actor may restore out of the trash at once (the entries of the lists on which they
  * have `edit`, as if the lists and their spaces were not deleted: `ListTrashLists` of spaces
  * filtered with `canWriteTasksOf`) and hands them to the purge job (O(entries they may restore),

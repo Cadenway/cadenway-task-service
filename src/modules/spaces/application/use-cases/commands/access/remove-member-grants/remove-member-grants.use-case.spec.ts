@@ -127,7 +127,7 @@ describe('RemoveMemberGrants: a new membership keeps its own grants', () => {
 
 describe('RemoveMemberGrants: batches of 100 grants, grants of spaces first', () => {
   /**
-   * 60 spaces shared with Léa Petit, and 70 lists of Produit shared with her.
+   * 60 spaces shared with Léa Petit, and 70 lists of Product shared with her.
    *
    * @returns The fake store.
    */

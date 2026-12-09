@@ -35,37 +35,37 @@ export const NADIA = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b34';
 /** An account the copy of the memberships does not hold. */
 export const STRANGER = '019a6f00-1b2c-7d3e-8f4a-5b6c7d8e9f40';
 
-/** The space "Produit" (CAD). */
+/** The space "Product" (CAD). */
 export const PRODUIT = '019a7000-0000-7000-8000-000000000001';
 
 /** The private space "Design" (DES), owned by Hugo Dubois. */
 export const DESIGN = '019a7000-0000-7000-8000-000000000002';
 
-/** The sprint "Sprint 14" of the space "Produit". */
+/** The sprint "Sprint 14" of the space "Product". */
 export const SPRINT_14 = '019a7100-0000-7000-8000-000000000002';
 
-/** The list "Bugs" of the space "Produit". */
+/** The list "Bugs" of the space "Product". */
 export const BUGS = '019a7100-0000-7000-8000-000000000003';
 
-/** The list "Maquettes" of the space "Design". */
+/** The list "Mockups" of the space "Design". */
 export const MAQUETTES = '019a7100-0000-7000-8000-000000000004';
 
-/** The task CAD-482 "Refondre l’écran de connexion SSO". */
+/** The task CAD-482 "Redesign the SSO sign-in screen". */
 export const CAD_482 = '019a7200-0000-7000-8000-000000000482';
 
-/** The subtask CAD-483 "Ajouter le bouton SSO" of CAD-482. */
+/** The subtask CAD-483 "Add the SSO button" of CAD-482. */
 export const CAD_483 = '019a7200-0000-7000-8000-000000000483';
 
-/** The sub-subtask CAD-484 "Libellé du bouton" of CAD-483. */
+/** The sub-subtask CAD-484 "Button label" of CAD-483. */
 export const CAD_484 = '019a7200-0000-7000-8000-000000000484';
 
-/** The task CAD-490 "Page des quotas d’organisation", top-level in Sprint 14. */
+/** The task CAD-490 "Organization quotas page", top-level in Sprint 14. */
 export const CAD_490 = '019a7200-0000-7000-8000-000000000490';
 
-/** The checklist item "Maquette validée" of CAD-482, ticked. */
+/** The checklist item "Approved mockup" of CAD-482, ticked. */
 export const MAQUETTE_VALIDEE = '019a7300-0000-7000-8000-000000000001';
 
-/** The checklist item "Recette en préproduction" of CAD-482, not ticked. */
+/** The checklist item "Pre-production acceptance" of CAD-482, not ticked. */
 export const RECETTE = '019a7300-0000-7000-8000-000000000002';
 
 /** When CAD-482 was created. */
@@ -86,13 +86,13 @@ export const INES_ACTOR: TaskActor = { type: 'user', id: INES };
 /** Hugo Dubois as the actor of a change. */
 export const HUGO_ACTOR: TaskActor = { type: 'user', id: HUGO };
 
-/** When Hugo Dubois made the archives of the specs ("archivée le 5 nov."). */
+/** When Hugo Dubois made the archives of the specs ("archived on Nov 5"). */
 export const ARCHIVED_AT: Date = new Date('2026-11-05T11:30:00.000Z');
 
 /** The trash entry CAD-482 and its subtasks make once Camille Martin deletes them. */
 export const CAD_482_ENTRY = '019a7006-7a8b-7c9d-8e0f-1a2b3c4d5e03';
 
-/** When CAD-482 went to the trash, "Supprimée il y a 2 jours" on 2026-11-08. */
+/** When CAD-482 went to the trash, "Deleted 2 days ago" on 2026-11-08. */
 export const TRASHED_AT: Date = new Date('2026-11-06T16:20:00.000Z');
 
 /**
@@ -116,13 +116,13 @@ export function archiveFrom(rootId: string, overrides: Partial<TaskArchive> = {}
   return { at: ARCHIVED_AT, by: HUGO_ACTOR, rootId, ...overrides };
 }
 
-/** Sprint 14, in the space "Produit". */
+/** Sprint 14, in the space "Product". */
 export const SPRINT_14_PLACEMENT: TaskPlacement = { listId: SPRINT_14, spaceId: PRODUIT };
 
-/** The list "Bugs", in the space "Produit". */
+/** The list "Bugs", in the space "Product". */
 export const BUGS_PLACEMENT: TaskPlacement = { listId: BUGS, spaceId: PRODUIT };
 
-/** The list "Maquettes", in the private space "Design". */
+/** The list "Mockups", in the private space "Design". */
 export const MAQUETTES_PLACEMENT: TaskPlacement = { listId: MAQUETTES, spaceId: DESIGN };
 
 /**
@@ -171,8 +171,8 @@ export function taskState(overrides: Partial<TaskState> = {}): TaskState {
     listId: SPRINT_14,
     parentId: null,
     parentKey: null,
-    name: 'Refondre l’écran de connexion SSO',
-    description: 'Remplacer l’écran actuel par la connexion d’entreprise.',
+    name: 'Redesign the SSO sign-in screen',
+    description: 'Replace the current screen with enterprise sign-in.',
     descriptionMentions: [],
     status: 'progress',
     cancelReason: null,
@@ -186,8 +186,8 @@ export function taskState(overrides: Partial<TaskState> = {}): TaskState {
     completedAt: null,
     createdBy: CAMILLE_ACTOR,
     checklist: [
-      { id: MAQUETTE_VALIDEE, text: 'Maquette validée', done: true, position: 0 },
-      { id: RECETTE, text: 'Recette en préproduction', done: false, position: 1 },
+      { id: MAQUETTE_VALIDEE, text: 'Approved mockup', done: true, position: 0 },
+      { id: RECETTE, text: 'Pre-production acceptance', done: false, position: 1 },
     ],
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
@@ -209,7 +209,7 @@ export function cad482(overrides: Partial<TaskState> = {}): Task {
 }
 
 /**
- * Builds the stored state of CAD-483 "Ajouter le bouton SSO", a subtask of CAD-482.
+ * Builds the stored state of CAD-483 "Add the SSO button", a subtask of CAD-482.
  *
  * @param overrides - Fields to replace.
  * @returns The state.
@@ -220,7 +220,7 @@ export function subtaskState(overrides: Partial<TaskState> = {}): TaskState {
     key: TaskKey.of('CAD', 483),
     parentId: CAD_482,
     parentKey: TaskKey.of('CAD', 482),
-    name: 'Ajouter le bouton SSO',
+    name: 'Add the SSO button',
     description: null,
     status: 'todo',
     priority: 'moyenne',
@@ -236,7 +236,7 @@ export function subtaskState(overrides: Partial<TaskState> = {}): TaskState {
 }
 
 /**
- * Builds the stored state of CAD-490 "Page des quotas d’organisation", top-level in Sprint 14.
+ * Builds the stored state of CAD-490 "Organization quotas page", top-level in Sprint 14.
  *
  * @param overrides - Fields to replace.
  * @returns The state.
@@ -247,7 +247,7 @@ export function cad490State(overrides: Partial<TaskState> = {}): TaskState {
     key: TaskKey.of('CAD', 490),
     parentId: null,
     parentKey: null,
-    name: 'Page des quotas d’organisation',
+    name: 'Organization quotas page',
     ...overrides,
   });
 }
@@ -263,7 +263,7 @@ export function cad482Parent(overrides: Partial<SubtaskParent> = {}): SubtaskPar
 }
 
 /**
- * Builds the creation of CAD-495 "Configurer le domaine vérifié" in Sprint 14, with its defaults
+ * Builds the creation of CAD-495 "Configure the verified domain" in Sprint 14, with its defaults
  * and Camille Martin as assignee.
  *
  * @param overrides - Fields to replace.
@@ -274,7 +274,7 @@ export function newTask(overrides: Partial<NewTask> = {}): NewTask {
     organizationId: ATELIER_NORD,
     placement: SPRINT_14_PLACEMENT,
     parent: null,
-    name: 'Configurer le domaine vérifié',
+    name: 'Configure the verified domain',
     description: null,
     status: 'todo',
     cancelReason: null,

@@ -14,7 +14,7 @@ import type { AllocateTaskKeysInput } from './allocate-task-keys.input.js';
 import { AllocateTaskKeys } from './allocate-task-keys.use-case.js';
 
 /**
- * Builds the allocation of numbers in "Produit".
+ * Builds the allocation of numbers in "Product".
  *
  * @param overrides - Fields to replace.
  * @returns The input.
@@ -24,7 +24,7 @@ function allocate(overrides: Partial<AllocateTaskKeysInput> = {}): AllocateTaskK
 }
 
 /**
- * Atelier Nord: Produit (CAD) has given CAD-481, the private Design (DES) none yet.
+ * Atelier Nord: Product (CAD) has given CAD-481, the private Design (DES) none yet.
  *
  * @param lastNumber - The last number given under CAD.
  */

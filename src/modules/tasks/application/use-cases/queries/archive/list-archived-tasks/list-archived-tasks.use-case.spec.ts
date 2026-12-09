@@ -40,7 +40,7 @@ const LATER: Date = new Date('2026-11-06T08:00:00.000Z');
 /**
  * The archives of Atelier Nord: CAD-482 with its subtask CAD-483 in Sprint 14, archived on
  * 2026-11-05; CAD-490 alone in Bugs, archived the day after; DES-1 in the private space of Hugo
- * Dubois; CAD-801 in the archived list "Clôturés"; and a live task.
+ * Dubois; CAD-801 in the archived list "Closed"; and a live task.
  */
 function archives(): TaskState[] {
   return [
@@ -80,9 +80,9 @@ function read(overrides: Partial<ListArchivedTasksInput> = {}): ListArchivedTask
 }
 
 /**
- * Builds a use case on Atelier Nord, the list "Clôturés" archived.
+ * Builds a use case on Atelier Nord, the list "Closed" archived.
  *
- * @param spaces - The fake spaces, the usual ones with "Clôturés" archived when left out.
+ * @param spaces - The fake spaces, the usual ones with "Closed" archived when left out.
  * @returns The fake store and the use case.
  */
 function atelierNord(spaces?: InMemorySpaceDirectory): {
@@ -95,11 +95,11 @@ function atelierNord(spaces?: InMemorySpaceDirectory): {
     lists: [
       placedList(),
       placedList({ id: BUGS, name: 'Bugs', sprint: null }),
-      placedList({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes', sprint: null }),
+      placedList({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups', sprint: null }),
       placedList({
         id: CLOTURES,
         spaceId: '019a7000-0000-7000-8000-000000000003',
-        name: 'Clôturés',
+        name: 'Closed',
         sprint: null,
         archivedAt: NOW,
         archivedBy: HUGO_ACTOR,

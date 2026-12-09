@@ -3,7 +3,7 @@
  *
  * @description
  * How a space shows one status (`SpaceStatus` of `openapi/internal/task-service.yaml`, "Statuts de
- * « Produit »"). Its category is not stored: it follows from the key (`STATUS_CATEGORY_BY_KEY`).
+ * « Product »"). Its category is not stored: it follows from the key (`STATUS_CATEGORY_BY_KEY`).
  */
 export interface SpaceStatus {
   // #region Properties

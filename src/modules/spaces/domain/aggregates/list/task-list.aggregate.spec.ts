@@ -22,7 +22,7 @@ import type { TaskListUpdate } from '../../value-objects/list/task-list-update.v
 import { TaskList } from './task-list.aggregate.js';
 
 /**
- * Builds the creation of the list "Backlog" of the space "Produit".
+ * Builds the creation of the list "Backlog" of the space "Product".
  *
  * @param overrides - Fields to replace.
  * @returns The new list.
@@ -511,7 +511,7 @@ describe('TaskList.update: the dates of a sprint and its goal', () => {
   });
 });
 
-describe('TaskList.update: the switch "Accès de l’organisation" is a change of access', () => {
+describe('TaskList.update: the switch "Organization access" is a change of access', () => {
   it('turns the switch off with the next version, and reports it apart from the content', () => {
     const { list, changed, accessChanged }: TaskListUpdate = sprint14().update({
       organizationAccess: false,
@@ -552,7 +552,7 @@ describe('TaskList.recordAccessChange: a change of the grants takes the next ver
 /** Camille Martin, who archives Sprint 14 in the specs. */
 const BY_CAMILLE: ListActor = { type: 'user', id: CAMILLE };
 
-/** When the specs restore a list ("Sprint 13 est de retour dans Produit."). */
+/** When the specs restore a list ("Sprint 13 est de retour dans Product."). */
 const RESTORED_AT: Date = new Date('2026-11-08T17:00:00Z');
 
 /**
@@ -709,7 +709,7 @@ describe('TaskList.restore: a stored archive is whole', () => {
   });
 });
 
-/** Inès Robert, who deletes the space "Produit", as the actor of the tombstones of its lists. */
+/** Inès Robert, who deletes the space "Product", as the actor of the tombstones of its lists. */
 const BY_INES: ListActor = { type: 'user', id: '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b31' };
 
 /**

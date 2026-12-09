@@ -48,14 +48,14 @@ function updateSprint(overrides: Partial<UpdateListInput> = {}): UpdateListInput
   };
 }
 
-/** Atelier Nord: Backlog and Sprint 14 (version 2) in "Produit", "Maquettes" in the private "Design". */
+/** Atelier Nord: Backlog and Sprint 14 (version 2) in "Product", "Mockups" in the private "Design". */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState()],
     lists: [
       backlogState(),
       sprintState({ version: 2 }),
-      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' }),
+      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' }),
     ],
   });
 }
@@ -438,7 +438,7 @@ describe('UpdateList: a change of a list needs edit on it, then the version, the
   });
 });
 
-describe('UpdateList: the switch "Accès de l’organisation" emits list.access-changed', () => {
+describe('UpdateList: the switch "Organization access" emits list.access-changed', () => {
   /** Sprint 14 (version 2), shared with Léa Petit (comment) then Nadia Benali (view). */
   function sprintWithGrants(): InMemorySpaces {
     return new InMemorySpaces({

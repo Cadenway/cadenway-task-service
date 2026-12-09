@@ -36,7 +36,7 @@ const MAQUETTES = '019a7100-0000-7000-8000-000000000003';
 const CAMPAGNES = '019a7100-0000-7000-8000-000000000004';
 
 /**
- * Builds the first page of the lists of "Produit" for Léa Petit.
+ * Builds the first page of the lists of "Product" for Léa Petit.
  *
  * @param overrides - Fields to replace.
  * @returns The input.
@@ -52,14 +52,14 @@ function listProduit(overrides: Partial<ListListsInput> = {}): ListListsInput {
   };
 }
 
-/** Atelier Nord: Backlog and Sprint 14 in "Produit", one list in "Marketing" and one in the private "Design". */
+/** Atelier Nord: Backlog and Sprint 14 in "Product", one list in "Marketing" and one in the private "Design". */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState(), marketingState()],
     lists: [
       sprintState(),
       backlogState(),
-      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' }),
+      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' }),
       backlogState({ id: CAMPAGNES, spaceId: MARKETING, name: 'Campagnes' }),
     ],
   });
@@ -318,7 +318,7 @@ describe('ListLists: only the lists the caller has a role on, each with that rol
   it('gives every list of a private space the role of the grant of the space', async () => {
     const spaces = new InMemorySpaces({
       spaces: [designState()],
-      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' })],
+      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' })],
       grants: [spaceGrantOf(DESIGN, LEA, 'view')],
     });
 

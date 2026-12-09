@@ -47,14 +47,14 @@ function find(overrides: Partial<FindVisibleListInput> = {}): FindVisibleListInp
   };
 }
 
-/** Atelier Nord: Backlog and Sprint 14 in "Produit" (CAD-481 given), "Maquettes" in the private "Design". */
+/** Atelier Nord: Backlog and Sprint 14 in "Product" (CAD-481 given), "Mockups" in the private "Design". */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState()],
     lists: [
       backlogState(),
       sprintState(),
-      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' }),
+      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' }),
     ],
     lastNumbers: { CAD: 481 },
   });
@@ -82,7 +82,7 @@ describe('FindVisibleList: a member finds the list and its space', () => {
       },
       space: {
         id: PRODUIT,
-        name: 'Produit',
+        name: 'Product',
         prefix: 'CAD',
         description: null,
         icon: 'rocket',
@@ -152,7 +152,7 @@ describe('FindVisibleList: a member finds the list and its space', () => {
           statuses: { ...designState().statuses, review: { name: null, hidden: true } },
         }),
       ],
-      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' })],
+      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' })],
     });
 
     const found = await new FindVisibleList(spaces).execute(
@@ -297,7 +297,7 @@ describe('FindVisibleList: the role of the viewer on the list and its access to 
   it('finds a list of a private space shared with the viewer through the space', async () => {
     const spaces = new InMemorySpaces({
       spaces: [designState()],
-      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' })],
+      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' })],
       grants: [spaceGrantOf(DESIGN, LEA, 'comment')],
     });
 

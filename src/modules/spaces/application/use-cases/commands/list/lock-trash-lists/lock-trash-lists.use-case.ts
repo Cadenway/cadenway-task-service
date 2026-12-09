@@ -16,7 +16,7 @@ type TrashListLock = LockTrashListsOutput['lists'][number];
  *
  * @description
  * Public operation of the spaces module for the tasks module: locks the lists of trash entries
- * before the caller hands the entries over to the purge ("Vider la corbeille", `hold`) or erases
+ * before the caller hands the entries over to the purge ("Empty trash", `hold`) or erases
  * them (`erase`), whether the lists are live or deleted, and reads the role of the viewer on them
  * again under those locks. It reads the lists without lock in one statement, then locks their
  * spaces one by one in the order `(created_at, id)` of every locker of several spaces

@@ -19,7 +19,7 @@ const IMPORT = '019a7010-5c6d-7e8f-9a0b-1c2d3e4f5a60';
 const task: CreateImportedTasksInput['tasks'][number] = {
   listId: SPRINT_14,
   parentIndex: null,
-  name: 'Refondre l’écran de connexion SSO',
+  name: 'Redesign the SSO sign-in screen',
   description: 'Voir la **maquette**.',
   status: 'progress',
   cancelReason: null,

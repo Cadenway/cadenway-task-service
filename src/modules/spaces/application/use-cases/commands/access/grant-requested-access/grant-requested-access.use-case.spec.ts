@@ -42,7 +42,7 @@ function approve(overrides: Partial<GrantRequestedAccessInput> = {}): GrantReque
   };
 }
 
-/** Atelier Nord: the private Design (version 3) and Sprint 14 (version 2) of Produit. */
+/** Atelier Nord: the private Design (version 3) and Sprint 14 (version 2) of Product. */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState({ version: 3 })],

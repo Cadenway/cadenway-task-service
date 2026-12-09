@@ -34,7 +34,7 @@ import { Space } from './space.aggregate.js';
 const NO_GRANTS = { space: null, anyList: false } as const;
 
 /**
- * Builds the creation of the space "Produit" as Camille Martin types it.
+ * Builds the creation of the space "Product" as Camille Martin types it.
  *
  * @param overrides - Fields to replace.
  * @returns The new space.
@@ -43,7 +43,7 @@ function newSpace(overrides: Partial<NewSpace> = {}): NewSpace {
   return {
     organizationId: ATELIER_NORD,
     ownerUserId: CAMILLE,
-    name: 'Produit',
+    name: 'Product',
     prefix: 'CAD',
     description: null,
     icon: 'rocket',
@@ -54,7 +54,7 @@ function newSpace(overrides: Partial<NewSpace> = {}): NewSpace {
 }
 
 /**
- * Restores the space "Produit", or another state.
+ * Restores the space "Product", or another state.
  *
  * @param overrides - Fields to replace.
  * @returns The space.
@@ -90,7 +90,7 @@ function thrownBy(call: () => unknown): unknown {
 
 describe('Space.create: the name is trimmed and has 1 to 80 characters', () => {
   it('trims the name', () => {
-    expect(Space.create(newSpace({ name: '  Produit  ' })).name).toBe('Produit');
+    expect(Space.create(newSpace({ name: '  Product  ' })).name).toBe('Product');
   });
 
   it('refuses a name made only of spaces', () => {
@@ -222,7 +222,7 @@ describe('Space.restore: a stored space is a state a creation or a change could 
   });
 
   it('refuses a name that is not trimmed or an empty description', () => {
-    expect(() => produit({ name: ' Produit' })).toThrow(InvalidSpaceError);
+    expect(() => produit({ name: ' Product' })).toThrow(InvalidSpaceError);
     expect(() => produit({ description: '' })).toThrow(InvalidSpaceError);
   });
 
@@ -383,7 +383,7 @@ describe('Space.update: a change that changes nothing keeps the same instance an
 
     const update: SpaceUpdate = space.update(
       {
-        name: 'Produit',
+        name: 'Product',
         prefix: 'CAD',
         description: 'Le produit.',
         icon: 'rocket',
@@ -401,7 +401,7 @@ describe('Space.update: a change that changes nothing keeps the same instance an
   it('compares the normalized values: a name with spaces around it is no change', () => {
     const space: Space = produit();
 
-    expect(space.update({ name: ' Produit ' }, HUGO_VIEWER).space).toBe(space);
+    expect(space.update({ name: ' Product ' }, HUGO_VIEWER).space).toBe(space);
   });
 
   it('takes the next version only when something changes', () => {
@@ -565,7 +565,7 @@ describe('Space.update: todo and done are always used', () => {
     expect(() =>
       space.update({ name: 'Plateforme', statuses: { todo: { hidden: true } } }, HUGO_VIEWER),
     ).toThrow(SpaceStatusRequiredError);
-    expect(space.snapshot.name).toBe('Produit');
+    expect(space.snapshot.name).toBe('Product');
   });
 
   it('renames todo and done without hiding them', () => {
@@ -892,7 +892,7 @@ describe('Space.handOver: a space that awaits an owner stops awaiting', () => {
 const DELETED_BY_CAMILLE: ListActor = { type: 'user', id: CAMILLE };
 
 /**
- * Restores "Produit" deleted by Camille Martin, at version 6.
+ * Restores "Product" deleted by Camille Martin, at version 6.
  *
  * @param overrides - Fields to replace.
  * @returns The tombstone.

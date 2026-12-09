@@ -35,7 +35,7 @@ describe('refuseUnstorableValues: a text with U+0000 is refused, PostgreSQL cann
   });
 
   it('accepts the other control characters, an accent and an emoji', () => {
-    expect(issuesOf('Produit\n\té🚀')).toEqual([]);
+    expect(issuesOf('Product\n\té🚀')).toEqual([]);
   });
 
   it('accepts the text "0" and an empty text', () => {

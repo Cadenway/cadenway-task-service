@@ -79,7 +79,7 @@ import { ScheduleTrashPurgeHandler } from '../src/modules/deletion-lifecycle/pre
 
 // The trash of P3b-1 (PR 3) on a disposable PostgreSQL and NATS: the deletion of a task with its
 // subtasks as one trash entry, what a task in the trash is left out of and how its key answers, the
-// page "Corbeille", the restoration, the erasure of one entry, "Vider la corbeille", the deletion
+// page "Trash", the restoration, the erasure of one entry, "Empty trash", the deletion
 // of a list and of a space and the job that moves their tasks to the trash, the daily purge, the
 // concurrency of these writers and the row-level security of `trash_entries`. The service runs as
 // main.ts assembles it (the `task_app` role, the `task` NATS user, the pg-boss workers of the four
@@ -138,19 +138,19 @@ const ines: Person = {
   memberId: '01938f6e-9000-7000-8000-0000000000c2',
 };
 
-/** Hugo Dubois (HD), member of Atelier Nord, owner of the private space "Recherche". */
+/** Hugo Dubois (HD), member of Atelier Nord, owner of the private space "Research". */
 const hugo: Person = {
   userId: '01938f6e-8a42-7d5b-b2c9-5e1f3a6d9c26',
   memberId: '01938f6e-9000-7000-8000-0000000000c3',
 };
 
-/** Léa Petit (LP), member of Atelier Nord, given `view` on "Recherche". */
+/** Léa Petit (LP), member of Atelier Nord, given `view` on "Research". */
 const lea: Person = {
   userId: '01938f6e-8a42-7d5b-b2c9-5e1f3a6d9c27',
   memberId: '01938f6e-9000-7000-8000-0000000000c4',
 };
 
-/** Nadia Benali, guest of Atelier Nord, given `edit` on some lists of "Événements". */
+/** Nadia Benali, guest of Atelier Nord, given `edit` on some lists of "Events". */
 const nadia: Person = {
   userId: '01938f6e-8a42-7d5b-b2c9-5e1f3a6d9c28',
   memberId: '01938f6e-9000-7000-8000-0000000000c6',
@@ -489,10 +489,10 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
   const heldJobs: (() => Promise<void>)[] = [];
 
   // The fixture every scenario shares, created once the members are known.
-  let produit: SpaceCreated;
+  let product: SpaceCreated;
   let sprint14: ListBody;
-  let recherche: SpaceCreated;
-  let entretiens: ListBody;
+  let research: SpaceCreated;
+  let interviews: ListBody;
   let delta: SpaceCreated;
 
   /**
@@ -772,7 +772,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
    * @param actor - Who creates.
    * @param body - The space.
    * @param organizationId - Organization of the actor, Atelier Nord by default.
-   * @returns The space and its first list, named in French as in the mockup.
+   * @returns The space and its first list, named from the French catalog.
    */
   async function createSpace(
     actor: Person,
@@ -1019,7 +1019,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
   }
 
   /**
-   * Calls "Vider la corbeille".
+   * Calls "Empty trash".
    *
    * @param actor - Who empties the trash.
    * @param organizationId - Organization of the actor, Atelier Nord by default.
@@ -1152,7 +1152,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
   }
 
   /**
-   * Reads the open tasks of "Mes tâches".
+   * Reads the open tasks of "My tasks".
    *
    * @param actor - Who reads.
    * @returns The first page of 100 with the counts of both tabs.
@@ -1165,10 +1165,10 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
   }
 
   /**
-   * Reads the task part of "Accueil".
+   * Reads the task part of "Home".
    *
    * @param actor - Who reads.
-   * @returns "Accueil".
+   * @returns "Home".
    */
   async function homeOf(actor: Person): Promise<z.output<typeof GetHomeInternalResponse>> {
     return read(GetHomeInternalResponse, `/internal/v1/users/${actor.userId}/home`, actor, {
@@ -1804,31 +1804,31 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       { timeout: 60_000, interval: 500 },
     );
 
-    // "Produit" of Camille with Sprint 14; "Recherche", the private space of Hugo, which Léa sees
+    // "Product" of Camille with Sprint 14; "Research", the private space of Hugo, which Léa sees
     // with `view`; "Delta", the space of the second organization.
-    produit = await createSpace(camille, {
-      name: 'Produit',
+    product = await createSpace(camille, {
+      name: 'Product',
       prefix: 'CAD',
       icon: 'rocket',
       color: 'violet',
     });
-    sprint14 = await createList(camille, produit.space.id, {
+    sprint14 = await createList(camille, product.space.id, {
       name: 'Sprint 14',
       icon: 'lightning',
       color: 'violet',
       sprint: {
         startDate: '2026-11-03',
         endDate: '2026-11-17',
-        goal: 'Livrer la connexion SSO et la page des quotas d’organisation.',
+        goal: 'Ship SSO sign-in and the organization quota page.',
       },
     });
-    recherche = await createSpace(hugo, {
-      name: 'Recherche',
+    research = await createSpace(hugo, {
+      name: 'Research',
       prefix: 'RCH',
       visibility: 'private',
     });
-    entretiens = await createList(hugo, recherche.space.id, { name: 'Entretiens' });
-    await grant(hugo, 'spaces', recherche.space.id, lea.userId, 'view');
+    interviews = await createList(hugo, research.space.id, { name: 'Interviews' });
+    await grant(hugo, 'spaces', research.space.id, lea.userId, 'view');
     delta = await createSpace(
       solene,
       { name: 'Delta', prefix: 'DLT', icon: 'rocket', color: 'violet' },
@@ -1863,24 +1863,24 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     let droppedEntry: EntryBody;
     let entry: EntryBody;
 
-    it('takes « Refondre l’écran de connexion SSO » with its live and archived subtasks: one instant, actor and entry, the next version each, an archive kept, a subtask deleted before left in its own entry', async () => {
+    it('takes "Redesign the SSO sign-in screen" with its live and archived subtasks: one instant, actor and entry, the next version each, an archive kept, a subtask deleted before left in its own entry', async () => {
       root = await createTask(camille, sprint14.id, {
-        name: 'Refondre l’écran de connexion SSO',
+        name: 'Redesign the SSO sign-in screen',
         priority: 'haute',
         assigneeIds: [lea.userId],
-        labels: ['Sécurité'],
+        labels: ['Security'],
       });
-      mockup = await createSubtask(root.key, { name: 'Maquette validée' });
-      keypad = await createSubtask(mockup.key, { name: 'Écran de saisie du code' });
-      review = await createSubtask(root.key, { name: 'Recette' });
-      oldTrack = await archiveTask((await createSubtask(root.key, { name: 'Ancienne piste' })).key);
-      dropped = await createSubtask(root.key, { name: 'Piste abandonnée' });
+      mockup = await createSubtask(root.key, { name: 'Approved mockup' });
+      keypad = await createSubtask(mockup.key, { name: 'Code entry screen' });
+      review = await createSubtask(root.key, { name: 'Review' });
+      oldTrack = await archiveTask((await createSubtask(root.key, { name: 'Old approach' })).key);
+      dropped = await createSubtask(root.key, { name: 'Abandoned approach' });
       droppedEntry = await trashTask(dropped.key);
       expect(droppedEntry).toMatchObject({
-        task: { key: dropped.key, name: 'Piste abandonnée', status: 'todo' },
+        task: { key: dropped.key, name: 'Abandoned approach', status: 'todo' },
         parentKey: root.key,
         subtaskCount: 0,
-        list: { id: sprint14.id, spaceId: produit.space.id, name: 'Sprint 14', state: 'active' },
+        list: { id: sprint14.id, spaceId: product.space.id, name: 'Sprint 14', state: 'active' },
         trashedBy: { type: 'user', id: camille.userId },
       });
 
@@ -1894,10 +1894,10 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       entry = await trashTask(root.key);
 
       expect(entry).toMatchObject({
-        task: { key: root.key, name: 'Refondre l’écran de connexion SSO', status: 'todo' },
+        task: { key: root.key, name: 'Redesign the SSO sign-in screen', status: 'todo' },
         parentKey: null,
         subtaskCount: 4,
-        list: { id: sprint14.id, spaceId: produit.space.id, name: 'Sprint 14', state: 'active' },
+        list: { id: sprint14.id, spaceId: product.space.id, name: 'Sprint 14', state: 'active' },
         trashedBy: { type: 'user', id: camille.userId },
       });
       const after = await storedTasks(keys);
@@ -1951,7 +1951,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
           actor: { type: 'user', id: camille.userId },
           entryId: entry.id,
           rootKey: root.key,
-          spaceId: produit.space.id,
+          spaceId: product.space.id,
           listId: sprint14.id,
           parentKey: parents.get(event.key),
           version: versions.get(event.key),
@@ -1960,11 +1960,11 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         expect(instantOf(event.purgeAt), event.key).toBe(instantOf(entry.purgeAt));
       }
       expect(events[0]).toMatchObject({
-        name: 'Refondre l’écran de connexion SSO',
+        name: 'Redesign the SSO sign-in screen',
         status: 'todo',
         priority: 'haute',
         assigneeIds: [lea.userId],
-        labels: ['Sécurité'],
+        labels: ['Security'],
       });
       // The subtask deleted before emitted its own events, once.
       expect((await trashedOf(droppedEntry.id)).map((event) => event.key)).toEqual([dropped.key]);
@@ -1987,10 +1987,10 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     let guideEntry: EntryBody;
 
     it('answers 404 task.not-found to an actor who does not see the task, then 403 to a view grantee, before 412', async () => {
-      guide = await createTask(hugo, entretiens.id, { name: 'Guide d’entretien' });
-      notes = await createSubtask(guide.key, { name: 'Questions ouvertes' }, hugo);
+      guide = await createTask(hugo, interviews.id, { name: 'Interview guide' });
+      notes = await createSubtask(guide.key, { name: 'Open questions' }, hugo);
       const item = await send('post', `/internal/v1/tasks/${guide.key}/checklist-items`, hugo, {
-        body: { text: 'Relire le guide' },
+        body: { text: 'Proofread the guide' },
       });
       expect(item.status, item.text).toBe(201);
       itemId = conforms(AddChecklistItemInternalResponse, bodyOf(item)).checklist[0]?.id ?? '';
@@ -2033,7 +2033,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('refuses an archived task with 409 task.archived, before 412, and writes nothing', async () => {
       archivedGuide = await archiveTask(
-        (await createTask(hugo, entretiens.id, { name: 'Ancien guide' })).key,
+        (await createTask(hugo, interviews.id, { name: 'Old guide' })).key,
         hugo,
       );
       const total = await outboxTotal();
@@ -2069,7 +2069,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       expect(guideEntry).toMatchObject({
         task: { key: guide.key },
         subtaskCount: 1,
-        list: { id: entretiens.id, state: 'active' },
+        list: { id: interviews.id, state: 'active' },
         trashedBy: { type: 'user', id: hugo.userId },
       });
     });
@@ -2082,16 +2082,24 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       }
       const callsOf = (key: string): readonly Call[] => [
         { method: 'get', path: `/internal/v1/tasks/${key}` },
-        { method: 'patch', path: `/internal/v1/tasks/${key}`, body: { name: 'Autre nom' } },
+        { method: 'patch', path: `/internal/v1/tasks/${key}`, body: { name: 'Other name' } },
         { method: 'get', path: `/internal/v1/tasks/${key}/detail` },
         { method: 'get', path: `/internal/v1/tasks/${key}/activity` },
         { method: 'get', path: `/internal/v1/tasks/${key}/subtasks` },
-        { method: 'post', path: `/internal/v1/tasks/${key}/subtasks`, body: { name: 'Nouvelle' } },
+        {
+          method: 'post',
+          path: `/internal/v1/tasks/${key}/subtasks`,
+          body: { name: 'New subtask' },
+        },
         { method: 'put', path: `/internal/v1/tasks/${key}/assignees/${lea.userId}`, body: {} },
         { method: 'delete', path: `/internal/v1/tasks/${key}/assignees/${lea.userId}` },
-        { method: 'post', path: `/internal/v1/tasks/${key}/labels/add`, body: { name: 'Neuf' } },
-        { method: 'post', path: `/internal/v1/tasks/${key}/labels/remove`, body: { name: 'Neuf' } },
-        { method: 'post', path: `/internal/v1/tasks/${key}/checklist-items`, body: { text: 'Un' } },
+        { method: 'post', path: `/internal/v1/tasks/${key}/labels/add`, body: { name: 'New' } },
+        { method: 'post', path: `/internal/v1/tasks/${key}/labels/remove`, body: { name: 'New' } },
+        {
+          method: 'post',
+          path: `/internal/v1/tasks/${key}/checklist-items`,
+          body: { text: 'One' },
+        },
         {
           method: 'patch',
           path: `/internal/v1/tasks/${key}/checklist-items/${itemId}`,
@@ -2134,7 +2142,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         for (const key of keys) {
           for (const [method, path, body] of [
             ['get', `/internal/v1/tasks/${key}`, undefined],
-            ['patch', `/internal/v1/tasks/${key}`, { name: 'Autre nom' }],
+            ['patch', `/internal/v1/tasks/${key}`, { name: 'Other name' }],
             ['get', `/internal/v1/tasks/${key}/detail`, undefined],
             ['get', `/internal/v1/tasks/${key}/activity`, undefined],
             ['get', `/internal/v1/tasks/${key}/subtasks`, undefined],
@@ -2157,7 +2165,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('still answers the access check of a live task of the list of a task in the trash', async () => {
-      const live = await createTask(hugo, entretiens.id, { name: 'Grille d’analyse' });
+      const live = await createTask(hugo, interviews.id, { name: 'Analysis grid' });
 
       const response = await send('get', `/internal/v1/tasks/${live.key}/access`, hugo, {
         issuer: 'realtime-gateway',
@@ -2166,13 +2174,13 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       expect(response.status, response.text).toBe(200);
       expect(conforms(CheckTaskAccessInternalResponse, bodyOf(response))).toMatchObject({
         role: 'edit',
-        listId: entretiens.id,
+        listId: interviews.id,
         taskKey: live.key,
       });
     });
 
     it('applies the task trash visibility to every comment route before consulting the comment', async () => {
-      const root = await createTask(hugo, entretiens.id, { name: 'Comment visibility parent' });
+      const root = await createTask(hugo, interviews.id, { name: 'Comment visibility parent' });
       const task = await createSubtask(root.key, { name: 'Comment visibility child' }, hugo);
       const entry = await trashTask(root.key, hugo);
       const path = `/internal/v1/tasks/${task.key}/comments`;
@@ -2219,11 +2227,11 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
   });
 
   describe('a task in the trash is left out of every collection and count, and of its parent', () => {
-    let lot: ListBody;
+    let reviewBatch: ListBody;
     let kept: TaskBody;
     let parent: TaskBody;
-    let recetteMobile: TaskBody;
-    let recetteWeb: TaskBody;
+    let mobileReview: TaskBody;
+    let webReview: TaskBody;
     let doomed: TaskBody;
     let doomedSub: TaskBody;
     let doomedEntry: EntryBody;
@@ -2240,34 +2248,34 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       readonly trashedActivity: number;
     };
 
-    it('leaves « Ancienne recette », its subtask and « Recette web » out of the tasks of their list, its groups and counters, and the overview', async () => {
-      lot = await createList(camille, produit.space.id, { name: 'Lot de recette' });
-      kept = await createTask(camille, lot.id, {
-        name: 'Plan de test',
+    it('leaves "Old review", its subtask and "Web review" out of the tasks of their list, its groups and counters, and the overview', async () => {
+      reviewBatch = await createList(camille, product.space.id, { name: 'Review batch' });
+      kept = await createTask(camille, reviewBatch.id, {
+        name: 'Test plan',
         assigneeIds: [lea.userId],
       });
-      parent = await createTask(camille, lot.id, { name: 'Campagne de recette' });
-      recetteMobile = await createSubtask(parent.key, { name: 'Recette mobile' });
-      recetteWeb = await createSubtask(parent.key, { name: 'Recette web' });
-      doomed = await createTask(camille, lot.id, {
-        name: 'Ancienne recette',
+      parent = await createTask(camille, reviewBatch.id, { name: 'Review campaign' });
+      mobileReview = await createSubtask(parent.key, { name: 'Mobile review' });
+      webReview = await createSubtask(parent.key, { name: 'Web review' });
+      doomed = await createTask(camille, reviewBatch.id, {
+        name: 'Old review',
         priority: 'haute',
         assigneeIds: [lea.userId],
         dueDate: '2026-11-05',
-        labels: ['Obsolète'],
+        labels: ['Obsolete'],
       });
       doomedSub = await createSubtask(doomed.key, {
-        name: 'Scénarios obsolètes',
+        name: 'Obsolete scenarios',
         assigneeIds: [lea.userId],
-        labels: ['Obsolète'],
+        labels: ['Obsolete'],
       });
       before = {
-        roots: await tasksOf(lot.id),
-        all: await tasksOf(lot.id, 'all'),
+        roots: await tasksOf(reviewBatch.id),
+        all: await tasksOf(reviewBatch.id, 'all'),
         groups: (
           await read(
             CountTaskGroupsInternalResponse,
-            `/internal/v1/lists/${lot.id}/task-groups`,
+            `/internal/v1/lists/${reviewBatch.id}/task-groups`,
             camille,
             { groupBy: 'status', level: 'all' },
           )
@@ -2275,46 +2283,46 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         counts: (
           await read(
             GetListCountsInternalResponse,
-            `/internal/v1/lists/${lot.id}/counts`,
+            `/internal/v1/lists/${reviewBatch.id}/counts`,
             camille,
             { today },
           )
         ).counts,
-        overview: await overviewOf(produit.space.id),
+        overview: await overviewOf(product.space.id),
         leaMyTasks: await myTasksOf(lea),
         leaHome: await homeOf(lea),
         labels: await labelsOf(lea),
-        activity: await listActivityOf(lot.id),
+        activity: await listActivityOf(reviewBatch.id),
         trashedActivity:
           (await taskActivityTotal(doomed.key)) +
           (await taskActivityTotal(doomedSub.key)) +
-          (await taskActivityTotal(recetteWeb.key)),
+          (await taskActivityTotal(webReview.key)),
       };
       expect(before.roots.total).toBe(3);
       expect(before.all.total).toBe(6);
       expect(before.counts).toMatchObject({ total: 3, late: 1 });
 
       doomedEntry = await trashTask(doomed.key);
-      await trashTask(recetteWeb.key);
+      await trashTask(webReview.key);
 
-      expect(await tasksOf(lot.id)).toEqual({
+      expect(await tasksOf(reviewBatch.id)).toEqual({
         keys: [kept.key, parent.key].sort(),
         total: 2,
       });
-      expect(await tasksOf(lot.id, 'all')).toEqual({
-        keys: [kept.key, parent.key, recetteMobile.key].sort(),
+      expect(await tasksOf(reviewBatch.id, 'all')).toEqual({
+        keys: [kept.key, parent.key, mobileReview.key].sort(),
         total: 3,
       });
       const groups = await read(
         CountTaskGroupsInternalResponse,
-        `/internal/v1/lists/${lot.id}/task-groups`,
+        `/internal/v1/lists/${reviewBatch.id}/task-groups`,
         camille,
         { groupBy: 'status', level: 'all' },
       );
       expect(groups.total).toBe(before.groups - 3);
       const counts = await read(
         GetListCountsInternalResponse,
-        `/internal/v1/lists/${lot.id}/counts`,
+        `/internal/v1/lists/${reviewBatch.id}/counts`,
         camille,
         { today },
       );
@@ -2324,12 +2332,12 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         open: before.counts.open - 1,
         late: 0,
       });
-      const overview = await overviewOf(produit.space.id);
+      const overview = await overviewOf(product.space.id);
       expect(overview.taskCount).toBe(before.overview.taskCount - 1);
-      expect(overview.items.find((item) => item.list.id === lot.id)?.counts.total).toBe(2);
+      expect(overview.items.find((item) => item.list.id === reviewBatch.id)?.counts.total).toBe(2);
     });
 
-    it('leaves them out of "Mes tâches", the stats and priorities of "Accueil" and the labels: a label only tasks in the trash carry disappears', async () => {
+    it('leaves them out of "My tasks", the stats and priorities of "Home" and the labels: a label only tasks in the trash carry disappears', async () => {
       expect(before.leaMyTasks.items.map((task) => task.key)).toEqual(
         expect.arrayContaining([doomed.key, doomedSub.key]) as unknown,
       );
@@ -2353,26 +2361,28 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       expect(before.leaHome.priorities.map((task) => task.key)).toContain(doomed.key);
       expect(home.priorities.map((task) => task.key)).not.toContain(doomed.key);
 
-      expect(before.labels).toContain('Obsolète');
-      expect(await labelsOf(lea)).toEqual(before.labels.filter((name) => name !== 'Obsolète'));
-      expect(await labelsOf(camille)).not.toContain('Obsolète');
+      expect(before.labels).toContain('Obsolete');
+      expect(await labelsOf(lea)).toEqual(before.labels.filter((name) => name !== 'Obsolete'));
+      expect(await labelsOf(camille)).not.toContain('Obsolete');
     });
 
     it('leaves them out of the activity of their list and a subtask in the trash out of the counts, the subtasks and the detail of its live parent', async () => {
-      const activity = await listActivityOf(lot.id);
+      const activity = await listActivityOf(reviewBatch.id);
       expect(activity.total).toBe(before.activity.total - before.trashedActivity);
-      const trashedKeys = [doomed.key, doomedSub.key, recetteWeb.key];
+      const trashedKeys = [doomed.key, doomedSub.key, webReview.key];
       expect(before.activity.items.some((entry) => trashedKeys.includes(entry.task.key))).toBe(
         true,
       );
       expect(activity.items.filter((entry) => trashedKeys.includes(entry.task.key))).toEqual([]);
 
       expect((await readTask(parent.key)).subtaskCounts).toEqual({ total: 1, closed: 0 });
-      expect(await subtasksOf(parent.key)).toEqual({ keys: [recetteMobile.key], total: 1 });
+      expect(await subtasksOf(parent.key)).toEqual({ keys: [mobileReview.key], total: 1 });
       const detail = await detailOf(parent.key);
-      expect(detail.subtasks.map((task) => task.key)).toEqual([recetteMobile.key]);
+      expect(detail.subtasks.map((task) => task.key)).toEqual([mobileReview.key]);
       expect(detail.task.subtaskCounts).toEqual({ total: 1, closed: 0 });
-      const summary = (await taskPageOf(lot.id)).items.find((task) => task.key === parent.key);
+      const summary = (await taskPageOf(reviewBatch.id)).items.find(
+        (task) => task.key === parent.key,
+      );
       expect(summary?.subtaskCounts).toEqual({ total: 1, closed: 0 });
       expect(summary?.version).toBe(parent.version);
     });
@@ -2408,40 +2418,40 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
   });
 
-  describe('the page "Corbeille" lists what the actor may restore, the most recently deleted first', () => {
-    let evenements: SpaceCreated;
-    let salon: ListBody;
+  describe('the page "Trash" lists what the actor may restore, the most recently deleted first', () => {
+    let eventsSpace: SpaceCreated;
+    let tradeShow: ListBody;
     let jury: ListBody;
-    let vitrine: ListBody;
-    let interne: ListBody;
+    let showcase: ListBody;
+    let internalList: ListBody;
     const entries = new Map<string, EntryBody>();
 
     it('lists the entries of the lists a guest may edit, the most recent first, with the list active or archived, and the total on every page', async () => {
-      evenements = await createSpace(camille, {
-        name: 'Événements',
+      eventsSpace = await createSpace(camille, {
+        name: 'Events',
         prefix: 'EVT',
         icon: 'megaphone',
         color: 'orange',
       });
-      salon = await createList(camille, evenements.space.id, { name: 'Salon 2026' });
-      jury = await createList(camille, evenements.space.id, { name: 'Jury des prix' });
-      vitrine = await createList(camille, evenements.space.id, { name: 'Vitrine' });
-      interne = await createList(camille, evenements.space.id, { name: 'Interne' });
-      await grant(camille, 'lists', salon.id, nadia.userId, 'edit');
+      tradeShow = await createList(camille, eventsSpace.space.id, { name: 'Trade show 2026' });
+      jury = await createList(camille, eventsSpace.space.id, { name: 'Awards jury' });
+      showcase = await createList(camille, eventsSpace.space.id, { name: 'Showcase' });
+      internalList = await createList(camille, eventsSpace.space.id, { name: 'Internal' });
+      await grant(camille, 'lists', tradeShow.id, nadia.userId, 'edit');
       await grant(camille, 'lists', jury.id, nadia.userId, 'edit');
-      await grant(camille, 'lists', vitrine.id, nadia.userId, 'view');
-      await grant(camille, 'lists', vitrine.id, rose.userId, 'view');
+      await grant(camille, 'lists', showcase.id, nadia.userId, 'view');
+      await grant(camille, 'lists', showcase.id, rose.userId, 'view');
       const plan: readonly (readonly [string, ListBody, string])[] = [
-        ['stand', salon, 'Réserver le stand'],
-        ['badges', salon, 'Imprimer les badges'],
-        ['prix', jury, 'Choisir les prix'],
-        ['vitrine', vitrine, 'Décorer la vitrine'],
-        ['interne', interne, 'Compte rendu interne'],
+        ['booth', tradeShow, 'Book the booth'],
+        ['badges', tradeShow, 'Print the badges'],
+        ['awards', jury, 'Choose the awards'],
+        ['showcase', showcase, 'Decorate the showcase'],
+        ['internal', internalList, 'Internal report'],
       ];
       for (const [name, list, title] of plan) {
         const task = await createTask(camille, list.id, { name: title });
         if (name === 'badges') {
-          await createSubtask(task.key, { name: 'Maquette des badges' });
+          await createSubtask(task.key, { name: 'Badge mockup' });
         }
         entries.set(name, await trashTask(task.key));
       }
@@ -2453,18 +2463,18 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       const page = await trashPageOf(nadia);
 
       expect(page.items.map((item) => item.id)).toEqual(
-        ['prix', 'badges', 'stand'].map((name) => entries.get(name)?.id),
+        ['awards', 'badges', 'booth'].map((name) => entries.get(name)?.id),
       );
       expect(page.total).toBe(3);
       expect(page.nextCursor).toBeNull();
       expect(page.items[0]).toMatchObject({
-        task: { name: 'Choisir les prix' },
-        list: { id: jury.id, name: 'Jury des prix', state: 'archived' },
+        task: { name: 'Choose the awards' },
+        list: { id: jury.id, name: 'Awards jury', state: 'archived' },
         subtaskCount: 0,
       });
       expect(page.items[1]).toMatchObject({
-        task: { name: 'Imprimer les badges' },
-        list: { id: salon.id, state: 'active' },
+        task: { name: 'Print the badges' },
+        list: { id: tradeShow.id, state: 'active' },
         subtaskCount: 1,
         trashedBy: { type: 'user', id: camille.userId },
       });
@@ -2499,8 +2509,8 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       }
     });
 
-    it('lists a task deleted in the private "Recherche" to its editor only: not to a view grantee, not to the owner of the organization', async () => {
-      const task = await createTask(hugo, entretiens.id, { name: 'Synthèse des entretiens' });
+    it('lists a task deleted in the private "Research" to its editor only: not to a view grantee, not to the owner of the organization', async () => {
+      const task = await createTask(hugo, interviews.id, { name: 'Interview summary' });
       const entry = await trashTask(task.key, hugo);
 
       expect((await trashPageOf(hugo)).items.map((item) => item.id)).toContain(entry.id);
@@ -2510,7 +2520,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('keeps a deleted list in the page of its grantee, as if it were not deleted, and adds the tasks the job moves', async () => {
-      const live = await createTask(camille, jury.id, { name: 'Remettre les trophées' });
+      const live = await createTask(camille, jury.id, { name: 'Hand out the trophies' });
 
       expect((await deleteListRequest(jury.id)).status).toBe(204);
       await jobsSettled();
@@ -2519,14 +2529,14 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       expect(page.total).toBe(4);
       const jobEntry = page.items.find((item) => item.task.key === live.key);
       expect(jobEntry).toMatchObject({
-        list: { id: jury.id, name: 'Jury des prix', state: 'deleted' },
+        list: { id: jury.id, name: 'Awards jury', state: 'deleted' },
         trashedBy: { type: 'user', id: camille.userId },
       });
       expect(page.items.map((item) => [item.task.name, item.list.state])).toEqual([
-        ['Remettre les trophées', 'deleted'],
-        ['Choisir les prix', 'deleted'],
-        ['Imprimer les badges', 'active'],
-        ['Réserver le stand', 'active'],
+        ['Hand out the trophies', 'deleted'],
+        ['Choose the awards', 'deleted'],
+        ['Print the badges', 'active'],
+        ['Book the booth', 'active'],
       ]);
       expect((await trashPageOf(rose)).total).toBe(0);
     });
@@ -2541,7 +2551,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         { limit: 1 },
       );
 
-      for (const cursor of ['pas-un-curseur', archives.nextCursor ?? 'x']) {
+      for (const cursor of ['not-a-cursor', archives.nextCursor ?? 'x']) {
         expectProblem(
           await send('get', `/internal/v1/trash/entries${queryOf({ cursor })}`, camille),
           400,
@@ -2557,7 +2567,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
           },
         );
       }
-      for (const limit of ['0', '101', 'dix']) {
+      for (const limit of ['0', '101', 'ten']) {
         expectProblem(
           await send('get', `/internal/v1/trash/entries?limit=${limit}`, camille),
           400,
@@ -2570,7 +2580,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       const task = await createTask(
         solene,
         delta.firstList.id,
-        { name: 'Brouillon Delta' },
+        { name: 'Delta draft' },
         atelierDeltaId,
       );
       const entry = entryAnswer(
@@ -2595,17 +2605,17 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     let list: ListBody;
 
     it('brings back the root and every subtask, an archived one still archived: the next version each, the entry gone, task.restored.v1 root first, no activity entry', async () => {
-      list = await createList(camille, produit.space.id, { name: 'Reprise de la connexion' });
+      list = await createList(camille, product.space.id, { name: 'Sign-in rework' });
       const root = await createTask(camille, list.id, {
-        name: 'Refondre l’écran de connexion',
+        name: 'Redesign the sign-in screen',
         assigneeIds: [lea.userId],
-        labels: ['Sécurité'],
+        labels: ['Security'],
       });
-      const mockup = await createSubtask(root.key, { name: 'Maquette' });
-      const keypad = await createSubtask(mockup.key, { name: 'Saisie du code' });
-      const review = await createSubtask(root.key, { name: 'Recette' });
-      const oldTrack = await archiveTask((await createSubtask(root.key, { name: 'Piste' })).key);
-      const dropped = await createSubtask(root.key, { name: 'Abandonnée' });
+      const mockup = await createSubtask(root.key, { name: 'Mockup' });
+      const keypad = await createSubtask(mockup.key, { name: 'Code entry' });
+      const review = await createSubtask(root.key, { name: 'Review' });
+      const oldTrack = await archiveTask((await createSubtask(root.key, { name: 'Approach' })).key);
+      const dropped = await createSubtask(root.key, { name: 'Abandoned' });
       const droppedEntry = await trashTask(dropped.key);
       const members = [root.key, mockup.key, keypad.key, review.key, oldTrack.key];
       const entry = await trashTask(root.key);
@@ -2628,7 +2638,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
           version: (trashed.get(root.key)?.version ?? 0) + 1,
           archivedAt: null,
         },
-        list: { id: list.id, name: 'Reprise de la connexion' },
+        list: { id: list.id, name: 'Sign-in rework' },
         subtaskCount: 4,
         detached: false,
         listRestored: false,
@@ -2694,7 +2704,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
           version: (trashed.get(event.key)?.version ?? 0) + 1,
         });
       }
-      expect(events[0]).toMatchObject({ assigneeIds: [lea.userId], labels: ['Sécurité'] });
+      expect(events[0]).toMatchObject({ assigneeIds: [lea.userId], labels: ['Security'] });
       expect(instantOf(after.get(oldTrack.key)?.archived_at)).toBe(
         instantOf(events[0]?.occurredAt),
       );
@@ -2706,8 +2716,8 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('keeps a subtask under its parent when the parent takes it back: detached false, parentKey kept', async () => {
-      const parent = await createTask(camille, list.id, { name: 'Tableau de bord' });
-      const child = await createSubtask(parent.key, { name: 'Courbe des inscriptions' });
+      const parent = await createTask(camille, list.id, { name: 'Dashboard' });
+      const child = await createSubtask(parent.key, { name: 'Sign-up curve' });
       const entry = await trashTask(child.key);
       expect(entry.parentKey).toBe(parent.key);
       const eventsBefore = (await eventsOf('task.restored.v1', 'rootKey', child.key)).length;
@@ -2726,8 +2736,8 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('detaches the root from a parent that is in the trash: parentKey null in the answer and in task.restored.v1, then restores the parent without it', async () => {
-      const parent = await createTask(camille, list.id, { name: 'Dossier de presse' });
-      const child = await createSubtask(parent.key, { name: 'Communiqué' });
+      const parent = await createTask(camille, list.id, { name: 'Press kit' });
+      const child = await createSubtask(parent.key, { name: 'Press release' });
       const childEntry = await trashTask(child.key);
       const parentEntry = await trashTask(parent.key);
       expect(parentEntry.subtaskCount).toBe(0);
@@ -2750,8 +2760,8 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('detaches the root from a parent that is archived', async () => {
-      const parent = await createTask(camille, list.id, { name: 'Programme de la soirée' });
-      const child = await createSubtask(parent.key, { name: 'Discours d’ouverture' });
+      const parent = await createTask(camille, list.id, { name: 'Evening program' });
+      const child = await createSubtask(parent.key, { name: 'Opening speech' });
       const entry = await trashTask(child.key);
       await archiveTask(parent.key);
 
@@ -2763,14 +2773,14 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('detaches the root from a parent that holds 25 live subtasks', async () => {
       const parent = await createTask(camille, list.id, {
-        name: 'Inventaire du matériel',
+        name: 'Equipment inventory',
         subtasks: Array.from({ length: 25 }, (_, index) => ({
-          name: `Caisse ${String(index + 1)}`,
+          name: `Crate ${String(index + 1)}`,
         })),
       });
       const [first] = (await subtasksOf(parent.key)).keys;
       const entry = await trashTask(first ?? '');
-      await createSubtask(parent.key, { name: 'Caisse 26' });
+      await createSubtask(parent.key, { name: 'Crate 26' });
       expect(await subtasksOf(parent.key)).toMatchObject({ total: 25 });
 
       const restored = await restoreEntry(entry.id);
@@ -2780,10 +2790,10 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('detaches the root when its parent was attached deeper meanwhile and the entry would exceed 3 levels', async () => {
-      const grandparent = await createTask(camille, list.id, { name: 'Programme annuel' });
-      const parent = await createTask(camille, list.id, { name: 'Trimestre 4' });
-      const child = await createSubtask(parent.key, { name: 'Bilan' });
-      const leaf = await createSubtask(child.key, { name: 'Chiffres du bilan' });
+      const grandparent = await createTask(camille, list.id, { name: 'Annual program' });
+      const parent = await createTask(camille, list.id, { name: 'Quarter 4' });
+      const child = await createSubtask(parent.key, { name: 'Assessment' });
+      const leaf = await createSubtask(child.key, { name: 'Assessment figures' });
       const entry = await trashTask(child.key);
       expect(entry.subtaskCount).toBe(1);
       await patchTask(parent.key, { parentKey: grandparent.key });
@@ -2799,7 +2809,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('answers 404 trash-entry.not-found for an entry restored already, an unknown one and one the actor may not restore, and 400 for an id that is not a UUID', async () => {
-      const task = await createTask(hugo, entretiens.id, { name: 'Compte rendu d’entretien' });
+      const task = await createTask(hugo, interviews.id, { name: 'Interview report' });
       const entry = await trashTask(task.key, hugo);
       const total = await outboxTotal();
 
@@ -2807,7 +2817,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         expectProblem(await restoreRequest(entry.id, actor), 404, 'trash-entry.not-found');
       }
       expectProblem(await restoreRequest(randomUUID(), hugo), 404, 'trash-entry.not-found');
-      expectProblem(await restoreRequest('pas-un-uuid', hugo), 400, 'request.invalid');
+      expectProblem(await restoreRequest('not-a-uuid', hugo), 400, 'request.invalid');
       expectProblem(
         await send('post', `/internal/v1/trash/entries/${entry.id}/restore`, hugo),
         400,
@@ -2824,37 +2834,34 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
   describe('restoring an entry of a deleted list or space brings the list and the space back with it', () => {
     it('brings a deleted list back at the end of its space, with list.restored.v1 before the task events, and leaves its other tasks in the trash', async () => {
       const space = await createSpace(camille, {
-        name: 'Atelier presse',
+        name: 'Press room',
         prefix: 'ATP',
         icon: 'megaphone',
         color: 'orange',
       });
-      const dossiers = await createList(camille, space.space.id, { name: 'Dossiers' });
-      const brouillons = await createList(camille, space.space.id, { name: 'Brouillons' });
-      const first = await createTask(camille, dossiers.id, { name: 'Dossier de presse' });
-      const firstChild = await createSubtask(first.key, { name: 'Communiqué' });
-      const second = await createTask(camille, dossiers.id, { name: 'Revue de presse' });
-      await createTask(camille, brouillons.id, { name: 'Brouillon d’article' });
-      expect((await deleteListRequest(dossiers.id)).status).toBe(204);
+      const folders = await createList(camille, space.space.id, { name: 'Folders' });
+      const drafts = await createList(camille, space.space.id, { name: 'Drafts' });
+      const first = await createTask(camille, folders.id, { name: 'Press kit' });
+      const firstChild = await createSubtask(first.key, { name: 'Press release' });
+      const second = await createTask(camille, folders.id, { name: 'Press review' });
+      await createTask(camille, drafts.id, { name: 'Article draft' });
+      expect((await deleteListRequest(folders.id)).status).toBe(204);
       await jobsSettled();
-      expect(await listNamesOf(space.space.id)).toEqual([
-        FRENCH_CATALOG.firstListName,
-        'Brouillons',
-      ]);
+      expect(await listNamesOf(space.space.id)).toEqual([FRENCH_CATALOG.firstListName, 'Drafts']);
       const entries = (await trashPageOf(camille, { limit: 100 })).items.filter(
-        (item) => item.list.id === dossiers.id,
+        (item) => item.list.id === folders.id,
       );
       expect(entries.map((item) => item.list.state)).toEqual(['deleted', 'deleted']);
       const entry = entries.find((item) => item.task.key === first.key);
       const otherEntry = entries.find((item) => item.task.key === second.key);
-      const deleted = (await storedLists([dossiers.id])).get(dossiers.id);
-      const eventsBefore = (await outboxOf('listId', dossiers.id)).length;
+      const deleted = (await storedLists([folders.id])).get(folders.id);
+      const eventsBefore = (await outboxOf('listId', folders.id)).length;
 
       const restored = await restoreEntry(entry?.id ?? '');
 
       expect(restored).toMatchObject({
         task: { key: first.key },
-        list: { id: dossiers.id, name: 'Dossiers', version: (deleted?.version ?? 0) + 1 },
+        list: { id: folders.id, name: 'Folders', version: (deleted?.version ?? 0) + 1 },
         subtaskCount: 1,
         detached: false,
         listRestored: true,
@@ -2862,17 +2869,17 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       });
       expect(await listNamesOf(space.space.id)).toEqual([
         FRENCH_CATALOG.firstListName,
-        'Brouillons',
-        'Dossiers',
+        'Drafts',
+        'Folders',
       ]);
-      expect(await readList(dossiers.id)).toEqual(restored.list);
-      expect((await storedLists([dossiers.id])).get(dossiers.id)).toMatchObject({
+      expect(await readList(folders.id)).toEqual(restored.list);
+      expect((await storedLists([folders.id])).get(folders.id)).toMatchObject({
         deleted_at: null,
         deleted_by_id: null,
         version: (deleted?.version ?? 0) + 1,
       });
-      expect((await storedLists([dossiers.id])).get(dossiers.id)?.restored_at).not.toBeNull();
-      const since = (await outboxOf('listId', dossiers.id)).slice(eventsBefore);
+      expect((await storedLists([folders.id])).get(folders.id)?.restored_at).not.toBeNull();
+      const since = (await outboxOf('listId', folders.id)).slice(eventsBefore);
       expect(since.map((row) => row.event_name)).toEqual([
         'list.restored.v1',
         'list.access-changed.v1',
@@ -2884,7 +2891,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         {
           actor: { type: 'user', id: camille.userId },
           version: restored.list.version,
-          listId: dossiers.id,
+          listId: folders.id,
           spaceId: space.space.id,
           organizationAccess: true,
         },
@@ -2893,9 +2900,9 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       expect(listEvent).toMatchObject({
         actor: { type: 'user', id: camille.userId },
         version: restored.list.version,
-        listId: dossiers.id,
+        listId: folders.id,
         spaceId: space.space.id,
-        name: 'Dossiers',
+        name: 'Folders',
         organizationAccess: true,
       });
       expect(
@@ -2910,7 +2917,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         (await trashPageOf(camille, { limit: 100 })).items.find(
           (item) => item.id === otherEntry?.id,
         ),
-      ).toMatchObject({ list: { id: dossiers.id, state: 'active' } });
+      ).toMatchObject({ list: { id: folders.id, state: 'active' } });
       expectProblem(
         await send('get', `/internal/v1/tasks/${second.key}`, camille),
         404,
@@ -2921,15 +2928,15 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('brings a deleted space back at the end of the sidebar with its settings and grants, with space.restored.v1, then list.restored.v1, then the tasks, and leaves its other lists deleted', async () => {
       const space = await createSpace(camille, {
-        name: 'Pôle communication',
+        name: 'Communications team',
         prefix: 'COM',
         icon: 'megaphone',
         color: 'orange',
       });
       const newsletters = await createList(camille, space.space.id, { name: 'Newsletters' });
-      const internal = await createList(camille, space.space.id, { name: 'Événements internes' });
-      const issue = await createTask(camille, newsletters.id, { name: 'Numéro de novembre' });
-      const party = await createTask(camille, internal.id, { name: 'Fête de fin d’année' });
+      const internal = await createList(camille, space.space.id, { name: 'Internal events' });
+      const issue = await createTask(camille, newsletters.id, { name: 'November issue' });
+      const party = await createTask(camille, internal.id, { name: 'Year-end party' });
       await grant(camille, 'spaces', space.space.id, lea.userId, 'comment');
       expect((await deleteSpaceRequest(space.space.id)).status).toBe(204);
       await jobsSettled();
@@ -3003,7 +3010,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         actor: { type: 'user', id: camille.userId },
         version: (deleted[0]?.version ?? 0) + 1,
         spaceId: space.space.id,
-        name: 'Pôle communication',
+        name: 'Communications team',
         prefix: 'COM',
       });
       expect(conforms(taskEventSchemas['list.restored.v1'], since[2]?.payload)).toMatchObject({
@@ -3026,7 +3033,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         listRestored: true,
         spaceRestored: false,
       });
-      expect(await listNamesOf(space.space.id)).toEqual(['Newsletters', 'Événements internes']);
+      expect(await listNamesOf(space.space.id)).toEqual(['Newsletters', 'Internal events']);
     });
   });
 
@@ -3034,21 +3041,21 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     let list: ListBody;
 
     it('erases the tasks, assignees, labels, checklist items and activity of an entry, emits task.purged.v1 per task with the next version, and detaches a subtask of another entry', async () => {
-      list = await createList(camille, produit.space.id, { name: 'Ménage de printemps' });
+      list = await createList(camille, product.space.id, { name: 'Spring cleaning' });
       const root = await createTask(camille, list.id, {
-        name: 'Ancien parcours d’inscription',
+        name: 'Old sign-up flow',
         assigneeIds: [lea.userId],
-        labels: ['Parcours'],
+        labels: ['Flow'],
         priority: 'haute',
       });
       const child = await createSubtask(root.key, {
-        name: 'Écran de bienvenue',
+        name: 'Welcome screen',
         assigneeIds: [lea.userId],
       });
-      const leaf = await createSubtask(child.key, { name: 'Texte de bienvenue' });
+      const leaf = await createSubtask(child.key, { name: 'Welcome text' });
       await patchTask(leaf.key, { status: 'progress' });
       const item = await send('post', `/internal/v1/tasks/${root.key}/checklist-items`, camille, {
-        body: { text: 'Archiver les maquettes' },
+        body: { text: 'Archive the mockups' },
       });
       expect(item.status, item.text).toBe(201);
       const comment = await send('post', `/internal/v1/tasks/${root.key}/comments`, camille, {
@@ -3062,7 +3069,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         camille,
       );
       expect(deletedComment.status, deletedComment.text).toBe(204);
-      const sibling = await createSubtask(root.key, { name: 'Écran de fin' });
+      const sibling = await createSubtask(root.key, { name: 'End screen' });
       const siblingEntry = await trashTask(sibling.key);
       const siblingVersion = (await storedTask(sibling.key))?.version;
       const keys = [root.key, child.key, leaf.key];
@@ -3111,7 +3118,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
           actor: { type: 'user', id: camille.userId },
           entryId: entry.id,
           rootKey: root.key,
-          spaceId: produit.space.id,
+          spaceId: product.space.id,
           listId: list.id,
           parentKey: parents.get(event.key),
           version: (trashed.get(event.key)?.version ?? 0) + 1,
@@ -3128,7 +3135,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('answers 404 trash-entry.not-found to an erasure of an erased entry, an unknown one and one the actor may not restore, and 400 for an id that is not a UUID', async () => {
-      const task = await createTask(hugo, entretiens.id, { name: 'Brouillon d’entretien' });
+      const task = await createTask(hugo, interviews.id, { name: 'Interview draft' });
       const entry = await trashTask(task.key, hugo);
       const total = await outboxTotal();
 
@@ -3136,7 +3143,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         expectProblem(await purgeRequest(entry.id, actor), 404, 'trash-entry.not-found');
       }
       expectProblem(await purgeRequest(randomUUID(), hugo), 404, 'trash-entry.not-found');
-      expectProblem(await purgeRequest('pas-un-uuid', hugo), 400, 'request.invalid');
+      expectProblem(await purgeRequest('not-a-uuid', hugo), 400, 'request.invalid');
       expect(await outboxTotal()).toBe(total);
       expect((await storedTask(task.key))?.trash_entry_id).toBe(entry.id);
 
@@ -3147,32 +3154,32 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('never gives a key again: a task created after the erasure of the last one takes the next number', async () => {
-      const last = await createTask(camille, list.id, { name: 'Dernière tâche du ménage' });
+      const last = await createTask(camille, list.id, { name: 'Last cleaning task' });
       const number = Number(last.key.split('-')[1]);
       await purgeEntry((await trashTask(last.key)).id);
 
-      const next = await createTask(camille, list.id, { name: 'Tâche suivante' });
+      const next = await createTask(camille, list.id, { name: 'Next task' });
 
       expect(next.key).toBe(`${last.key.split('-')[0] ?? ''}-${String(number + 1)}`);
     });
 
     it('erases a deleted list and its deleted space with their last entries, and keeps the prefix of the space reserved', async () => {
-      const serie = await createSpace(camille, {
-        name: 'Fin de série',
+      const series = await createSpace(camille, {
+        name: 'End of line',
         prefix: 'FDS',
         icon: 'rocket',
         color: 'violet',
       });
-      const empty = serie.firstList;
-      const first = await createList(camille, serie.space.id, { name: 'Dernières cartes' });
-      const second = await createList(camille, serie.space.id, { name: 'Dernières affiches' });
-      const cards = await createTask(camille, first.id, { name: 'Cartes de vœux' });
-      const posters = await createTask(camille, second.id, { name: 'Affiches' });
-      const stickers = await createTask(camille, second.id, { name: 'Autocollants' });
+      const empty = series.firstList;
+      const first = await createList(camille, series.space.id, { name: 'Last cards' });
+      const second = await createList(camille, series.space.id, { name: 'Last posters' });
+      const cards = await createTask(camille, first.id, { name: 'Greeting cards' });
+      const posters = await createTask(camille, second.id, { name: 'Posters' });
+      const stickers = await createTask(camille, second.id, { name: 'Stickers' });
       await grant(camille, 'lists', second.id, nadia.userId, 'view');
-      await grant(camille, 'spaces', serie.space.id, lea.userId, 'view');
+      await grant(camille, 'spaces', series.space.id, lea.userId, 'view');
 
-      expect((await deleteSpaceRequest(serie.space.id)).status).toBe(204);
+      expect((await deleteSpaceRequest(series.space.id)).status).toBe(204);
       await jobsSettled();
 
       const entries = (await trashPageOf(camille, { limit: 100 })).items.filter((item) =>
@@ -3184,7 +3191,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         [...(await storedLists([empty.id, first.id, second.id])).keys()].sort();
       expect(await listRows()).toEqual([first.id, second.id].sort());
       const spaceRows = async (): Promise<number> =>
-        countOf('select count(*)::int as total from spaces where id = $1', [serie.space.id]);
+        countOf('select count(*)::int as total from spaces where id = $1', [series.space.id]);
       expect(await spaceRows()).toBe(1);
 
       const entryOf = (key: string): string =>
@@ -3205,7 +3212,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       ).toBe(0);
       expect(
         await countOf(`select count(*)::int as total from space_grants where space_id = $1`, [
-          serie.space.id,
+          series.space.id,
         ]),
       ).toBe(0);
       expect(
@@ -3213,7 +3220,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       ).toBe(1);
       expectProblem(
         await send('post', '/internal/v1/spaces', camille, {
-          body: { name: 'Fin de série bis', prefix: 'FDS' },
+          body: { name: 'End of line again', prefix: 'FDS' },
         }),
         409,
         'space.prefix-taken',
@@ -3221,21 +3228,21 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
   });
 
-  describe('"Vider la corbeille" takes the entries the actor may restore out of the trash at once, and a job erases them', () => {
+  describe('"Empty trash" takes the entries the actor may restore out of the trash at once, and a job erases them', () => {
     it('answers 202 with the count, hides the entries at once, then erases them with the requester as actor and leaves the entries of others alone', async () => {
-      const list = await createList(camille, produit.space.id, { name: 'Vidage' });
+      const list = await createList(camille, product.space.id, { name: 'Emptying' });
       const tasks = [
-        await createTask(camille, list.id, { name: 'À vider 1', assigneeIds: [lea.userId] }),
-        await createTask(camille, list.id, { name: 'À vider 2' }),
+        await createTask(camille, list.id, { name: 'To empty 1', assigneeIds: [lea.userId] }),
+        await createTask(camille, list.id, { name: 'To empty 2' }),
       ];
-      await createSubtask(tasks[1]?.key ?? '', { name: 'À vider 2 bis' });
+      await createSubtask(tasks[1]?.key ?? '', { name: 'To empty 2, subtask' });
       const entries = [await trashTask(tasks[0]?.key ?? ''), await trashTask(tasks[1]?.key ?? '')];
-      const secret = await createTask(hugo, entretiens.id, { name: 'Notes privées' });
+      const secret = await createTask(hugo, interviews.id, { name: 'Private notes' });
       const secretEntry = await trashTask(secret.key, hugo);
       const foreign = await createTask(
         solene,
         delta.firstList.id,
-        { name: 'Autre organisation' },
+        { name: 'Other organization' },
         atelierDeltaId,
       );
       const foreignEntry = entryAnswer(
@@ -3340,7 +3347,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
   });
 
   describe('deleting a list makes it a tombstone at once, and a job moves its tasks to the trash', () => {
-    let lancement: SpaceCreated;
+    let launch: SpaceCreated;
     let plan: ListBody;
     let keep: ListBody;
     let planBefore: ListBody;
@@ -3366,31 +3373,31 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     }
 
     it('refuses a list the actor does not see with 404 list.not-found, a view grantee with 403 access.role-insufficient, then a stale If-Match with 412, and deletes nothing', async () => {
-      lancement = await createSpace(camille, {
-        name: 'Lancement',
+      launch = await createSpace(camille, {
+        name: 'Launch',
         prefix: 'LNC',
         icon: 'rocket',
         color: 'orange',
       });
-      plan = await createList(camille, lancement.space.id, { name: 'Plan de lancement' });
-      keep = await createList(camille, lancement.space.id, { name: 'Après le lancement' });
+      plan = await createList(camille, launch.space.id, { name: 'Launch plan' });
+      keep = await createList(camille, launch.space.id, { name: 'After the launch' });
       await grant(camille, 'lists', plan.id, rose.userId, 'view');
       await grant(camille, 'lists', plan.id, nadia.userId, 'view');
-      t1 = await createTask(camille, plan.id, { name: 'Dossier de presse' });
-      t1a = await createSubtask(t1.key, { name: 'Communiqué' });
-      t1b = await archiveTask((await createSubtask(t1.key, { name: 'Ancien communiqué' })).key);
-      t2 = await createTask(camille, plan.id, { name: 'Réserver la salle' });
-      t3 = await createTask(camille, plan.id, { name: 'Ancien plan média' });
-      t3a = await createSubtask(t3.key, { name: 'Budget média' });
+      t1 = await createTask(camille, plan.id, { name: 'Press kit' });
+      t1a = await createSubtask(t1.key, { name: 'Press release' });
+      t1b = await archiveTask((await createSubtask(t1.key, { name: 'Old press release' })).key);
+      t2 = await createTask(camille, plan.id, { name: 'Book the venue' });
+      t3 = await createTask(camille, plan.id, { name: 'Old media plan' });
+      t3a = await createSubtask(t3.key, { name: 'Media budget' });
       t3 = await archiveTask(t3.key);
-      keptTask = await createTask(camille, keep.id, { name: 'Bilan du lancement' });
+      keptTask = await createTask(camille, keep.id, { name: 'Launch review' });
       for (const body of [{ listId: plan.id }, { taskKey: t2.key }]) {
         const response = await send('post', '/internal/v1/access-requests', chloe, { body });
         expect(response.status, JSON.stringify(body)).toBe(202);
       }
       expect(await requestsOf(plan.id)).toBe(2);
       planBefore = await readList(plan.id);
-      overviewBefore = await overviewOf(lancement.space.id);
+      overviewBefore = await overviewOf(launch.space.id);
       const total = await outboxTotal();
 
       for (const listId of [randomUUID(), plan.id]) {
@@ -3425,7 +3432,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     it('answers 204 and leaves the list and its tasks unseen at once, before the job ran: every route of the list answers 404, and the tasks answer task.not-found, even to an editor', async () => {
       const blocker = await migrator.connect();
       try {
-        // The job cannot move « Réserver la salle » while its row is held: what the reads below
+        // The job cannot move "Book the venue" while its row is held: what the reads below
         // see is the state between the deletion and the job.
         await blocker.query('begin');
         await blocker.query(`select set_config('app.system_access', 'on', true)`);
@@ -3446,7 +3453,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
           ['get', `/internal/v1/lists/${plan.id}/activity`, undefined],
           ['get', `/internal/v1/lists/${plan.id}/tasks`, undefined],
           ['get', `/internal/v1/lists/${plan.id}/task-groups?groupBy=status`, undefined],
-          ['post', `/internal/v1/lists/${plan.id}/tasks`, { name: 'Nouvelle tâche' }],
+          ['post', `/internal/v1/lists/${plan.id}/tasks`, { name: 'New task' }],
           ['post', `/internal/v1/lists/${plan.id}/archive`, {}],
           ['post', `/internal/v1/lists/${plan.id}/unarchive`, {}],
           ['delete', `/internal/v1/lists/${plan.id}`, undefined],
@@ -3484,12 +3491,12 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         }
         expectProblem(await trashRequest(t2.key), 404, 'task.not-found');
 
-        // The list is absent from the lists of its space, its overview, "Accueil" and the counts.
-        expect(await listNamesOf(lancement.space.id)).toEqual([
+        // The list is absent from the lists of its space, its overview, "Home" and the counts.
+        expect(await listNamesOf(launch.space.id)).toEqual([
           FRENCH_CATALOG.firstListName,
-          'Après le lancement',
+          'After the launch',
         ]);
-        const overview = await overviewOf(lancement.space.id);
+        const overview = await overviewOf(launch.space.id);
         expect(overview.items.map((item) => item.list.id)).not.toContain(plan.id);
         expect(overview.listCount).toBe(overviewBefore.listCount - 1);
         expect(overview.taskCount).toBe(overviewBefore.taskCount - 2);
@@ -3515,7 +3522,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         actor: { type: 'user', id: camille.userId },
         version: planBefore.version + 1,
         listId: plan.id,
-        spaceId: lancement.space.id,
+        spaceId: launch.space.id,
       });
       const stored = (await storedLists([plan.id, keep.id])).get(plan.id);
       expect(stored).toMatchObject({
@@ -3552,7 +3559,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       );
       for (const item of entries) {
         expect(item).toMatchObject({
-          list: { id: plan.id, name: 'Plan de lancement', state: 'deleted' },
+          list: { id: plan.id, name: 'Launch plan', state: 'deleted' },
           parentKey: null,
           trashedBy: { type: 'user', id: camille.userId },
         });
@@ -3592,7 +3599,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       expect(await requestsOf(plan.id)).toBe(0);
 
       const editor = await send('get', `/internal/v1/tasks/${t2.key}`, camille);
-      expectProblem(editor, 404, 'task.trashed', { key: t2.key, name: 'Réserver la salle' });
+      expectProblem(editor, 404, 'task.trashed', { key: t2.key, name: 'Book the venue' });
       expectProblem(await send('get', `/internal/v1/tasks/${t2.key}`, rose), 404, 'task.not-found');
       expectProblem(
         await send('get', `/internal/v1/tasks/${t2.key}`, nadia),
@@ -3604,8 +3611,8 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
   describe('deleting a space makes it and its lists tombstones at once, and a job moves their tasks to the trash', () => {
     let marketing: SpaceCreated;
-    let campagne: ListBody;
-    let salonList: ListBody;
+    let campaign: ListBody;
+    let tradeShowList: ListBody;
     let budget: ListBody;
     let tasks: Readonly<Record<'a' | 'b' | 'c' | 'd', TaskBody>>;
     let listsBefore: Map<string, { readonly version: number }>;
@@ -3617,26 +3624,26 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         icon: 'megaphone',
         color: 'orange',
       });
-      campagne = await createList(camille, marketing.space.id, { name: 'Campagne de rentrée' });
-      salonList = await createList(camille, marketing.space.id, { name: 'Salon 2026' });
+      campaign = await createList(camille, marketing.space.id, { name: 'Back-to-school campaign' });
+      tradeShowList = await createList(camille, marketing.space.id, { name: 'Trade show 2026' });
       budget = await createList(camille, marketing.space.id, { name: 'Budget 2027' });
       tasks = {
         a: await createTask(camille, marketing.firstList.id, {
-          name: 'Brief marketing',
+          name: 'Marketing brief',
         }),
-        b: await createTask(camille, campagne.id, { name: 'Affiche de rentrée' }),
-        c: await createTask(camille, salonList.id, { name: 'Réserver le stand' }),
-        d: await createTask(camille, budget.id, { name: 'Chiffrer le stand' }),
+        b: await createTask(camille, campaign.id, { name: 'Back-to-school poster' }),
+        c: await createTask(camille, tradeShowList.id, { name: 'Book the booth' }),
+        d: await createTask(camille, budget.id, { name: 'Cost the booth' }),
       };
-      await createSubtask(tasks.b.key, { name: 'Maquette de l’affiche' });
+      await createSubtask(tasks.b.key, { name: 'Poster mockup' });
       await archiveTask(tasks.d.key);
       await send('post', `/internal/v1/lists/${budget.id}/archive`, camille, { body: {} });
-      // « Campagne de rentrée » is deleted on its own first: its tombstone and its entries stay as
+      // "Back-to-school campaign" is deleted on its own first: its tombstone and its entries stay as
       // they are when its space follows.
-      expect((await deleteListRequest(campagne.id)).status).toBe(204);
+      expect((await deleteListRequest(campaign.id)).status).toBe(204);
       await jobsSettled();
       for (const [name, body] of [
-        ['list', { listId: salonList.id }],
+        ['list', { listId: tradeShowList.id }],
         ['task', { taskKey: tasks.c.key }],
       ] as const) {
         const response = await send('post', '/internal/v1/access-requests', chloe, { body });
@@ -3649,8 +3656,8 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       expect(await requests()).toBe(2);
       listsBefore = await storedLists([
         marketing.firstList.id,
-        campagne.id,
-        salonList.id,
+        campaign.id,
+        tradeShowList.id,
         budget.id,
       ]);
       const total = await outboxTotal();
@@ -3683,7 +3690,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
       expect(await outboxTotal()).toBe(total);
       expect(await requests()).toBe(2);
-      expect((await storedLists([salonList.id])).get(salonList.id)?.deleted_at).toBeNull();
+      expect((await storedLists([tradeShowList.id])).get(tradeShowList.id)?.deleted_at).toBeNull();
     });
 
     it('lets an admin of the organization delete a space of the organization: 204, the space and its lists unseen at once, space.deleted.v1 and no list.deleted.v1', async () => {
@@ -3705,7 +3712,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
           'space.not-found',
         );
         expectProblem(
-          await send('get', `/internal/v1/lists/${salonList.id}`, actor),
+          await send('get', `/internal/v1/lists/${tradeShowList.id}`, actor),
           404,
           'list.not-found',
         );
@@ -3717,7 +3724,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       }
       expectProblem(
         await send('patch', `/internal/v1/spaces/${marketing.space.id}`, camille, {
-          body: { name: 'Autre' },
+          body: { name: 'Other' },
         }),
         404,
         'space.not-found',
@@ -3744,15 +3751,15 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         (row) => row.event_name === 'list.deleted.v1',
       );
       expect(deletedLists.map((row) => (row.payload as { listId: string }).listId)).toEqual([
-        campagne.id,
+        campaign.id,
       ]);
       const after = await storedLists([
         marketing.firstList.id,
-        campagne.id,
-        salonList.id,
+        campaign.id,
+        tradeShowList.id,
         budget.id,
       ]);
-      for (const id of [marketing.firstList.id, salonList.id, budget.id]) {
+      for (const id of [marketing.firstList.id, tradeShowList.id, budget.id]) {
         expect(after.get(id), id).toMatchObject({
           version: listsBefore.get(id)?.version,
           deleted_by_id: ines.userId,
@@ -3760,8 +3767,8 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         expect(after.get(id)?.deleted_at, id).not.toBeNull();
       }
       // A list deleted before keeps its own tombstone.
-      expect(after.get(campagne.id)).toMatchObject({
-        version: listsBefore.get(campagne.id)?.version,
+      expect(after.get(campaign.id)).toMatchObject({
+        version: listsBefore.get(campaign.id)?.version,
         deleted_by_id: camille.userId,
       });
     });
@@ -3781,7 +3788,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         });
       }
       expect(byKey.get(tasks.b.key)).toMatchObject({
-        list: { id: campagne.id, state: 'deleted' },
+        list: { id: campaign.id, state: 'deleted' },
         trashedBy: { type: 'user', id: camille.userId },
         subtaskCount: 1,
       });
@@ -3795,7 +3802,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('hides a private space from an admin of the organization, drops the pending request of a member who did not see it, and erases the deleted space that holds no task, keeping its prefix', async () => {
       const secret = await createSpace(camille, {
-        name: 'Confidentiel',
+        name: 'Confidential',
         prefix: 'CNF',
         visibility: 'private',
       });
@@ -3824,7 +3831,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       ).toBe(0);
       expectProblem(
         await send('post', '/internal/v1/spaces', camille, {
-          body: { name: 'Confidentiel bis', prefix: 'CNF' },
+          body: { name: 'Confidential again', prefix: 'CNF' },
         }),
         409,
         'space.prefix-taken',
@@ -3834,15 +3841,15 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
   describe('the daily purge erases the entries deleted 30 days ago or more, in every organization', () => {
     it('erases a due entry with the system as actor, leaves a younger entry restorable, and enqueues nothing once nothing is due', async () => {
-      const list = await createList(camille, produit.space.id, { name: 'Purge du jour' });
-      const old = await createTask(camille, list.id, { name: 'Vieille tâche', labels: ['Ancien'] });
-      const oldChild = await createSubtask(old.key, { name: 'Vieille sous-tâche' });
-      const older = await createTask(camille, list.id, { name: 'Plus vieille tâche' });
-      const young = await createTask(camille, list.id, { name: 'Tâche récente' });
+      const list = await createList(camille, product.space.id, { name: 'Daily purge' });
+      const old = await createTask(camille, list.id, { name: 'Old task', labels: ['Old'] });
+      const oldChild = await createSubtask(old.key, { name: 'Old subtask' });
+      const older = await createTask(camille, list.id, { name: 'Older task' });
+      const young = await createTask(camille, list.id, { name: 'Recent task' });
       const foreign = await createTask(
         solene,
         delta.firstList.id,
-        { name: 'Vieille tâche Delta' },
+        { name: 'Old Delta task' },
         atelierDeltaId,
       );
       const oldEntry = await trashTask(old.key);
@@ -3915,8 +3922,8 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('enqueues the purge once for an occurrence that runs twice with the same job id', async () => {
-      const list = await createList(camille, produit.space.id, { name: 'Purge rejouée' });
-      const task = await createTask(camille, list.id, { name: 'Tâche rejouée' });
+      const list = await createList(camille, product.space.id, { name: 'Replayed purge' });
+      const task = await createTask(camille, list.id, { name: 'Replayed task' });
       const entry = await trashTask(task.key);
       await asSystem(
         `update trash_entries set trashed_at = trashed_at - interval '40 days' where id = $1`,
@@ -3970,26 +3977,26 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     }
 
     it('deletes a task and creates a subtask under its subtask, in both orders: the creation that took the subtask first is deleted with it, the other answers 404 task.trashed', async () => {
-      list = await createList(camille, produit.space.id, { name: 'Concurrence' });
+      list = await createList(camille, product.space.id, { name: 'Concurrency' });
       const createUnder = (key: string, name: string) => (): Promise<request.Response> =>
         send('post', `/internal/v1/tasks/${key}/subtasks`, camille, { body: { name } });
 
-      const first = await createTask(camille, list.id, { name: 'Lot de test A' });
-      const firstChild = await createSubtask(first.key, { name: 'Préparer le lot A' });
+      const first = await createTask(camille, list.id, { name: 'Test batch A' });
+      const firstChild = await createSubtask(first.key, { name: 'Prepare batch A' });
       const [trashFirst, createLate] = await behindTask(
         firstChild.key,
         () => trashRequest(first.key),
-        createUnder(firstChild.key, 'Finitions du lot A'),
+        createUnder(firstChild.key, 'Finish batch A'),
       );
       const firstEntry = entryAnswer(trashFirst);
       expect(firstEntry.subtaskCount).toBe(1);
       expectProblem(createLate, 404, 'task.trashed', { key: firstChild.key, rootKey: first.key });
 
-      const second = await createTask(camille, list.id, { name: 'Lot de test B' });
-      const secondChild = await createSubtask(second.key, { name: 'Préparer le lot B' });
+      const second = await createTask(camille, list.id, { name: 'Test batch B' });
+      const secondChild = await createSubtask(second.key, { name: 'Prepare batch B' });
       const [createEarly, trashSecond] = await behindTask(
         secondChild.key,
-        createUnder(secondChild.key, 'Finitions du lot B'),
+        createUnder(secondChild.key, 'Finish batch B'),
         () => trashRequest(second.key),
       );
       expect(createEarly.status, createEarly.text).toBe(201);
@@ -4011,15 +4018,15 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('races a deletion with a subtask creation, unforced: the subtask is deleted with it or the creation answers 404 task.trashed, and no live task is left under a task in the trash', async () => {
       for (let round = 1; round <= 4; round += 1) {
-        const batch = await createTask(camille, list.id, { name: `Lot libre ${String(round)}` });
+        const batch = await createTask(camille, list.id, { name: `Free batch ${String(round)}` });
         const child = await createSubtask(batch.key, {
-          name: `Lot libre ${String(round)} : préparation`,
+          name: `Free batch ${String(round)}: preparation`,
         });
 
         const [trashed, created] = await Promise.all([
           trashRequest(batch.key),
           send('post', `/internal/v1/tasks/${child.key}/subtasks`, camille, {
-            body: { name: `Lot libre ${String(round)} : finitions` },
+            body: { name: `Free batch ${String(round)}: finishing` },
           }),
         ]);
 
@@ -4037,13 +4044,15 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('deletes a task and moves its subtask to another list, in both orders: the move that took the subtask first stays live there, the other answers 404 task.trashed', async () => {
-      const target = await createList(camille, produit.space.id, { name: 'Concurrence (cible)' });
+      const target = await createList(camille, product.space.id, { name: 'Concurrency (target)' });
       const moveTo = (key: string) => (): Promise<request.Response> =>
         send('patch', `/internal/v1/tasks/${key}`, camille, { body: { listId: target.id } });
 
-      const first = await createTask(camille, list.id, { name: 'Lot de traduction A' });
-      const firstMails = await createSubtask(first.key, { name: 'Traduire les emails A' });
-      const firstSubject = await createSubtask(firstMails.key, { name: 'Traduire les objets A' });
+      const first = await createTask(camille, list.id, { name: 'Translation batch A' });
+      const firstMails = await createSubtask(first.key, { name: 'Translate the emails A' });
+      const firstSubject = await createSubtask(firstMails.key, {
+        name: 'Translate the subjects A',
+      });
       const [trashFirst, moveLate] = await behindTask(
         firstMails.key,
         () => trashRequest(first.key),
@@ -4053,9 +4062,11 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       expectProblem(moveLate, 404, 'task.trashed', { key: firstMails.key, rootKey: first.key });
       expect(await storedTask(firstSubject.key)).toMatchObject({ list_id: list.id });
 
-      const second = await createTask(camille, list.id, { name: 'Lot de traduction B' });
-      const secondMails = await createSubtask(second.key, { name: 'Traduire les emails B' });
-      const secondSubject = await createSubtask(secondMails.key, { name: 'Traduire les objets B' });
+      const second = await createTask(camille, list.id, { name: 'Translation batch B' });
+      const secondMails = await createSubtask(second.key, { name: 'Translate the emails B' });
+      const secondSubject = await createSubtask(secondMails.key, {
+        name: 'Translate the subjects B',
+      });
       const [moveEarly, trashSecond] = await behindTask(
         secondMails.key,
         moveTo(secondMails.key),
@@ -4077,8 +4088,8 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('serializes the restoration of an entry and the deletion of its list on the list: restored first, the job deletes the task again; deleted first, the restoration brings the list back and stops the job', async () => {
       for (const order of ['restoration first', 'deletion first'] as const) {
-        const own = await createList(camille, produit.space.id, { name: `Course ${order}` });
-        const task = await createTask(camille, own.id, { name: `Tâche de la course ${order}` });
+        const own = await createList(camille, product.space.id, { name: `Race, ${order}` });
+        const task = await createTask(camille, own.id, { name: `Race task, ${order}` });
         const entry = await trashTask(task.key);
         const restore = (): Promise<request.Response> => restoreRequest(entry.id);
         const remove = (): Promise<request.Response> => deleteListRequest(own.id);
@@ -4119,7 +4130,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         return { key: task.key, id: (await trashTask(task.key)).id };
       };
 
-      const erasedFirst = await entryOf('Entrée effacée d’abord');
+      const erasedFirst = await entryOf('Entry erased first');
       const [erased, lost] = await behindEntry(
         erasedFirst.id,
         () => purgeRequest(erasedFirst.id),
@@ -4129,7 +4140,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       expectProblem(lost, 404, 'trash-entry.not-found');
       expect(await storedTask(erasedFirst.key)).toBeUndefined();
 
-      const restoredFirst = await entryOf('Entrée restaurée d’abord');
+      const restoredFirst = await entryOf('Entry restored first');
       const [restored, missed] = await behindEntry(
         restoredFirst.id,
         () => restoreRequest(restoredFirst.id),
@@ -4140,7 +4151,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       expect(await storedTask(restoredFirst.key)).toMatchObject({ trash_entry_id: null });
 
       for (let round = 1; round <= 3; round += 1) {
-        const free = await entryOf(`Entrée libre ${String(round)}`);
+        const free = await entryOf(`Free entry ${String(round)}`);
         const [byErasure, byRestoration] = await Promise.all([
           purgeRequest(free.id),
           restoreRequest(free.id),
@@ -4164,10 +4175,12 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('serializes a task creation and the deletion of its list on the list: created first, the job deletes the new task too; deleted first, the creation answers 404 list.not-found', async () => {
       for (const order of ['creation first', 'deletion first'] as const) {
-        const own = await createList(camille, produit.space.id, { name: `Création ${order}` });
+        const own = await createList(camille, product.space.id, {
+          name: `Creation race, ${order}`,
+        });
         const create = (): Promise<request.Response> =>
           send('post', `/internal/v1/lists/${own.id}/tasks`, camille, {
-            body: { name: `Tâche créée, ${order}` },
+            body: { name: `Created task, ${order}` },
           });
         const remove = (): Promise<request.Response> => deleteListRequest(own.id);
 
@@ -4200,18 +4213,18 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('moves every task once when a list and then its space are deleted at once: two jobs share one list, one entry and one event per task', async () => {
       const space = await createSpace(camille, {
-        name: 'Doublon',
+        name: 'Duplicate',
         prefix: 'DBL',
         icon: 'rocket',
         color: 'violet',
       });
-      const own = await createList(camille, space.space.id, { name: 'Liste en double' });
+      const own = await createList(camille, space.space.id, { name: 'Duplicate list' });
       const tasks = [
-        await createTask(camille, own.id, { name: 'Première en double' }),
-        await createTask(camille, own.id, { name: 'Deuxième en double' }),
-        await createTask(camille, own.id, { name: 'Troisième en double' }),
+        await createTask(camille, own.id, { name: 'First duplicate' }),
+        await createTask(camille, own.id, { name: 'Second duplicate' }),
+        await createTask(camille, own.id, { name: 'Third duplicate' }),
       ];
-      await createSubtask(tasks[0]?.key ?? '', { name: 'Sous-tâche en double' });
+      await createSubtask(tasks[0]?.key ?? '', { name: 'Duplicate subtask' });
 
       const byList = await deleteListRequest(own.id);
       const bySpace = await deleteSpaceRequest(space.space.id);
@@ -4234,20 +4247,20 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
   describe('a parent the caller does not see is refused as an unknown parent, whatever its state', () => {
     it('answers 422 task.parent-invalid, with the body of an unknown key, to a patch that names an archived task or a task in the trash of a list the caller has no role on, a task in the trash of a list the caller edits, or a task of a deleted list', async () => {
-      const list = await createList(camille, produit.space.id, { name: 'Rattachements' });
-      const child = await createTask(camille, list.id, { name: 'Tâche à rattacher' });
+      const list = await createList(camille, product.space.id, { name: 'Reattachments' });
+      const child = await createTask(camille, list.id, { name: 'Task to reattach' });
       const hidden = {
         archived: await archiveTask(
-          (await createTask(hugo, entretiens.id, { name: 'Notes archivées d’entretien' })).key,
+          (await createTask(hugo, interviews.id, { name: 'Archived interview notes' })).key,
           hugo,
         ),
-        trashed: await createTask(hugo, entretiens.id, { name: 'Notes supprimées d’entretien' }),
-        trashedHere: await createTask(camille, list.id, { name: 'Parent supprimé' }),
+        trashed: await createTask(hugo, interviews.id, { name: 'Deleted interview notes' }),
+        trashedHere: await createTask(camille, list.id, { name: 'Deleted parent' }),
         deletedList: await createTask(
           camille,
-          (await createList(camille, produit.space.id, { name: 'Liste supprimée' })).id,
+          (await createList(camille, product.space.id, { name: 'Deleted list' })).id,
           {
-            name: 'Parent d’une liste supprimée',
+            name: 'Parent in a deleted list',
           },
         ),
       };
@@ -4281,12 +4294,12 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
   describe('trash_entries stays inside its organization', () => {
     it('shows, changes and creates nothing of Atelier Nord to a transaction of the second organization, as task_app, with row-level security forced', async () => {
-      const task = await createTask(camille, sprint14.id, { name: 'Tâche isolée' });
+      const task = await createTask(camille, sprint14.id, { name: 'Isolated task' });
       const entry = await trashTask(task.key);
       const foreign = await createTask(
         solene,
         delta.firstList.id,
-        { name: 'Tâche isolée Delta' },
+        { name: 'Isolated Delta task' },
         atelierDeltaId,
       );
       const foreignEntry = entryAnswer(
@@ -4394,11 +4407,11 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
   describe('the removal of a member unassigns them from a task in the trash without telling a consumer', () => {
     it('unassigns Mathis from a live task with task.updated.v1 and from a task in the trash at its next version without one, then restores the task without him', async () => {
       const live = await createTask(camille, sprint14.id, {
-        name: 'Tâche vivante de Mathis',
+        name: 'Live task of Mathis',
         assigneeIds: [mathis.userId],
       });
       const doomed = await createTask(camille, sprint14.id, {
-        name: 'Tâche supprimée de Mathis',
+        name: 'Deleted task of Mathis',
         assigneeIds: [mathis.userId, lea.userId],
       });
       const entry = await trashTask(doomed.key);
@@ -4445,17 +4458,17 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
   describe('the writes of the trash are behind a switch', () => {
     it('answers the four writes as an unknown route while TRASH_WRITES_ENABLED is false, changes nothing, and still serves the page, the restoration and the erasure', async () => {
-      const list = await createList(camille, produit.space.id, { name: 'Interrupteur' });
+      const list = await createList(camille, product.space.id, { name: 'Switch' });
       const space = await createSpace(camille, {
-        name: 'Espace de l’interrupteur',
+        name: 'Switch space',
         prefix: 'SWI',
         icon: 'rocket',
         color: 'violet',
       });
-      const victim = await createTask(camille, list.id, { name: 'Tâche qui reste vivante' });
-      const toRestore = await createTask(camille, list.id, { name: 'À restaurer' });
-      const toErase = await createTask(camille, list.id, { name: 'À effacer' });
-      const toKeep = await createTask(camille, list.id, { name: 'À garder dans la corbeille' });
+      const victim = await createTask(camille, list.id, { name: 'Task that stays live' });
+      const toRestore = await createTask(camille, list.id, { name: 'To restore' });
+      const toErase = await createTask(camille, list.id, { name: 'To erase' });
+      const toKeep = await createTask(camille, list.id, { name: 'To keep in the trash' });
       const restoreEntryId = (await trashTask(toRestore.key)).id;
       const eraseEntryId = (await trashTask(toErase.key)).id;
       const keepEntryId = (await trashTask(toKeep.key)).id;
@@ -4544,13 +4557,13 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
   describe('a restoration never exposes the tasks a deletion job has not moved', () => {
     it('answers 404 trash-entry.not-found to the restoration of an entry of a deleted list while its job still has tasks to move, and restores it once the job finished, leaving the other tasks in the trash', async () => {
-      const list = await createList(camille, produit.space.id, { name: 'Suppression en cours' });
-      const early = await createTask(camille, list.id, { name: 'Tâche déjà supprimée' });
+      const list = await createList(camille, product.space.id, { name: 'Deletion in progress' });
+      const early = await createTask(camille, list.id, { name: 'Task deleted already' });
       const earlyEntry = await trashTask(early.key);
       const pending = [
-        await createTask(camille, list.id, { name: 'Reste à déplacer 1' }),
-        await createTask(camille, list.id, { name: 'Reste à déplacer 2' }),
-        await createTask(camille, list.id, { name: 'Reste à déplacer 3' }),
+        await createTask(camille, list.id, { name: 'Left to move 1' }),
+        await createTask(camille, list.id, { name: 'Left to move 2' }),
+        await createTask(camille, list.id, { name: 'Left to move 3' }),
       ];
       const held = await taskIdOf(pending[1]?.key ?? '');
       const waitsBefore = await lockWaits();
@@ -4618,13 +4631,13 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
   describe('a restored space and list republish who reaches them', () => {
     it('appends space.access-republished.v1 and list.access-changed.v1 with the grants as they stand, between the restored events, and leaves a member removed meanwhile out of every snapshot', async () => {
       const space = await createSpace(camille, {
-        name: 'Atelier de service',
+        name: 'Service workshop',
         prefix: 'ATS',
         icon: 'rocket',
         color: 'violet',
       });
-      const list = await createList(camille, space.space.id, { name: 'Chantiers' });
-      const task = await createTask(camille, list.id, { name: 'Chantier de rénovation' });
+      const list = await createList(camille, space.space.id, { name: 'Projects' });
+      const task = await createTask(camille, list.id, { name: 'Renovation project' });
       await grant(camille, 'spaces', space.space.id, theo.userId, 'comment');
       await grant(camille, 'spaces', space.space.id, lea.userId, 'view');
       await grant(camille, 'lists', list.id, theo.userId, 'view');
@@ -4719,10 +4732,12 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
   describe('the purge resumes oversized entries in bounded batches', () => {
     it('erases 1,200 tasks root first with their events in bounded batches and resumes after a rollback', async () => {
-      const list = await createList(camille, produit.space.id, { name: 'Gros dossier' });
+      const list = await createList(camille, product.space.id, { name: 'Large batch' });
       const root = await createTask(camille, list.id, {
-        name: 'Dossier de reprise',
-        subtasks: Array.from({ length: 25 }, (_, index) => ({ name: `Lot ${String(index + 1)}` })),
+        name: 'Resumed batch',
+        subtasks: Array.from({ length: 25 }, (_, index) => ({
+          name: `Batch ${String(index + 1)}`,
+        })),
       });
       const children = (await subtasksOf(root.key)).keys;
       expect(children).toHaveLength(25);
@@ -4732,7 +4747,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
           children.slice(start, start + 5).map(async (child) => {
             for (let number = 1; number <= 20; number += 1) {
               const leaf = await createSubtask(child, {
-                name: `Tâche ${String(number)} du lot ${child}`,
+                name: `Task ${String(number)} of batch ${child}`,
               });
               parents.set(leaf.key, child);
             }
@@ -4762,8 +4777,8 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         [atelierNordId, big.id],
       );
       const small = await createTask(camille, list.id, {
-        name: 'Petit dossier',
-        subtasks: [{ name: 'Un' }, { name: 'Deux' }],
+        name: 'Small batch',
+        subtasks: [{ name: 'One' }, { name: 'Two' }],
       });
       const smallKeys = [small.key, ...(await subtasksOf(small.key)).keys];
       const smallEntry = await trashTask(small.key);
@@ -4979,7 +4994,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('leaves no pending request on a list whose deletion commits after the request or is under way during it, and answers the same 202', async () => {
       for (const order of ['request first', 'deletion under way'] as const) {
-        const own = await createList(camille, produit.space.id, { name: `Demande, ${order}` });
+        const own = await createList(camille, product.space.id, { name: `Request, ${order}` });
         const { asked, removed } = await meet(
           order,
           listLock(own.id),
@@ -4998,7 +5013,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     it('leaves no pending request on a space whose deletion commits after the request or is under way during it, and answers the same 202', async () => {
       for (const [index, order] of (['request first', 'deletion under way'] as const).entries()) {
         const own = await createSpace(camille, {
-          name: `Espace discret ${String(index + 1)}`,
+          name: `Discreet space ${String(index + 1)}`,
           prefix: index === 0 ? 'DSA' : 'DSB',
           visibility: 'private',
         });
@@ -5019,9 +5034,9 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('leaves no pending request on a task whose trash commits after the request or is under way during it, and answers the same 202', async () => {
-      const list = await createList(camille, produit.space.id, { name: 'Demandes de tâches' });
+      const list = await createList(camille, product.space.id, { name: 'Task requests' });
       for (const order of ['request first', 'deletion under way'] as const) {
-        const task = await createTask(camille, list.id, { name: `Tâche demandée, ${order}` });
+        const task = await createTask(camille, list.id, { name: `Requested task, ${order}` });
         const { asked, removed } = await meet(
           order,
           taskLock(await taskIdOf(task.key)),
@@ -5040,11 +5055,11 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('answers 202 at once without storing anything for a list, a task or a space another transaction is writing, as for an unknown target, and stores the request once the writer is gone', async () => {
       const own = await createSpace(camille, {
-        name: 'Espace en écriture',
+        name: 'Space being written',
         prefix: 'ECR',
         visibility: 'private',
       });
-      const task = await createTask(camille, own.firstList.id, { name: 'Tâche en écriture' });
+      const task = await createTask(camille, own.firstList.id, { name: 'Task being written' });
       const taskId = await taskIdOf(task.key);
       const targets: readonly {
         readonly label: string;
@@ -5135,11 +5150,11 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
   describe('the last erasures of a deleted list serialize on the list', () => {
     it('erases the tombstone when two transactions erase the last two entries of a deleted list at once, in both orders', async () => {
       for (const order of ['first entry first', 'second entry first'] as const) {
-        const own = await createList(camille, produit.space.id, {
-          name: `Dernières entrées, ${order}`,
+        const own = await createList(camille, product.space.id, {
+          name: `Last entries, ${order}`,
         });
-        await createTask(camille, own.id, { name: `Première, ${order}` });
-        await createTask(camille, own.id, { name: `Deuxième, ${order}` });
+        await createTask(camille, own.id, { name: `First, ${order}` });
+        await createTask(camille, own.id, { name: `Second, ${order}` });
         expect((await deleteListRequest(own.id)).status).toBe(204);
         await jobsSettled();
         const entries = (await trashPageOf(camille, { limit: 100 })).items
@@ -5166,10 +5181,10 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
   describe('a restoration and the erasure of its parent entry do not deadlock', () => {
     it('completes both when a child entry is restored while the entry of its parent is erased, in both orders', async () => {
-      const list = await createList(camille, produit.space.id, { name: 'Parents et enfants' });
+      const list = await createList(camille, product.space.id, { name: 'Parents and children' });
       for (const order of ['erasure first', 'restoration first'] as const) {
         const parent = await createTask(camille, list.id, { name: `Parent, ${order}` });
-        const child = await createSubtask(parent.key, { name: `Enfant, ${order}` });
+        const child = await createSubtask(parent.key, { name: `Child, ${order}` });
         const childEntry = await trashTask(child.key);
         const parentEntry = await trashTask(parent.key);
         const childId = await taskIdOf(child.key);
@@ -5214,7 +5229,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         ['list', 'delete', `/internal/v1/lists/${listId}`, undefined],
         ['list', 'put', `/internal/v1/lists/${listId}/grants/${lea.userId}`, { role: 'view' }],
         ['list', 'delete', `/internal/v1/lists/${listId}/grants/${lea.userId}`, undefined],
-        ['space', 'patch', `/internal/v1/spaces/${spaceId}`, { name: 'Autre nom' }],
+        ['space', 'patch', `/internal/v1/spaces/${spaceId}`, { name: 'Other name' }],
         ['space', 'delete', `/internal/v1/spaces/${spaceId}`, undefined],
         ['space', 'put', `/internal/v1/spaces/${spaceId}/grants/${lea.userId}`, { role: 'view' }],
         ['space', 'delete', `/internal/v1/spaces/${spaceId}/grants/${lea.userId}`, undefined],
@@ -5241,10 +5256,10 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       const unknown = await answers(unknownList, unknownSpace, camille);
 
       const held = await whileHeld(
-        [listLock(entretiens.id), spaceLock(recherche.space.id)],
+        [listLock(interviews.id), spaceLock(research.space.id)],
         async () => ({
-          camille: await answers(entretiens.id, recherche.space.id, camille),
-          chloe: await answers(entretiens.id, recherche.space.id, chloe),
+          camille: await answers(interviews.id, research.space.id, camille),
+          chloe: await answers(interviews.id, research.space.id, chloe),
         }),
       );
 
@@ -5263,9 +5278,9 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
   describe('a move out of a list cannot strand a task in a deleted list', () => {
     it('answers 404 task.not-found to a move whose source list was deleted before it took its locks, and keeps the task for the deletion job', async () => {
-      const source = await createList(camille, produit.space.id, { name: 'Liste à quitter' });
-      const target = await createList(camille, produit.space.id, { name: 'Liste d’arrivée' });
-      const task = await createTask(camille, source.id, { name: 'Tâche qui part' });
+      const source = await createList(camille, product.space.id, { name: 'List to leave' });
+      const target = await createList(camille, product.space.id, { name: 'Arrival list' });
+      const task = await createTask(camille, source.id, { name: 'Leaving task' });
       const waitsBefore = await lockWaits();
 
       const move = await whileHeld([taskLock(await taskIdOf(task.key))], async () => {
@@ -5287,12 +5302,10 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('trashes a task left out of the trash before the cursor of the job of a deleted list, by rescanning the list', async () => {
-      const list = await createList(camille, produit.space.id, { name: 'Liste à rescanner' });
+      const list = await createList(camille, product.space.id, { name: 'List to rescan' });
       const tasks: TaskBody[] = [];
       for (let number = 1; number <= 51; number += 1) {
-        tasks.push(
-          await createTask(camille, list.id, { name: `Tâche ${String(number)} à déplacer` }),
-        );
+        tasks.push(await createTask(camille, list.id, { name: `Task ${String(number)} to move` }));
       }
       const first = tasks[0];
       const last = tasks.at(-1);
@@ -5359,10 +5372,10 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
   describe('the requests of a tombstone erased before its job ran are still dropped', () => {
     it('drops the pending request of a list whose last entry was erased before its deletion job started', async () => {
-      const list = await createList(camille, produit.space.id, {
-        name: 'Liste effacée avant son job',
+      const list = await createList(camille, product.space.id, {
+        name: 'List erased before its job',
       });
-      const task = await createTask(camille, list.id, { name: 'Dernière tâche de la liste' });
+      const task = await createTask(camille, list.id, { name: 'Last task of the list' });
       const entry = await trashTask(task.key);
       await jobsSettled();
       const asked = await send('post', '/internal/v1/access-requests', rose, {
@@ -5385,12 +5398,12 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('drops the pending request of a space erased before its deletion job started', async () => {
       const own = await createSpace(camille, {
-        name: 'Espace effacé avant son job',
+        name: 'Space erased before its job',
         prefix: 'EFF',
         visibility: 'private',
       });
       const task = await createTask(camille, own.firstList.id, {
-        name: 'Dernière tâche de l’espace',
+        name: 'Last task of the space',
       });
       const entry = await trashTask(task.key);
       await jobsSettled();
@@ -5454,11 +5467,11 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     }
 
     it('archives each archived member again at the restoration: task.restored.v1 at V then task.archived.v1 at V+1 right after, at the instant of the restoration, by the person who restored it, with the root of its archive', async () => {
-      const list = await createList(camille, produit.space.id, { name: 'Reprise d’archives' });
-      const root = await createTask(camille, list.id, { name: 'Chantier mixte' });
-      const live = await createSubtask(root.key, { name: 'Partie vivante' });
-      const part = await createSubtask(root.key, { name: 'Partie archivée' });
-      const leaf = await createSubtask(part.key, { name: 'Détail archivé' });
+      const list = await createList(camille, product.space.id, { name: 'Archive restoration' });
+      const root = await createTask(camille, list.id, { name: 'Mixed project' });
+      const live = await createSubtask(root.key, { name: 'Live part' });
+      const part = await createSubtask(root.key, { name: 'Archived part' });
+      const leaf = await createSubtask(part.key, { name: 'Archived detail' });
       await archiveTask(part.key, camille);
       const entry = await trashTask(root.key);
       const marker = await lastEventId();
@@ -5506,15 +5519,15 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('detaches an archived root restored while its parent is in the trash, keeps its archive and announces both', async () => {
-      const origin = await createList(camille, produit.space.id, {
-        name: 'Liste d’origine de l’archive',
+      const origin = await createList(camille, product.space.id, {
+        name: 'Origin list of the archive',
       });
-      const home = await createList(camille, produit.space.id, {
-        name: 'Liste d’accueil du parent',
+      const home = await createList(camille, product.space.id, {
+        name: 'Destination list of the parent',
       });
-      const parent = await createTask(camille, origin.id, { name: 'Parent déplacé puis supprimé' });
+      const parent = await createTask(camille, origin.id, { name: 'Parent moved then deleted' });
       const child = await archiveTask(
-        (await createSubtask(parent.key, { name: 'Sous-tâche archivée du parent' })).key,
+        (await createSubtask(parent.key, { name: 'Archived subtask of the parent' })).key,
       );
       await patchTask(parent.key, { listId: home.id });
       expect((await deleteListRequest(origin.id)).status).toBe(204);
@@ -5567,15 +5580,15 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
   describe('a restoration that read its list live cannot restore a list deleted meanwhile', () => {
     it('answers 404 trash-entry.not-found and restores nothing when the list is deleted between its read and its locks while its job still has tasks to move, then restores once the job finished', async () => {
       const space = await createSpace(camille, {
-        name: 'Course de restauration',
+        name: 'Restoration race',
         prefix: 'CRS',
         icon: 'rocket',
         color: 'violet',
       });
-      const list = await createList(camille, space.space.id, { name: 'Liste en course' });
-      const first = await createTask(camille, list.id, { name: 'Entrée à restaurer' });
+      const list = await createList(camille, space.space.id, { name: 'Racing list' });
+      const first = await createTask(camille, list.id, { name: 'Entry to restore' });
       const entry = await trashTask(first.key);
-      const pending = await createTask(camille, list.id, { name: 'Tâche restée vivante' });
+      const pending = await createTask(camille, list.id, { name: 'Task left live' });
       const waitsBefore = await lockWaits();
 
       // The restoration has read its list live and waits for the lock of its space; the deletion
@@ -5611,12 +5624,12 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
         ['removal first', ugo],
         ['move first', vera],
       ] as const) {
-        const low = await createList(camille, produit.space.id, { name: `Liste basse, ${order}` });
-        const high = await createList(camille, produit.space.id, { name: `Liste haute, ${order}` });
+        const low = await createList(camille, product.space.id, { name: `Low list, ${order}` });
+        const high = await createList(camille, product.space.id, { name: `High list, ${order}` });
         expect(low.id < high.id).toBe(true);
         await grant(camille, 'lists', low.id, member.userId, 'view');
         await grant(camille, 'lists', high.id, member.userId, 'view');
-        const task = await createTask(camille, high.id, { name: `Tâche à descendre, ${order}` });
+        const task = await createTask(camille, high.id, { name: `Task to move down, ${order}` });
         const move = (): Promise<request.Response> =>
           send('patch', `/internal/v1/tasks/${task.key}`, camille, { body: { listId: low.id } });
         const cleanup = service().get(RemoveMemberGrants, { strict: false });
@@ -5719,15 +5732,15 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     it('moves a task between two lists of a space while the space is deleted, in both orders, without a deadlock', async () => {
       for (const order of ['deletion first', 'move first'] as const) {
         const own = await createSpace(camille, {
-          name: `Espace en mouvement, ${order}`,
+          name: `Moving space, ${order}`,
           prefix: order === 'deletion first' ? 'MVA' : 'MVB',
           icon: 'rocket',
           color: 'violet',
         });
         const low = own.firstList;
-        const high = await createList(camille, own.space.id, { name: `Liste haute, ${order}` });
+        const high = await createList(camille, own.space.id, { name: `High list, ${order}` });
         expect(low.id < high.id).toBe(true);
-        const task = await createTask(camille, high.id, { name: `Tâche en mouvement, ${order}` });
+        const task = await createTask(camille, high.id, { name: `Moving task, ${order}` });
         const move = (): Promise<request.Response> =>
           send('patch', `/internal/v1/tasks/${task.key}`, camille, { body: { listId: low.id } });
         const remove = (): Promise<request.Response> => deleteSpaceRequest(own.space.id);
@@ -5762,18 +5775,18 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
   describe('two purge batches lock the deleted lists they erase in one order', () => {
     it('erases entries of the lists of two deleted spaces in crossed orders from two batches at once, without a deadlock', async () => {
       const spaces = [
-        await createSpace(camille, { name: 'Espace croisé A', prefix: 'XAA', color: 'violet' }),
-        await createSpace(camille, { name: 'Espace croisé B', prefix: 'XBB', color: 'orange' }),
+        await createSpace(camille, { name: 'Crossed space A', prefix: 'XAA', color: 'violet' }),
+        await createSpace(camille, { name: 'Crossed space B', prefix: 'XBB', color: 'orange' }),
       ];
       const lists = [
-        await createList(camille, spaces[0]?.space.id ?? '', { name: 'Liste croisée A' }),
-        await createList(camille, spaces[1]?.space.id ?? '', { name: 'Liste croisée B' }),
+        await createList(camille, spaces[0]?.space.id ?? '', { name: 'Crossed list A' }),
+        await createList(camille, spaces[1]?.space.id ?? '', { name: 'Crossed list B' }),
       ];
       const tasks = {
-        a1: await createTask(camille, lists[0]?.id ?? '', { name: 'Croisée A1' }),
-        a2: await createTask(camille, lists[0]?.id ?? '', { name: 'Croisée A2' }),
-        b1: await createTask(camille, lists[1]?.id ?? '', { name: 'Croisée B1' }),
-        b2: await createTask(camille, lists[1]?.id ?? '', { name: 'Croisée B2' }),
+        a1: await createTask(camille, lists[0]?.id ?? '', { name: 'Crossed A1' }),
+        a2: await createTask(camille, lists[0]?.id ?? '', { name: 'Crossed A2' }),
+        b1: await createTask(camille, lists[1]?.id ?? '', { name: 'Crossed B1' }),
+        b2: await createTask(camille, lists[1]?.id ?? '', { name: 'Crossed B2' }),
       };
       for (const space of spaces) {
         expect((await deleteSpaceRequest(space.space.id)).status).toBe(204);
@@ -5845,13 +5858,13 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
   describe('the requests of the lists of a deleted space are dropped by its job', () => {
     it('drops the pending request of a list whose last entry was erased before the job of its space ran', async () => {
       const own = await createSpace(camille, {
-        name: 'Espace aux demandes',
+        name: 'Space with requests',
         prefix: 'DCN',
         icon: 'rocket',
         color: 'violet',
       });
-      const list = await createList(camille, own.space.id, { name: 'Liste demandée' });
-      const task = await createTask(camille, list.id, { name: 'Tâche de la liste demandée' });
+      const list = await createList(camille, own.space.id, { name: 'Requested list' });
+      const task = await createTask(camille, list.id, { name: 'Task of the requested list' });
       const entry = await trashTask(task.key);
       await jobsSettled();
       const asked = await send('post', '/internal/v1/access-requests', nadia, {
@@ -5992,13 +6005,13 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('refuses the deletion of a list with 404 list.not-found when its space was made private, or the space grant of the actor revoked, while the deletion waited, though the list itself did not change, and deletes nothing', async () => {
       const open = await createSpace(camille, {
-        name: 'Espace bientôt privé',
+        name: 'Space soon private',
         prefix: 'RVA',
         icon: 'rocket',
         color: 'violet',
       });
       const shared = await createSpace(camille, {
-        name: 'Espace partagé à Léa',
+        name: 'Space shared with Léa',
         prefix: 'RVB',
         visibility: 'private',
       });
@@ -6044,13 +6057,13 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('refuses the deletion of a list with 404 list.not-found when the list grant of a guest was revoked while the deletion waited, and with 403 access.role-insufficient when it was lowered to view', async () => {
       const own = await createSpace(camille, {
-        name: 'Espace des invitées',
+        name: 'Space of the guests',
         prefix: 'RVC',
         icon: 'rocket',
         color: 'violet',
       });
-      const revoked = await createList(camille, own.space.id, { name: 'Liste retirée à Nadia' });
-      const lowered = await createList(camille, own.space.id, { name: 'Liste réduite pour Rose' });
+      const revoked = await createList(camille, own.space.id, { name: 'List revoked from Nadia' });
+      const lowered = await createList(camille, own.space.id, { name: 'List lowered for Rose' });
       await grant(camille, 'lists', revoked.id, nadia.userId, 'edit');
       await grant(camille, 'lists', lowered.id, rose.userId, 'edit');
 
@@ -6073,8 +6086,8 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('refuses trash when a list grant is revoked or lowered while the task lock waits', async () => {
-      const revoked = await createList(camille, produit.space.id, { name: 'Trash grant revoked' });
-      const lowered = await createList(camille, produit.space.id, { name: 'Trash grant lowered' });
+      const revoked = await createList(camille, product.space.id, { name: 'Trash grant revoked' });
+      const lowered = await createList(camille, product.space.id, { name: 'Trash grant lowered' });
       await grant(camille, 'lists', revoked.id, nadia.userId, 'edit');
       await grant(camille, 'lists', lowered.id, rose.userId, 'edit');
       const first = await createTask(camille, revoked.id, { name: 'Revoked task' });
@@ -6099,10 +6112,10 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('refuses archive, unarchive and move when the list grant is revoked while the task lock waits', async () => {
-      const destination = await createList(camille, produit.space.id, { name: 'Move destination' });
+      const destination = await createList(camille, product.space.id, { name: 'Move destination' });
       await grant(camille, 'lists', destination.id, nadia.userId, 'edit');
       for (const action of ['archive', 'unarchive', 'move'] as const) {
-        const list = await createList(camille, produit.space.id, { name: `Revoked ${action}` });
+        const list = await createList(camille, product.space.id, { name: `Revoked ${action}` });
         await grant(camille, 'lists', list.id, nadia.userId, 'edit');
         const task = await createTask(camille, list.id, { name: `Waiting for ${action}` });
         if (action === 'unarchive') await archiveTask(task.key);
@@ -6125,19 +6138,19 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       }
     });
 
-    it('refuses "Supprimer définitivement" with 404 trash-entry.not-found when the space of the entry was made private, or the list grant of a guest revoked, while the erasure waited for the entry, and erases nothing', async () => {
+    it('refuses "Delete permanently" with 404 trash-entry.not-found when the space of the entry was made private, or the list grant of a guest revoked, while the erasure waited for the entry, and erases nothing', async () => {
       const open = await createSpace(camille, {
-        name: 'Corbeille bientôt privée',
+        name: 'Trash soon private',
         prefix: 'RVD',
         icon: 'rocket',
         color: 'violet',
       });
-      const guestList = await createList(camille, produit.space.id, {
-        name: 'Corbeille de Nadia',
+      const guestList = await createList(camille, product.space.id, {
+        name: 'Trash of Nadia',
       });
       await grant(camille, 'lists', guestList.id, nadia.userId, 'edit');
-      const ofSpace = await createTask(camille, open.firstList.id, { name: 'Entrée de l’espace' });
-      const ofGrant = await createTask(camille, guestList.id, { name: 'Entrée de l’invitée' });
+      const ofSpace = await createTask(camille, open.firstList.id, { name: 'Entry of the space' });
+      const ofGrant = await createTask(camille, guestList.id, { name: 'Entry of the guest' });
       const spaceEntry = await trashTask(ofSpace.key);
       const grantEntry = await trashTask(ofGrant.key);
       const cases: readonly {
@@ -6192,22 +6205,20 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       await purgeEntry(grantEntry.id);
     });
 
-    it('hands nothing of a list whose grant was revoked while "Vider la corbeille" waited for its entries, and still hands over the entries of a list the guest keeps', async () => {
-      const revoked = await createList(camille, produit.space.id, { name: 'Vidage retiré' });
-      const kept = await createList(camille, produit.space.id, { name: 'Vidage gardé' });
+    it('hands nothing of a list whose grant was revoked while "Empty trash" waited for its entries, and still hands over the entries of a list the guest keeps', async () => {
+      const revoked = await createList(camille, product.space.id, { name: 'Emptying revoked' });
+      const kept = await createList(camille, product.space.id, { name: 'Emptying kept' });
       await grant(camille, 'lists', revoked.id, nadia.userId, 'edit');
       await grant(camille, 'lists', kept.id, nadia.userId, 'edit');
       const revokedTasks = [
-        await createTask(camille, revoked.id, { name: 'Retirée 1' }),
-        await createTask(camille, revoked.id, { name: 'Retirée 2' }),
+        await createTask(camille, revoked.id, { name: 'Revoked 1' }),
+        await createTask(camille, revoked.id, { name: 'Revoked 2' }),
       ];
       const revokedEntries = [
         await trashTask(revokedTasks[0]?.key ?? ''),
         await trashTask(revokedTasks[1]?.key ?? ''),
       ];
-      const keptEntry = await trashTask(
-        (await createTask(camille, kept.id, { name: 'Gardée' })).key,
-      );
+      const keptEntry = await trashTask((await createTask(camille, kept.id, { name: 'Kept' })).key);
       const before = await trashPageOf(nadia, { limit: 100 });
       const listed = before.items.map((item) => item.id);
       expect(listed).toEqual(
@@ -6258,14 +6269,14 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
       ] as const;
       for (const [index, [target, order]] of races.entries()) {
         const own = await createSpace(camille, {
-          name: `Dernière entrée ${String(index + 1)}`,
+          name: `Last entry ${String(index + 1)}`,
           prefix: `DE${['A', 'B', 'C', 'D'][index] ?? 'Z'}`,
           icon: 'rocket',
           color: 'violet',
         });
         const list = own.firstList;
         const task = await createTask(camille, list.id, {
-          name: `Dernière tâche, ${target}, ${order}`,
+          name: `Last task, ${target}, ${order}`,
         });
         const entry = await trashTask(task.key);
         const erase = (): Promise<request.Response> => purgeRequest(entry.id);
@@ -6294,13 +6305,13 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('makes the deletion of a list wait for an erasure of its last entry that has not committed yet, and erases the tombstone once both committed', async () => {
       const own = await createSpace(camille, {
-        name: 'Effacement ouvert',
+        name: 'Open erasure',
         prefix: 'EFO',
         icon: 'rocket',
         color: 'violet',
       });
-      const list = await createList(camille, own.space.id, { name: 'Liste à la dernière entrée' });
-      const task = await createTask(camille, list.id, { name: 'Dernière entrée ouverte' });
+      const list = await createList(camille, own.space.id, { name: 'List of the last entry' });
+      const task = await createTask(camille, list.id, { name: 'Last open entry' });
       const entry = await trashTask(task.key);
       const purge = service().get(PurgeTrashEntry, { strict: false });
       let commit: () => void = () => undefined;
@@ -6356,7 +6367,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
           { timeout: 60_000, interval: 250 },
         );
         const own = await createSpace(camille, {
-          name: `Espace vide, ${order}`,
+          name: `Empty space, ${order}`,
           prefix: index === 0 ? 'EVA' : 'EVB',
           icon: 'rocket',
           color: 'violet',
@@ -6433,7 +6444,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
   describe('a deletion of a task and the job of its deleted list lock its tree in one order', () => {
     it('retries when the task is restored between the tree query and fallback lookup', async () => {
-      const list = await createList(camille, produit.space.id, { name: 'Retry restored task' });
+      const list = await createList(camille, product.space.id, { name: 'Retry restored task' });
       const task = await createTask(camille, list.id, { name: 'Restored between reads' });
       let entered: () => void = () => undefined;
       let queryEmpty: () => void = () => undefined;
@@ -6501,7 +6512,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('serializes trash and archive of an older child under a newer parent in both orders', async () => {
       for (const order of ['trash first', 'archive first'] as const) {
-        const list = await createList(camille, produit.space.id, { name: `Archive race ${order}` });
+        const list = await createList(camille, product.space.id, { name: `Archive race ${order}` });
         const child = await createTask(camille, list.id, { name: 'Older child' });
         const parent = await createTask(camille, list.id, { name: 'Newer parent' });
         await patchTask(child.key, { parentKey: parent.key });
@@ -6530,9 +6541,9 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('serializes trash and move of an older child under a newer parent in both orders', async () => {
-      const target = await createList(camille, produit.space.id, { name: 'Move race destination' });
+      const target = await createList(camille, product.space.id, { name: 'Move race destination' });
       for (const order of ['trash first', 'move first'] as const) {
-        const list = await createList(camille, produit.space.id, { name: `Move race ${order}` });
+        const list = await createList(camille, product.space.id, { name: `Move race ${order}` });
         const child = await createTask(camille, list.id, { name: 'Older child' });
         const parent = await createTask(camille, list.id, { name: 'Newer parent' });
         await patchTask(child.key, { parentKey: parent.key });
@@ -6568,7 +6579,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('serializes trash and unarchive of an older child under a newer parent in both orders', async () => {
       for (const order of ['trash first', 'unarchive first'] as const) {
-        const list = await createList(camille, produit.space.id, {
+        const list = await createList(camille, product.space.id, {
           name: `Unarchive race ${order}`,
         });
         const child = await createTask(camille, list.id, { name: 'Older child' });
@@ -6601,8 +6612,8 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     });
 
     it('unarchives a child while its trashed parent waits for erasure, detaching without waiting for the parent lock', async () => {
-      const source = await createList(camille, produit.space.id, { name: 'Archived child list' });
-      const target = await createList(camille, produit.space.id, { name: 'Parent trash list' });
+      const source = await createList(camille, product.space.id, { name: 'Archived child list' });
+      const target = await createList(camille, product.space.id, { name: 'Parent trash list' });
       const child = await createTask(camille, source.id, { name: 'Older archived child' });
       const parent = await createTask(camille, source.id, { name: 'Newer parent to erase' });
       await patchTask(child.key, { parentKey: parent.key });
@@ -6641,15 +6652,15 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
 
     it('trashes a parent created after its subtask while the task deletion and list job contend without a deadlock', async () => {
       for (const order of ['task deletion first', 'job first'] as const) {
-        const list = await createList(camille, produit.space.id, {
-          name: `Arbre inversé, ${order}`,
+        const list = await createList(camille, product.space.id, {
+          name: `Inverted tree, ${order}`,
         });
         // The subtask is created first, so its id is the smaller one of the tree.
         const child = await createTask(camille, list.id, {
-          name: `Sous-tâche plus ancienne, ${order}`,
+          name: `Older subtask, ${order}`,
         });
         const parent = await createTask(camille, list.id, {
-          name: `Parent plus récent, ${order}`,
+          name: `Newer parent, ${order}`,
         });
         await patchTask(child.key, { parentKey: parent.key });
         const [childId, parentId] = [await taskIdOf(child.key), await taskIdOf(parent.key)];
@@ -6714,7 +6725,7 @@ describe('the trash of tasks, lists and spaces', { timeout: 180_000 }, () => {
     }
 
     it('refuses 1001 tasks atomically, then trashes exactly 1000 in a single entry with every event', async () => {
-      const list = await createList(camille, produit.space.id, { name: 'Long-running project' });
+      const list = await createList(camille, product.space.id, { name: 'Long-running project' });
       const root = await createTask(camille, list.id, { name: 'Project archive' });
       const rootId = await taskIdOf(root.key);
       await addArchivedChildren(rootId, 1000);

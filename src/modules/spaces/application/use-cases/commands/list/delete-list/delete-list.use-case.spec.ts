@@ -57,14 +57,14 @@ function deleteSprint(overrides: Partial<DeleteListInput> = {}): DeleteListInput
   };
 }
 
-/** Atelier Nord: Backlog and Sprint 14 (version 3) in "Produit", "Maquettes" in the private "Design". */
+/** Atelier Nord: Backlog and Sprint 14 (version 3) in "Product", "Mockups" in the private "Design". */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState()],
     lists: [
       backlogState(),
       sprintState({ version: 3 }),
-      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' }),
+      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' }),
     ],
   });
 }

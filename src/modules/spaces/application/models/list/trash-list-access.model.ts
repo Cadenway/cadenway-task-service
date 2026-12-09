@@ -48,7 +48,7 @@ export interface TrashListAccess {
    * Property organizationAccess
    *
    * @description
-   * The switch "Accès de l’organisation" of the list.
+   * The switch "Organization access" of the list.
    *
    * @type {boolean}
    * @readonly

@@ -47,7 +47,7 @@ const LOOK_COLOR_VALUES: string = LOOK_COLORS.map((color: string): string => `'$
  * PostgreSQL; `created_at` keeps millisecond precision so that the position of a page round-trips
  * exactly through a JavaScript `Date`. The checks keep a sprint whole: both dates or neither, the
  * end on or after the start, and a goal only on a sprint. `organization_access` is the switch
- * "Accès de l’organisation" of the list (P3b-1). `archived_at` and `archived_by_*` mark an
+ * "Organization access" of the list (P3b-1). `archived_at` and `archived_by_*` mark an
  * archived list ("Archives", P3b-1), all three set or all three null; `restored_at` is when the
  * list last came back from the archives, which puts it at the end of its space: the order of the
  * sidebar is `(coalesce(restored_at, created_at), id)`. `deleted_at` and `deleted_by_*` mark a
@@ -71,7 +71,7 @@ export const taskLists = pgTable(
     sprintStartDate: date('sprint_start_date', { mode: 'string' }),
     sprintEndDate: date('sprint_end_date', { mode: 'string' }),
     sprintGoal: text('sprint_goal'),
-    // The switch "Accès de l’organisation" (P3b-1): on by default, as for every list created
+    // The switch "Organization access" (P3b-1): on by default, as for every list created
     // before it existed, so the expand-only migration keeps the P3a rule for them.
     organizationAccess: boolean('organization_access').notNull().default(true),
     // The archive of the list (P3b-1): nullable, so the expand-only migration leaves every list of
