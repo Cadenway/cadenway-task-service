@@ -385,7 +385,7 @@ describe('HandOverPrivateSpaces: the new owner keeps no grant on the spaces hand
   it('removes the grants Camille Martin held on Design and its list, with their access events', async () => {
     const spaces = new InMemorySpaces({
       spaces: [designState()],
-      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes', version: 2 })],
+      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups', version: 2 })],
       grants: [
         spaceGrantOf(DESIGN, CAMILLE, 'view'),
         spaceGrantOf(DESIGN, INES, 'edit'),
@@ -455,7 +455,7 @@ describe('HandOverPrivateSpaces: the clean-up treats a deleted space and its del
         backlogState({
           id: MAQUETTES,
           spaceId: DESIGN,
-          name: 'Maquettes',
+          name: 'Mockups',
           version: 2,
           ...tombstone,
         }),

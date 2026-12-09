@@ -5,6 +5,7 @@ import {
   HUGO,
   InMemorySpaces,
   atelierNordMembers,
+  fakeListTexts,
   spaceState,
 } from '../../../spaces.fixture.js';
 import { CreateList } from '../../list/create-list/create-list.use-case.js';
@@ -23,7 +24,7 @@ describe('ProvisionOnboardingSpace', () => {
   it('creates the first preset list at version one and emits ordinary events in order', async () => {
     const spaces = new InMemorySpaces({ spaces: [spaceState()] });
     const members = atelierNordMembers();
-    const result = await new CreateSpace(spaces, members).executeForOnboarding(
+    const result = await new CreateSpace(spaces, members, fakeListTexts).executeForOnboarding(
       {
         organizationId: ATELIER_NORD,
         actorUserId: HUGO,
@@ -45,8 +46,8 @@ describe('ProvisionOnboardingSpace', () => {
   });
 
   it.each([
-    ['fr', 'Première liste'],
-    ['FR-ca', 'Première liste'],
+    ['fr', '[fr] First list'],
+    ['FR-ca', '[fr] First list'],
     ['en', 'First list'],
     [undefined, 'First list'],
   ])(
@@ -56,7 +57,7 @@ describe('ProvisionOnboardingSpace', () => {
       const members = atelierNordMembers();
       const provision = new ProvisionOnboardingSpace(
         outerTransaction(),
-        new CreateSpace(spaces, members),
+        new CreateSpace(spaces, members, fakeListTexts),
         new CreateList(spaces, members),
       );
 
@@ -81,7 +82,7 @@ describe('ProvisionOnboardingSpace', () => {
     const members = atelierNordMembers();
     const provision = new ProvisionOnboardingSpace(
       outerTransaction(),
-      new CreateSpace(spaces, members),
+      new CreateSpace(spaces, members, fakeListTexts),
       new CreateList(spaces, members),
     );
 
@@ -108,7 +109,7 @@ describe('ProvisionOnboardingSpace', () => {
     const members = atelierNordMembers();
     const provision = new ProvisionOnboardingSpace(
       spaces,
-      new CreateSpace(spaces, members),
+      new CreateSpace(spaces, members, fakeListTexts),
       new CreateList(spaces, members),
     );
     const error: unknown = await provision

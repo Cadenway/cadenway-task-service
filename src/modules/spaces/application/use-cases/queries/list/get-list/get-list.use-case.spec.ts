@@ -42,14 +42,14 @@ function getSprint(overrides: Partial<GetListInput> = {}): GetListInput {
   return { organizationId: ATELIER_NORD, actorUserId: LEA, listId: SPRINT_14, ...overrides };
 }
 
-/** Atelier Nord: Backlog and Sprint 14 in "Produit", "Maquettes" in the private "Design". */
+/** Atelier Nord: Backlog and Sprint 14 in "Product", "Mockups" in the private "Design". */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState()],
     lists: [
       backlogState(),
       sprintState(),
-      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' }),
+      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' }),
     ],
   });
 }
@@ -216,7 +216,7 @@ describe('GetList: the effective role of the caller on the list', () => {
   it('answers the highest of the grant of the space and the grant of the list', async () => {
     const spaces = new InMemorySpaces({
       spaces: [designState()],
-      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' })],
+      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' })],
       grants: [spaceGrantOf(DESIGN, LEA, 'view'), listGrantOf(DESIGN, MAQUETTES, LEA, 'comment')],
     });
 

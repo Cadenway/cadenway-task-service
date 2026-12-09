@@ -31,10 +31,10 @@ describe('FindFavoriteSpaces', () => {
     } as const;
     const useCase = new FindFavoriteSpaces(spaces);
 
-    await expect(useCase.execute(input)).resolves.toEqual([{ id: PRODUIT, name: 'Produit' }]);
+    await expect(useCase.execute(input)).resolves.toEqual([{ id: PRODUIT, name: 'Product' }]);
     expect(spaces.journal).toEqual([]);
     await expect(useCase.execute({ ...input, lock: true })).resolves.toEqual([
-      { id: PRODUIT, name: 'Produit' },
+      { id: PRODUIT, name: 'Product' },
     ]);
     await expect(
       useCase.execute({ ...input, organizationId: OTHER_ORGANIZATION }),

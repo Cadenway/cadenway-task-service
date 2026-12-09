@@ -1,9 +1,9 @@
-import type { PriorityKey } from '../../../../../domain/value-objects/task/priority-key.value-object.js';
-import type { StatusKey } from '../../../../../domain/value-objects/task/status-key.value-object.js';
+import type { ListExportLabels } from '../../../../../domain/value-objects/reporting/list-export-labels.value-object.js';
 import type { ExportListTasksSink } from '../../../../models/reporting/export-list-tasks-sink.model.js';
 import { MAX_LIST_EXPORT_ROWS } from '../../../../models/reporting/reporting-export-rows.model.js';
 import { ReportingRefusal } from '../../../../models/reporting/reporting-refusal.model.js';
 import { TaskRefusal } from '../../../../models/task/task-refusal.model.js';
+import type { TaskTexts } from '../../../../ports/outbound/localization/task/task-texts.port.js';
 import type { MemberDirectory } from '../../../../ports/outbound/members/membership/member-directory.port.js';
 import type { SpaceDirectory } from '../../../../ports/outbound/spaces/space/space-directory.port.js';
 import type { ReportingUnitOfWork } from '../../../../ports/outbound/transactions/reporting/reporting-unit-of-work.port.js';
@@ -11,25 +11,6 @@ import { ViewerResolver } from '../../../../services/member/viewer-resolver.serv
 import { TaskFilterBuilder } from '../../../../services/query/task-filter-builder.service.js';
 import type { ExportListTasksInput } from './export-list-tasks.input.js';
 import type { ExportListTasksOutput } from './export-list-tasks.output.js';
-
-const statusLabels: Readonly<Record<StatusKey, string>> = {
-  triage: 'À trier',
-  backlog: 'À planifier',
-  todo: 'À faire',
-  progress: 'En cours',
-  review: 'En revue',
-  testing: 'En validation',
-  waiting: 'En attente',
-  blocked: 'Bloqué',
-  done: 'Terminé',
-  cancelled: 'Annulé',
-};
-const priorityLabels: Readonly<Record<PriorityKey, string>> = {
-  urgente: 'Urgente',
-  haute: 'Haute',
-  moyenne: 'Moyenne',
-  basse: 'Basse',
-};
 
 /** Quotes a spreadsheet cell and prevents leading formulas from being evaluated. */
 function cell(value: string | number): string {
@@ -48,11 +29,12 @@ export class ExportListTasks {
   // #endregion
 
   // #region Constructor
-  /** Binds the report dependencies. */
+  /** Binds the report dependencies and the texts of the export in the request language. */
   public constructor(
     private readonly work: ReportingUnitOfWork,
     members: MemberDirectory,
     private readonly spaces: SpaceDirectory,
+    private readonly texts: TaskTexts,
   ) {
     this.viewers = new ViewerResolver(members);
   }
@@ -88,16 +70,8 @@ export class ExportListTasks {
         if (data.rowCount > MAX_LIST_EXPORT_ROWS)
           throw new ReportingRefusal('export-row-limit-reached');
         input.signal?.throwIfAborted();
-        const headers = [
-          'Identifiant',
-          'Nom',
-          'Statut',
-          'Priorité',
-          'Assignés',
-          'Échéance',
-          'Étiquettes',
-          ...data.fields.map((field) => field.name),
-        ];
+        const labels: ListExportLabels = this.texts.listExportLabels(input.language);
+        const headers = [...labels.headers, ...data.fields.map((field) => field.name)];
         const deliverRows = await sink.start({
           filename: `list-${input.listId}.csv`,
           header: headers.map(cell).join(';'),
@@ -116,8 +90,8 @@ export class ExportListTasks {
               beforeAssignees: [
                 row.taskKey,
                 row.name,
-                statusLabels[row.status],
-                priorityLabels[row.priority],
+                labels.statuses[row.status],
+                labels.priorities[row.priority],
               ].map(cell),
               assigneeIds: row.assignees,
               afterAssignees: [

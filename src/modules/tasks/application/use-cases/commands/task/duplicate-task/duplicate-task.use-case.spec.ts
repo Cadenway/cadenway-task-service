@@ -17,6 +17,7 @@ import {
   NOW,
   SPRINT_14,
   atelierNordMembers,
+  fakeTaskTexts,
   queryTask,
   subtaskState,
   taskState,
@@ -43,7 +44,12 @@ function fixture(
       }),
     runReadOnly: tasks.runReadOnly.bind(tasks),
   };
-  const useCase = new DuplicateTask(transaction, atelierNordMembers([INES], trace), spaces);
+  const useCase = new DuplicateTask(
+    transaction,
+    atelierNordMembers([INES], trace),
+    spaces,
+    fakeTaskTexts,
+  );
   return {
     tasks,
     spaces,
@@ -93,7 +99,7 @@ describe('DuplicateTask', () => {
       checklist: source.checklist.map(({ text, done }) => ({ text, done })),
     });
     expect(result.key).not.toBe(input.taskKey);
-    expect(result.name.endsWith(' (copie)')).toBe(true);
+    expect(result.name.endsWith(' (copy)')).toBe(true);
     expect(Array.from(result.name)).toHaveLength(MAX_NAME_LENGTH);
     expect(result.checklist.map(({ id }) => id)).not.toEqual(source.checklist.map(({ id }) => id));
     expect(tasks.stored(source.id)).toEqual(source);
@@ -106,6 +112,19 @@ describe('DuplicateTask', () => {
         ['tasks.lockByIds', 'spaces.lockTrashLists', 'spaces.allocateKeys'].includes(step),
       ),
     ).toEqual(['tasks.lockByIds', 'spaces.lockTrashLists', 'spaces.allocateKeys']);
+  });
+
+  it.each([
+    [undefined, ' (copy)'],
+    ['en-GB', ' (copy)'],
+    ['FR-ca', ' [fr]'],
+  ])('suffixes the copy in the request language %s', async (language, suffix) => {
+    const source: TaskState = taskState({ name: 'Connection' });
+    const { useCase, input } = fixture(source);
+
+    const result = await useCase.execute({ ...input, language });
+
+    expect(result.name).toBe(`Connection${suffix}`);
   });
 
   it('refuses a full live parent and leaves the outbox empty', async () => {

@@ -373,7 +373,7 @@ export class OutboxSpaceEvents implements SpaceEvents {
    * Method listAccessChanged
    *
    * @description
-   * Appends `list.access-changed.v1`: every grant and the switch "Accès de l’organisation" of the
+   * Appends `list.access-changed.v1`: every grant and the switch "Organization access" of the
    * list after the change, what changed, the people whose grant changed (none when only the switch
    * did), and the version of the list.
    *
@@ -496,7 +496,7 @@ export class OutboxSpaceEvents implements SpaceEvents {
    *
    * @description
    * Appends `list.restored.v1`, the whole list after it came back from the trash, its switch
-   * "Accès de l’organisation" included.
+   * "Organization access" included.
    *
    * @param {TaskList} list - The list at its version after the restoration.
    * @param {EventActor} actor - Who restored the task that brought it back.

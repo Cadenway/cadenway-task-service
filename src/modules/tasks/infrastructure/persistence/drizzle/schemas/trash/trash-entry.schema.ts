@@ -36,7 +36,7 @@ function toSqlList(values: readonly string[]): string {
  * CAD-482"), and null for a top-level task. `task_count` is the root and its subtasks in the entry.
  * `trashed_at` keeps millisecond precision so that the position of a page round-trips exactly
  * through a JavaScript `Date`; `trashed_by_*` is who deleted the task. `purge_requested_at` and
- * `purge_requested_by_*` are set by "Vider la corbeille": the entry then left the trash and waits
+ * `purge_requested_by_*` are set by "Empty trash": the entry then left the trash and waits
  * for the purge job, which erases it with that actor; all three set or all three null. For a
  * partial purge, `purge_root_key`, `purge_root_name` and `purge_root_status` retain the original
  * root once its task row is erased; they stay null for entries not yet purged. `id` comes from
@@ -54,7 +54,7 @@ function toSqlList(values: readonly string[]): string {
  *   lists of the caller as a filter), its total, and the daily purge scan (the entries 30 days old,
  *   from the start);
  * - `trash_entries_purge_requested_index` on `(organization_id, purge_requested_at, id)` for the
- *   entries "Vider la corbeille" handed to the purge job.
+ *   entries "Empty trash" handed to the purge job.
  */
 export const trashEntries = pgTable(
   'trash_entries',
@@ -70,7 +70,7 @@ export const trashEntries = pgTable(
     trashedAt: timestamp('trashed_at', { withTimezone: true, precision: 3 }).notNull(),
     trashedByType: text('trashed_by_type').notNull(),
     trashedById: text('trashed_by_id').notNull(),
-    // The hand-over to the purge job by "Vider la corbeille": null while the entry is in the trash.
+    // The hand-over to the purge job by "Empty trash": null while the entry is in the trash.
     purgeRequestedAt: timestamp('purge_requested_at', { withTimezone: true, precision: 3 }),
     purgeRequestedByType: text('purge_requested_by_type'),
     purgeRequestedById: text('purge_requested_by_id'),

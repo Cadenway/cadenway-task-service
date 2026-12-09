@@ -97,7 +97,7 @@ describe('ListTrashEntries: the trash of the actor, the most recently deleted fi
       items: [
         {
           id: BUGS_ENTRY,
-          task: { key: 'CAD-490', name: 'Page des quotas d’organisation', status: 'todo' },
+          task: { key: 'CAD-490', name: 'Organization quotas page', status: 'todo' },
           parentKey: 'CAD-482',
           subtaskCount: 0,
           list: { id: BUGS, spaceId: PRODUIT, name: 'Bugs', state: 'active' },

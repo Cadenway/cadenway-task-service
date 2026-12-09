@@ -5,7 +5,7 @@ import type { TaskListState } from '../../../domain/value-objects/list/task-list
  * Interface ListView
  *
  * @description
- * A list as the routes return it: its state, its switch "Accès de l’organisation" included, and
+ * A list as the routes return it: its state, its switch "Organization access" included, and
  * the effective role of the caller on it (`callerRole` of `TaskList`, decision 2 of P3b-1).
  */
 export interface ListView {

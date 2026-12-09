@@ -60,7 +60,7 @@ export interface TaskListPatch {
    * Property organizationAccess
    *
    * @description
-   * Turns the switch "Accès de l’organisation" on or off; absent, it stays as it is.
+   * Turns the switch "Organization access" on or off; absent, it stays as it is.
    *
    * @type {boolean | undefined}
    * @readonly

@@ -23,7 +23,7 @@ const OWNER: Pick<SpaceView, 'callerRole' | 'callerCanManage'> = {
 describe('SpaceViewBuilder: the next key of a space is its prefix and the next number', () => {
   const views = new SpaceViewBuilder();
 
-  it('names CAD-482 as the next key of Produit after CAD-481, with the access of the caller', async () => {
+  it('names CAD-482 as the next key of Product after CAD-481, with the access of the caller', async () => {
     const spaces = new InMemorySpaces({ spaces: [spaceState()], lastNumbers: { CAD: 481 } });
 
     const view = await spaces.run((store: SpacesStore) =>

@@ -34,7 +34,7 @@ const MAQUETTES = '019a7100-0000-7000-8000-000000000003';
 const ARCHIVE = '019a7100-0000-7000-8000-000000000009';
 
 /**
- * Builds the lookup of the lists of "Produit" by Léa Petit, a member.
+ * Builds the lookup of the lists of "Product" by Léa Petit, a member.
  *
  * @param overrides - Fields to replace.
  * @returns The input.
@@ -49,7 +49,7 @@ function find(overrides: Partial<FindVisibleSpaceListsInput> = {}): FindVisibleS
   };
 }
 
-/** Atelier Nord: three lists in "Produit", "Maquettes" in the private "Design". */
+/** Atelier Nord: three lists in "Product", "Mockups" in the private "Design". */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState()],
@@ -61,7 +61,7 @@ function atelierNord(): InMemorySpaces {
         name: 'Archive',
         createdAt: new Date('2026-10-20T09:00:00Z'),
       }),
-      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' }),
+      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' }),
     ],
   });
 }
@@ -334,7 +334,7 @@ describe('FindVisibleSpaceLists: only the lists the viewer has a role on, each w
   it('gives each list of a private space shared with the viewer the role of the grant of the space', async () => {
     const spaces = new InMemorySpaces({
       spaces: [designState()],
-      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' })],
+      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' })],
       grants: [spaceGrantOf(DESIGN, LEA, 'view')],
     });
 

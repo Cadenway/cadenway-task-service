@@ -27,7 +27,7 @@ import type { CreateListInput } from './create-list.input.js';
 import { CreateList } from './create-list.use-case.js';
 
 /**
- * Builds the creation of the list "Backlog" in "Produit" by Léa Petit.
+ * Builds the creation of the list "Backlog" in "Product" by Léa Petit.
  *
  * @param overrides - Fields to replace.
  * @returns The input.
@@ -47,7 +47,7 @@ function createBacklog(overrides: Partial<CreateListInput> = {}): CreateListInpu
 }
 
 /**
- * Builds the creation of Sprint 14 in "Produit" by Léa Petit.
+ * Builds the creation of Sprint 14 in "Product" by Léa Petit.
  *
  * @param overrides - Fields to replace.
  * @returns The input.
@@ -61,7 +61,7 @@ function createSprint(overrides: Partial<CreateListInput> = {}): CreateListInput
   });
 }
 
-/** Atelier Nord with "Produit" and the private "Design" (Hugo Dubois). */
+/** Atelier Nord with "Product" and the private "Design" (Hugo Dubois). */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({ spaces: [spaceState(), designState()] });
 }
@@ -255,7 +255,7 @@ describe('CreateList: a list is created in a space the caller has edit on', () =
   function designSharedWithLea(role: 'edit' | 'comment' | 'view'): InMemorySpaces {
     return new InMemorySpaces({
       spaces: [designState()],
-      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' })],
+      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' })],
       grants: [spaceGrantOf(DESIGN, LEA, role), listGrantOf(DESIGN, MAQUETTES, NADIA, 'edit')],
     });
   }
@@ -270,7 +270,7 @@ describe('CreateList: a list is created in a space the caller has edit on', () =
     expect(spaces.viewerGrantsCalls).toEqual([]);
   });
 
-  it('stores the switch "Accès de l’organisation" off when asked, answering the role it was created with', async () => {
+  it('stores the switch "Organization access" off when asked, answering the role it was created with', async () => {
     const spaces = atelierNord();
 
     const created = await new CreateList(spaces, atelierNordMembers()).execute(

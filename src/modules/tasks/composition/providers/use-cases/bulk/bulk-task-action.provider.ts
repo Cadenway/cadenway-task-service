@@ -5,6 +5,7 @@ import type { MemberDirectory } from '../../../../application/ports/outbound/mem
 import type { SpaceDirectory } from '../../../../application/ports/outbound/spaces/space/space-directory.port.js';
 import type { TasksUnitOfWork } from '../../../../application/ports/outbound/transactions/task/tasks-unit-of-work.port.js';
 import { BulkTaskAction } from '../../../../application/use-cases/commands/bulk/bulk-task-action/bulk-task-action.use-case.js';
+import { CatalogTaskTexts } from '../../../../infrastructure/adapters/localization/catalog-task-texts.adapter.js';
 import { TRASH_WRITES } from '../../../tokens/feature/trash-writes.token.js';
 import { MEMBER_DIRECTORY } from '../../../tokens/membership/member-directory.token.js';
 import { SPACE_DIRECTORY } from '../../../tokens/space/space-directory.token.js';
@@ -19,5 +20,6 @@ export const bulkTaskActionProvider: FactoryProvider<BulkTaskAction> = {
     unitOfWork: TasksUnitOfWork,
     members: MemberDirectory,
     spaces: SpaceDirectory,
-  ): BulkTaskAction => new BulkTaskAction(writes, unitOfWork, members, spaces),
+  ): BulkTaskAction =>
+    new BulkTaskAction(writes, unitOfWork, members, spaces, new CatalogTaskTexts()),
 };

@@ -52,7 +52,8 @@ Within a tenant transaction, writes lock current membership and parent placement
 the list's saved-view order and affected view rows. This serializes the per-list capacity check,
 position allocation, and optimistic version conditions with permission changes and concurrent
 deletion. Creation appends. A duplicate is inserted directly after its source and gets fresh
-identity and version. A patch changes only explicit settings and an identical patch preserves
+identity and version. Its name ends with ` (copy)`, or the French suffix of the service catalog when
+the optional `language` of the request is `fr` or a `fr-*` tag, clipped to 80 code points. A patch changes only explicit settings and an identical patch preserves
 the version. Hidden custom column IDs and custom field sort are stored as presentation preferences.
 The client may ignore unknown or retired IDs. Explicit deletion hard-deletes the view and its favorite references. It does not
 return the deleted snapshot. The restored parent list never recreates deleted views.

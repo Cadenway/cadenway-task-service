@@ -2,7 +2,7 @@
  * Interface EmptyTrashOutput
  *
  * @description
- * What "Vider la corbeille" took out of the trash (`TrashEmptied`: "12 éléments effacés
+ * What "Empty trash" took out of the trash (`TrashEmptied`: "12 éléments effacés
  * définitivement.").
  */
 export interface EmptyTrashOutput {

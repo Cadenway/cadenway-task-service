@@ -21,7 +21,7 @@ import type { FindVisibleListOutput } from './find-visible-list.output.js';
  * of the list and its tasks need at `edit`) and their access to the space (`callerRole`,
  * `callerCanManage`). A list that does not exist, a list of another organization and a list the
  * member has no role on (`listRoleOf`: a private space of another not shared with them, a switch
- * "Accès de l’organisation" off, a guest without the grant of the list, a space awaiting an owner)
+ * "Organization access" off, a guest without the grant of the list, a space awaiting an owner)
  * all answer `null`; the caller turns it into its own refusal, so no case tells another apart. An
  * archived list is found, with its archive: it still reads, changes and takes tasks ("Lists" of
  * `openapi/public/archives.yaml`). The

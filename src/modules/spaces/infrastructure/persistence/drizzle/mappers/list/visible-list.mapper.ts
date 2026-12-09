@@ -159,7 +159,7 @@ export function visibleListCondition(viewer: Viewer): SQL {
  * were deleted, a role on (`listRoleAsIfNotDeletedOf` of the domain, "Who" of
  * `openapi/public/trash.yaml`), never one of a space awaiting an owner: a grant of the list, for
  * anyone, guests included; for a member who is not a guest, also the ownership of the space, a
- * space `organization` with the switch "Accès de l’organisation" of the list on, and a grant of the
+ * space `organization` with the switch "Organization access" of the list on, and a grant of the
  * space. `visibleListCondition` adds the tombstones to it; the trash reads it alone. It is
  * parenthesized as a whole, over the same joins as `visibleListCondition`.
  *

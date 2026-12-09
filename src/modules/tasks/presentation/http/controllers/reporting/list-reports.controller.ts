@@ -180,6 +180,7 @@ export class ListReportsController {
               query.sheetSortColumn === undefined
                 ? null
                 : { column: query.sheetSortColumn, direction: query.sheetSortDirection ?? 'asc' },
+            language: query.language,
             signal,
           },
           sink,

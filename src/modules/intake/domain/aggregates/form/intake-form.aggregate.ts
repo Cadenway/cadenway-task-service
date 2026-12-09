@@ -153,8 +153,8 @@ export class IntakeForm {
   /** Uses the neutral text and task defaults defined in the public intake contract. */
   public static create(eligibility: IntakeDefaultsEligibility): IntakeForm {
     return new IntakeForm({
-      title: 'Déposer une demande',
-      description: 'Décrivez votre besoin en quelques mots.',
+      title: 'Submit a request',
+      description: 'Describe your need in a few words.',
       fields: {
         description: 'optional',
         priority: 'optional',

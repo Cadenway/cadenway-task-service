@@ -21,7 +21,7 @@ export const LEA = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b33';
 /** Account of Nadia Benali (NB), a guest of Atelier Nord. */
 export const NADIA = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b34';
 
-/** The space "Produit" (CAD). */
+/** The space "Product" (CAD). */
 export const PRODUIT = '019a7000-0000-7000-8000-000000000001';
 
 /** The private space "Design" (DES), owned by Hugo Dubois. */
@@ -30,22 +30,22 @@ export const DESIGN = '019a7000-0000-7000-8000-000000000002';
 /** The space "Marketing" (MKT). */
 export const MARKETING = '019a7000-0000-7000-8000-000000000003';
 
-/** The list "Backlog" of the space "Produit". */
+/** The list "Backlog" of the space "Product". */
 export const BACKLOG = '019a7100-0000-7000-8000-000000000001';
 
-/** The sprint "Sprint 14" of the space "Produit". */
+/** The sprint "Sprint 14" of the space "Product". */
 export const SPRINT_14 = '019a7100-0000-7000-8000-000000000002';
 
 /** The goal of Sprint 14. */
-export const SPRINT_14_GOAL = 'Livrer la connexion SSO et la page des quotas d’organisation.';
+export const SPRINT_14_GOAL = 'Ship SSO sign-in and the organization quotas page.';
 
 /** When the spaces and lists of the specs were created. */
 export const CREATED_AT: Date = new Date('2026-10-20T09:00:00Z');
 
-/** When the specs archive a list ("archivée le 3 nov."). */
+/** When the specs archive a list ("archived on Nov 3"). */
 export const ARCHIVED_AT: Date = new Date('2026-11-03T09:00:00Z');
 
-/** When the specs delete a list or a space ("Liste « Bugs » supprimée"). */
+/** When the specs delete a list or a space (List "Bugs" deleted). */
 export const DELETED_AT: Date = new Date('2026-11-08T16:10:00Z');
 
 /** When the specs bring a deleted list or space back from the trash. */
@@ -67,7 +67,7 @@ export const LEA_VIEWER: Viewer = { userId: LEA, role: 'member' };
 export const NADIA_VIEWER: Viewer = { userId: NADIA, role: 'guest' };
 
 /**
- * Builds the stored state of the space "Produit" (CAD, violet, rocket), seen by the whole
+ * Builds the stored state of the space "Product" (CAD, violet, rocket), seen by the whole
  * organization and owned by Camille Martin.
  *
  * @param overrides - Fields to replace.
@@ -77,7 +77,7 @@ export function spaceState(overrides: Partial<SpaceState> = {}): SpaceState {
   return {
     id: PRODUIT,
     organizationId: ATELIER_NORD,
-    name: 'Produit',
+    name: 'Product',
     prefix: 'CAD',
     description: null,
     icon: 'rocket',
@@ -115,7 +115,7 @@ export function designState(overrides: Partial<SpaceState> = {}): SpaceState {
 }
 
 /**
- * Builds the stored state of the sprint "Sprint 14" of the space "Produit".
+ * Builds the stored state of the sprint "Sprint 14" of the space "Product".
  *
  * @param overrides - Fields to replace.
  * @returns The state.
@@ -142,7 +142,7 @@ export function sprintState(overrides: Partial<TaskListState> = {}): TaskListSta
 }
 
 /**
- * Builds the stored state of the list "Backlog" of the space "Produit", which is no sprint.
+ * Builds the stored state of the list "Backlog" of the space "Product", which is no sprint.
  *
  * @param overrides - Fields to replace.
  * @returns The state.

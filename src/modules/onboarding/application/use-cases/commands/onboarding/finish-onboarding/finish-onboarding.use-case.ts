@@ -1,5 +1,7 @@
+import { onboardingLanguageOf } from '../../../../../domain/policies/onboarding/onboarding-language.policy.js';
 import { getOnboardingPreset } from '../../../../../domain/policies/onboarding/onboarding-preset.policy.js';
 import type { OnboardingActor } from '../../../../models/onboarding/onboarding-actor.model.js';
+import type { OnboardingTexts } from '../../../../ports/outbound/localization/onboarding/onboarding-texts.port.js';
 import type { OnboardingMembers } from '../../../../ports/outbound/membership/onboarding/onboarding-members.port.js';
 import type { OnboardingProvisioner } from '../../../../ports/outbound/provisioning/onboarding/onboarding-provisioner.port.js';
 import type { OnboardingUnitOfWork } from '../../../../ports/outbound/transactions/onboarding/onboarding-unit-of-work.port.js';
@@ -22,6 +24,7 @@ export class FinishOnboarding {
     private readonly work: OnboardingUnitOfWork,
     members: OnboardingMembers,
     private readonly provisioner: OnboardingProvisioner,
+    private readonly texts: OnboardingTexts,
   ) {
     this.access = new OnboardingAccess(members);
   }
@@ -34,11 +37,12 @@ export class FinishOnboarding {
       await this.access.require(input, true, true);
       const current = await this.states.lock(repository, input, input.expectedVersions);
       const plan = this.states.apply(() => current.planFinish(input.finish));
+      const language = onboardingLanguageOf(input.finish.language);
       const resources = await this.provisioner.provision(
         input.organizationId,
         input.actorUserId,
         plan,
-        getOnboardingPreset(plan.preset, input.finish.language),
+        getOnboardingPreset(plan.preset, language, this.texts.presetContent(plan.preset, language)),
       );
       const next = current.complete(plan, resources);
       await this.states.save(repository, current, next);

@@ -13,6 +13,7 @@ import { FinishOnboarding } from '../../../../application/use-cases/commands/onb
 import { UpdateOnboardingChecklist } from '../../../../application/use-cases/commands/onboarding/update-onboarding-checklist/update-onboarding-checklist.use-case.js';
 import { UpdateOnboarding } from '../../../../application/use-cases/commands/onboarding/update-onboarding/update-onboarding.use-case.js';
 import { GetOnboarding } from '../../../../application/use-cases/queries/onboarding/get-onboarding/get-onboarding.use-case.js';
+import { CatalogOnboardingTexts } from '../../../../infrastructure/adapters/localization/catalog-onboarding-texts.adapter.js';
 import { DrizzleOnboardingRepository } from '../../../../infrastructure/persistence/drizzle/repositories/onboarding/drizzle-onboarding.repository.js';
 
 const ONBOARDING_WORK = Symbol('OnboardingUnitOfWork');
@@ -93,6 +94,7 @@ export const onboardingProviders: readonly FactoryProvider[] = [
           find: (organizationId, userId, lock) => members.execute({ organizationId, userId, lock }),
         },
         provisioner,
+        new CatalogOnboardingTexts(),
       ),
   },
   ...stateUseCases.map((UseCase) => ({

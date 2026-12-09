@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
 import { appConfigSchema } from '../src/config/app-config.js';
+import { FRENCH_CATALOG } from '../src/infrastructure/localization/french-catalog.js';
 
 const project = `task-duplication-test-${String(process.pid)}`;
 const org = randomUUID();
@@ -179,6 +180,7 @@ describe('task mutation receipts with PostgreSQL and NATS', () => {
     ]) {
       expect((await post(path, undefined)).status).toBe(400);
       expect((await post(path, { unexpected: true })).status).toBe(400);
+      expect((await post(path, { language: 42 })).status).toBe(400);
     }
   });
 
@@ -207,6 +209,19 @@ describe('task mutation receipts with PostgreSQL and NATS', () => {
       [copy.key],
     );
     expect(events.filter((event) => event.event_name === 'task.created.v1')).toHaveLength(1);
+  });
+
+  it.each([
+    [{}, ' (copy)'],
+    [{ language: 'en' }, ' (copy)'],
+    [{ language: 'FR-ca' }, FRENCH_CATALOG.copySuffix],
+  ])('suffixes task and list copies in the request language of %j', async (body, suffix) => {
+    const task = await post(`/internal/v1/tasks/${sourceKey}/duplicate`, body);
+    expect(task.status, task.text).toBe(201);
+    expect(DuplicateTaskInternalResponse.parse(task.body).name).toBe(`Original${suffix}`);
+    const list = await post(`/internal/v1/lists/${listId}/duplicate`, body);
+    expect(list.status, list.text).toBe(201);
+    expect(DuplicateListInternalResponse.parse(list.body).list.name).toBe(`First list${suffix}`);
   });
 
   it('withholds the saved task body and headers when its original list is no longer visible', async () => {

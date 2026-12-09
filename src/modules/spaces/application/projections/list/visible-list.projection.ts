@@ -120,7 +120,7 @@ export interface VisibleList {
    * Property organizationAccess
    *
    * @description
-   * The switch "Accès de l’organisation" of the list (P3b-1).
+   * The switch "Organization access" of the list (P3b-1).
    *
    * @type {boolean}
    * @readonly

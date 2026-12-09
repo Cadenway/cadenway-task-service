@@ -46,8 +46,8 @@ function trashOf(overrides: Partial<ListTrashListsInput> = {}): ListTrashListsIn
 }
 
 /**
- * Atelier Nord: "Produit" deleted with Backlog and Sprint 14, "Marketing" live with an archived
- * "Campagnes", and the private "Design" of Hugo Dubois with "Maquettes" deleted on its own.
+ * Atelier Nord: "Product" deleted with Backlog and Sprint 14, "Marketing" live with an archived
+ * "Campagnes", and the private "Design" of Hugo Dubois with "Mockups" deleted on its own.
  *
  * @returns The fake store.
  */
@@ -71,7 +71,7 @@ function atelierNord(): InMemorySpaces {
       backlogState({
         id: MAQUETTES,
         spaceId: DESIGN,
-        name: 'Maquettes',
+        name: 'Mockups',
         deletedAt: DELETED_AT,
         deletedBy: { type: 'user', id: HUGO },
       }),

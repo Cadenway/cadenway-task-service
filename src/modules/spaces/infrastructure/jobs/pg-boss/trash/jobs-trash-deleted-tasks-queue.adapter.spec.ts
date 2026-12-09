@@ -9,7 +9,7 @@ import { JobsTrashDeletedTasksQueue } from './jobs-trash-deleted-tasks-queue.ada
 /** Organization "Atelier Nord". */
 const ATELIER_NORD: string = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f';
 
-/** The list "Bugs" of the space "Produit". */
+/** The list "Bugs" of the space "Product". */
 const BUGS: string = '019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f13';
 
 /** The space "Marketing". */

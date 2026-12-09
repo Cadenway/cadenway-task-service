@@ -219,7 +219,7 @@ export function canEdit(role: AccessRole | null): boolean {
  *
  * @description
  * Whether a role on a list lets a member manage who reaches it: give and remove its grants, turn
- * its switch "Accès de l’organisation", and answer the access requests of the list and of its
+ * its switch "Organization access", and answer the access requests of the list and of its
  * tasks (decision 3 of P3b-1, "the mockup has no gate": whoever has `edit` on the list).
  *
  * @param {AccessRole | null} role - The effective role on the list, `null` for none.

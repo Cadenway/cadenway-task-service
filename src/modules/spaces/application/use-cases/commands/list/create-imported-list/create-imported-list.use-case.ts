@@ -6,7 +6,7 @@ import type { CreateImportedListOutput } from './create-imported-list.output.js'
 /**
  * Creates one list of an import ("What is written" of `openapi/public/imports.yaml`): the ordinary
  * list creation, at the end of the space with the defaults of `POST /v1/spaces/{spaceId}/lists`
- * (no icon, the color `gris`, no sprint, "Accès de l’organisation" on), in the caller's tenant
+ * (no icon, the color `gris`, no sprint, "Organization access" on), in the caller's tenant
  * transaction, its `list.created.v1` carrying `importId`. The creation checks `edit` on the space
  * again and holds the space `FOR SHARE`.
  */

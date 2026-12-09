@@ -153,8 +153,8 @@ describe('GetTask: a member reads a task of a list they see', () => {
     expect(view).toEqual({
       id: CAD_482,
       key: 'CAD-482',
-      name: 'Refondre l’écran de connexion SSO',
-      description: 'Remplacer l’écran actuel par la connexion d’entreprise.',
+      name: 'Redesign the SSO sign-in screen',
+      description: 'Replace the current screen with enterprise sign-in.',
       descriptionMentions: [],
       status: 'progress',
       cancelReason: null,
@@ -171,8 +171,8 @@ describe('GetTask: a member reads a task of a list they see', () => {
       spaceId: taskState().spaceId,
       subtaskCounts: { total: 2, closed: 1 },
       checklist: [
-        { id: taskState().checklist[0]?.id, text: 'Maquette validée', done: true },
-        { id: taskState().checklist[1]?.id, text: 'Recette en préproduction', done: false },
+        { id: taskState().checklist[0]?.id, text: 'Approved mockup', done: true },
+        { id: taskState().checklist[1]?.id, text: 'Pre-production acceptance', done: false },
       ],
       checklistCounts: { total: 2, done: 1 },
       completedAt: null,

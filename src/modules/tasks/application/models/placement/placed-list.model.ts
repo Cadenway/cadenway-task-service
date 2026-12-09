@@ -45,7 +45,7 @@ export interface PlacedList {
   /** Version of the list. */
   readonly version: number;
 
-  /** The switch "Accès de l’organisation" of the list. */
+  /** The switch "Organization access" of the list. */
   readonly organizationAccess: boolean;
 
   /**

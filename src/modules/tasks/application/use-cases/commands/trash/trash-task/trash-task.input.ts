@@ -2,7 +2,7 @@
  * Interface TrashTaskInput
  *
  * @description
- * The deletion of a task with its live subtasks ("Supprimer la tâche").
+ * The deletion of a task with its live subtasks ("Delete task").
  */
 export interface TrashTaskInput {
   // #region Properties

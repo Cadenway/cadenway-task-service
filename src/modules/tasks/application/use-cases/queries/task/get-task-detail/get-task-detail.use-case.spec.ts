@@ -71,7 +71,7 @@ describe('GetTaskDetail: the task with where it is, its parent and its subtasks'
       expect.objectContaining({
         id: CAD_483,
         key: 'CAD-483',
-        name: 'Ajouter le bouton SSO',
+        name: 'Add the SSO button',
         parentKey: 'CAD-482',
         subtaskCounts: { total: 0, closed: 0 },
         checklistCounts: { total: 0, done: 0 },
@@ -86,7 +86,7 @@ describe('GetTaskDetail: the task with where it is, its parent and its subtasks'
 
     expect(detail.parent).toEqual({
       key: 'CAD-482',
-      name: 'Refondre l’écran de connexion SSO',
+      name: 'Redesign the SSO sign-in screen',
       status: 'progress',
     });
     expect(detail.task.parentKey).toBe('CAD-482');

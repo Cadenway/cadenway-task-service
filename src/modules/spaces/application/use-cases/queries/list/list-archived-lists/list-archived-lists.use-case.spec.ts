@@ -30,7 +30,7 @@ const MAQUETTES = '019a7100-0000-7000-8000-000000000003';
 /** A list of "Marketing". */
 const CAMPAGNES = '019a7100-0000-7000-8000-000000000004';
 
-/** A list of "Produit" archived the same instant as Sprint 14, with a lower id. */
+/** A list of "Product" archived the same instant as Sprint 14, with a lower id. */
 const SPRINT_13 = '019a7100-0000-7000-8000-000000000000';
 
 /** Camille Martin, who archived the lists. */
@@ -57,7 +57,7 @@ function archives(overrides: Partial<ListArchivedListsInput> = {}): ListArchived
 }
 
 /**
- * Atelier Nord: Backlog (live) and Sprint 14 (archived on 3 November) in "Produit", Campagnes
+ * Atelier Nord: Backlog (live) and Sprint 14 (archived on 3 November) in "Product", Campagnes
  * (archived on 5 November) in "Marketing", Maquettes (archived) in the private "Design".
  */
 function atelierNord(): InMemorySpaces {
@@ -76,7 +76,7 @@ function atelierNord(): InMemorySpaces {
       backlogState({
         id: MAQUETTES,
         spaceId: DESIGN,
-        name: 'Maquettes',
+        name: 'Mockups',
         archivedAt: LATER,
         archivedBy: { type: 'user', id: HUGO },
       }),

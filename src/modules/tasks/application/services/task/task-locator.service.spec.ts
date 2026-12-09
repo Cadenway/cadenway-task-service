@@ -279,7 +279,7 @@ describe('TaskLocator: a task in the trash answers task-trashed to whoever could
   const trashed = {
     reason: 'task-trashed',
     key: 'CAD-482',
-    name: 'Refondre l’écran de connexion SSO',
+    name: 'Redesign the SSO sign-in screen',
     entryId: CAD_482_ENTRY,
     rootKey: 'CAD-482',
     trashedAt: TRASHED_AT,
@@ -361,7 +361,7 @@ describe('TaskLocator: a task in the trash answers task-trashed to whoever could
     ).toEqual({ reason: 'task-not-found' });
   });
 
-  it('answers task-not-found once "Vider la corbeille" handed the entry to the purge', async () => {
+  it('answers task-not-found once "Empty trash" handed the entry to the purge', async () => {
     const handedOver: InMemoryTasks = inTrash({
       purgeRequest: { at: NOW, by: { type: 'user', id: CAMILLE } },
     });

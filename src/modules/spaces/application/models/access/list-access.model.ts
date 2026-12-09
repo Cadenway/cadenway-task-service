@@ -6,7 +6,7 @@ import type { ListGrants } from '../../../domain/value-objects/access/list-grant
  *
  * @description
  * What the effective role of a member on one list reads, and nothing else of the list: its id, its
- * space, its switch "Accès de l’organisation", what the role reads of the space, and the grants
+ * space, its switch "Organization access", what the role reads of the space, and the grants
  * of the member on the space and the list. The lean row of the collections that need only roles.
  */
 export interface ListAccess {
@@ -37,7 +37,7 @@ export interface ListAccess {
    * Property organizationAccess
    *
    * @description
-   * The switch "Accès de l’organisation" of the list.
+   * The switch "Organization access" of the list.
    *
    * @type {boolean}
    * @readonly

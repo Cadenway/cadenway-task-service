@@ -99,7 +99,7 @@ describe('trashPageStatement and trashTotalStatement: the page of the trash and 
   });
 });
 
-describe('lockInTrashOfListsStatement and requestPurgeStatement: "Vider la corbeille" locks the entries, then hands them over by id', () => {
+describe('lockInTrashOfListsStatement and requestPurgeStatement: "Empty trash" locks the entries, then hands them over by id', () => {
   it('locks the entries of the lists still in the trash for update in one statement ordered by id', () => {
     expect(renderSql(lockInTrashOfListsStatement('org', [SPRINT_14]))).toEqual({
       sql:

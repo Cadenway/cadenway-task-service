@@ -26,7 +26,7 @@ import type { CreateTaskInput } from './create-task.input.js';
 import { CreateTask } from './create-task.use-case.js';
 
 /**
- * Builds the creation of "Configurer le domaine vérifié" in Sprint 14 by Camille Martin.
+ * Builds the creation of "Configure the verified domain" in Sprint 14 by Camille Martin.
  *
  * @param overrides - Fields to replace.
  * @returns The input.
@@ -36,7 +36,7 @@ function createTask(overrides: Partial<CreateTaskInput> = {}): CreateTaskInput {
     organizationId: ATELIER_NORD,
     actorUserId: CAMILLE,
     listId: SPRINT_14,
-    name: 'Configurer le domaine vérifié',
+    name: 'Configure the verified domain',
     description: null,
     status: 'todo',
     cancelReason: null,
@@ -97,7 +97,7 @@ describe('CreateTask: a member creates a task in a list they see', () => {
 
     expect(view).toMatchObject({
       key: 'CAD-496',
-      name: 'Configurer le domaine vérifié',
+      name: 'Configure the verified domain',
       status: 'todo',
       priority: 'moyenne',
       assigneeIds: [CAMILLE],
@@ -340,7 +340,7 @@ describe('CreateTask: the subtasks of the request take the next keys, the list a
     expect(
       [...tasks.tasks.values()].map((row) => [row.key.format(), row.name, row.parentId === null]),
     ).toEqual([
-      ['CAD-496', 'Configurer le domaine vérifié', true],
+      ['CAD-496', 'Configure the verified domain', true],
       ['CAD-497', 'Maquette', false],
       ['CAD-498', 'Recette', false],
       ['CAD-499', 'Revue', false],

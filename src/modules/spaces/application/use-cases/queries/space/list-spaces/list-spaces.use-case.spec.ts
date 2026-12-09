@@ -44,7 +44,7 @@ function listSpaces(overrides: Partial<ListSpacesInput> = {}): ListSpacesInput {
   };
 }
 
-/** Atelier Nord: Produit and the private Design on 20 October, Marketing on the 21st and Support on the 22nd. */
+/** Atelier Nord: Product and the private Design on 20 October, Marketing on the 21st and Support on the 22nd. */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [

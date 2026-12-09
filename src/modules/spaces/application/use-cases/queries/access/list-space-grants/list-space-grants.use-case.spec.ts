@@ -23,7 +23,7 @@ import type { ListSpaceGrantsInput } from './list-space-grants.input.js';
 import { ListSpaceGrants } from './list-space-grants.use-case.js';
 
 /**
- * Builds the first page of the grants of Produit read by Léa Petit.
+ * Builds the first page of the grants of Product read by Léa Petit.
  *
  * @param overrides - Fields to replace.
  * @returns The input.
@@ -39,7 +39,7 @@ function grantsOfProduit(overrides: Partial<ListSpaceGrantsInput> = {}): ListSpa
   };
 }
 
-/** Produit shared with Hugo Dubois (4 March), Inès Robert and Camille's guest list Backlog (5 March). */
+/** Product shared with Hugo Dubois (4 March), Inès Robert and Camille's guest list Backlog (5 March). */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState()],

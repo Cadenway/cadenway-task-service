@@ -29,7 +29,7 @@ interface DropTrashedTaskRequestsPayload {
  * Interface PurgeTrashPayload
  *
  * @description
- * The payload of `task.purge-trash`: the trace of "Vider la corbeille" only; the job reads the
+ * The payload of `task.purge-trash`: the trace of "Empty trash" only; the job reads the
  * entries handed over from the table.
  */
 interface PurgeTrashPayload {
@@ -60,7 +60,7 @@ function activeTraceparent(): string | undefined {
  * @description
  * `TrashJobs` on the `JobProducer` of `@cadenway/nest-jobs`, bound to the tenant transaction of
  * its unit of work: each job row is inserted in that transaction (with the organization of the
- * transaction in its envelope), so it commits with the trash or "Vider la corbeille", or not at
+ * transaction in its envelope), so it commits with the trash or "Empty trash", or not at
  * all. `task.drop-trashed-task-requests` carries the occurrence key `entry:<entryId>`, so the same
  * entry never enqueues twice; `task.purge-trash` none, as two jobs of one organization share the
  * entries.

@@ -19,7 +19,7 @@ export interface TrashEntryRecord extends TrashEntryDraft {
   /** The root, as `TaskRef` names it. */
   readonly root: TaskReferenceView;
 
-  /** The hand-over to the purge job by "Vider la corbeille", `null` while in the trash. */
+  /** The hand-over to the purge job by "Empty trash", `null` while in the trash. */
   readonly purgeRequest: TrashHandOver | null;
 
   /** Whether the original root has already been erased by a purge batch. */

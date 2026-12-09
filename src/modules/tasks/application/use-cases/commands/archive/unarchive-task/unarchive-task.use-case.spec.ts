@@ -51,7 +51,7 @@ function grandchild(overrides: Partial<TaskState> = {}): TaskState {
     key: TaskKey.of('CAD', 484),
     parentId: CAD_483,
     parentKey: TaskKey.of('CAD', 483),
-    name: 'Libellé du bouton',
+    name: 'Button label',
     ...overrides,
   });
 }

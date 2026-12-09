@@ -36,7 +36,7 @@ import type { RestoreTrashEntryOutput } from './restore-trash-entry.output.js';
  * @description
  * Brings a trash entry back to its list (`POST /internal/v1/trash/entries/{entryId}/restore`;
  * "Restoring" of `openapi/public/trash.yaml`), its root and every task of it. An entry the actor
- * may not restore (unknown, handed to the purge by "Vider la corbeille", or of a list on which
+ * may not restore (unknown, handed to the purge by "Empty trash", or of a list on which
  * they would not have `edit` as if not deleted) answers `trash-entry-not-found`, never a `403`.
  *
  * Locks, in the order of the module: the membership of the actor `FOR SHARE`; the entry `FOR

@@ -26,7 +26,9 @@ import type { PagePosition } from '../models/page/page-position.model.js';
 import type { SpacesStore } from '../models/transactions/spaces-store.model.js';
 import type { TrashWrites } from '../ports/outbound/feature/trash/trash-writes.port.js';
 import type { MemberDirectory } from '../ports/outbound/members/membership/member-directory.port.js';
+import type { ListTexts } from '../ports/outbound/localization/list/list-texts.port.js';
 import type { SpacesUnitOfWork } from '../ports/outbound/transactions/space/spaces-unit-of-work.port.js';
+import { FIRST_LIST_NAME, LIST_COPY_SUFFIX } from '../../domain/policies/list/list-name.policy.js';
 import {
   ATELIER_NORD,
   CAMILLE,
@@ -2492,3 +2494,15 @@ export async function refusalOf(work: Promise<unknown>): Promise<SpaceRefusalRea
   }
   throw new Error('The work was expected to be refused.');
 }
+
+/** Whether a BCP 47 tag selects French, compared without regard to case as the catalog does. */
+function isFrenchTag(tag: string | undefined): boolean {
+  const normalized = tag?.toLowerCase();
+  return normalized === 'fr' || normalized?.startsWith('fr-') === true;
+}
+
+/** List texts that mark the French ones with `[fr]`, so specs check the selection only. */
+export const fakeListTexts: ListTexts = {
+  firstListName: (tag) => (isFrenchTag(tag) ? `[fr] ${FIRST_LIST_NAME}` : FIRST_LIST_NAME),
+  copySuffix: (tag) => (isFrenchTag(tag) ? ' [fr]' : LIST_COPY_SUFFIX),
+};

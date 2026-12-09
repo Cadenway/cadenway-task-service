@@ -11,7 +11,7 @@ export interface TrashOrganizationReader {
    * Method withEntriesToPurge
    *
    * @description
-   * Lists the organizations holding an entry handed to the purge by "Vider la corbeille", or an
+   * Lists the organizations holding an entry handed to the purge by "Empty trash", or an
    * entry still in the trash deleted at or before `dueBefore`, by id, after `after`.
    *
    * @param {Date} dueBefore - The latest deletion instant that is due (`purgeDueBefore`).

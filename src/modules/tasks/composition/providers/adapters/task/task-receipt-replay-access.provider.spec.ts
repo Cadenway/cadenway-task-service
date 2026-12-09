@@ -21,7 +21,7 @@ const actorUserId = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b30';
 const originalListId = '019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f12';
 const copied = {
   key: 'CAD-495',
-  name: 'Connexion (copie)',
+  name: 'Connection (copy)',
   status: 'progress',
   cancelReason: null,
   description: '## Contexte',

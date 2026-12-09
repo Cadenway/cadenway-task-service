@@ -214,8 +214,8 @@ describe('intake with PostgreSQL and NATS', () => {
       });
       expect(publicForm.status, publicForm.text).toBe(200);
       expect(GetPublicIntakeFormInternalResponse.parse(publicForm.body as unknown)).toEqual({
-        title: 'Déposer une demande',
-        description: 'Décrivez votre besoin en quelques mots.',
+        title: 'Submit a request',
+        description: 'Describe your need in a few words.',
         fields: form.fields,
       });
       expect(publicForm.text).not.toContain(listName);

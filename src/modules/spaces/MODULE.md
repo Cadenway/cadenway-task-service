@@ -415,8 +415,9 @@ enqueues.
 - An actor the copy of the memberships does not hold answers `404 organization.not-found`; a guest
   creates no space (`403 organization.role-forbidden`).
 - A space is created with one first list named in the optional `language` tag of the request:
-  "Première liste" when the tag, compared without regard to case, is `fr` or starts with `fr-`,
-  "First list" otherwise and without it. Statuses keep their default labels. The onboarding
+  its French name from the service catalog when the tag, compared without regard to case, is `fr`
+  or starts with `fr-`, "First list" otherwise and without it. A list copy ends with ` (copy)`,
+  or the French suffix of the catalog, in the `language` the tasks module forwards. Statuses keep their default labels. The onboarding
   `blank` preset reuses this first list.
 - The role of a member on a space (`spaceRoleOf`) is the highest of `edit` as its owner, `edit` for
   a space `organization` (never for a guest), and the grant of the space (nothing while the person

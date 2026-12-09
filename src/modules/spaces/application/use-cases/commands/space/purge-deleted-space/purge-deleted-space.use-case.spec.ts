@@ -15,7 +15,7 @@ import {
 } from '../../../spaces.fixture.js';
 import { PurgeDeletedSpace } from './purge-deleted-space.use-case.js';
 
-/** "Produit", deleted by Camille Martin. */
+/** "Product", deleted by Camille Martin. */
 const DELETED_PRODUIT = spaceState({
   deletedAt: DELETED_AT,
   deletedBy: { type: 'user', id: CAMILLE },

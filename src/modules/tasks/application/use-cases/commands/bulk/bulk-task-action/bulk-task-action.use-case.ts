@@ -10,6 +10,7 @@ import { TaskRefusal } from '../../../../models/task/task-refusal.model.js';
 import type { TasksStore } from '../../../../models/transactions/tasks-store.model.js';
 import { WatcherAudienceChanged } from '../../../../models/watcher/watcher-audience-changed.model.js';
 import type { TrashWrites } from '../../../../ports/outbound/feature/trash/trash-writes.port.js';
+import type { TaskTexts } from '../../../../ports/outbound/localization/task/task-texts.port.js';
 import type { MemberDirectory } from '../../../../ports/outbound/members/membership/member-directory.port.js';
 import type { SpaceDirectory } from '../../../../ports/outbound/spaces/space/space-directory.port.js';
 import type { TasksUnitOfWork } from '../../../../ports/outbound/transactions/task/tasks-unit-of-work.port.js';
@@ -53,12 +54,13 @@ export class BulkTaskAction {
   // #endregion
 
   // #region Constructor
-  /** Binds the feature gate, tenant transaction and directories. */
+  /** Binds the feature gate, tenant transaction, directories and the copy texts. */
   public constructor(
     private readonly writes: TrashWrites,
     private readonly unitOfWork: TasksUnitOfWork,
     members: MemberDirectory,
     private readonly spaces: SpaceDirectory,
+    private readonly texts: TaskTexts,
   ) {
     this.viewers = new ViewerResolver(members);
     this.locker = new BulkTaskTargetLocker(members, spaces);
@@ -218,6 +220,9 @@ export class BulkTaskAction {
       left.task.snapshot.spaceId.localeCompare(right.task.snapshot.spaceId),
     );
     const assignees = [...targets.candidates.values()];
+    const copySuffix = this.texts.copySuffix(
+      input.action.type === 'duplicate' ? input.action.language : undefined,
+    );
     for (const {
       task: {
         snapshot: { id, spaceId },
@@ -246,6 +251,7 @@ export class BulkTaskAction {
         assignees,
         actor: { type: 'user', id: input.actorUserId },
         now,
+        copySuffix,
       });
       results.set(id, {
         taskKey: key.format(),

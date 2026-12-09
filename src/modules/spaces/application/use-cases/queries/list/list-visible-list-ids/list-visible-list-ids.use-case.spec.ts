@@ -39,7 +39,7 @@ function visible(overrides: Partial<ListVisibleListIdsInput> = {}): ListVisibleL
   return { organizationId: ATELIER_NORD, viewerUserId: LEA, viewerRole: 'member', ...overrides };
 }
 
-/** Produit (Backlog, Sprint 14 with its switch off), Marketing (Campagnes), the private Design (Maquettes). */
+/** Product (Backlog, Sprint 14 with its switch off), Marketing (Campagnes), the private Design (Mockups). */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState(), marketingState()],
@@ -47,7 +47,7 @@ function atelierNord(): InMemorySpaces {
       sprintState({ organizationAccess: false }),
       backlogState(),
       backlogState({ id: CAMPAGNES, spaceId: MARKETING, name: 'Campagnes' }),
-      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' }),
+      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' }),
     ],
     grants: [listGrantOf(MARKETING, CAMPAGNES, NADIA, 'view')],
   });
@@ -123,7 +123,7 @@ describe('ListVisibleListIds: every list a member has a role on, in sidebar orde
   it('leaves out the lists of a space that awaits an owner, for its former owner too', async () => {
     const spaces = new InMemorySpaces({
       spaces: [spaceState(), designState({ awaitingOwner: true })],
-      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' })],
+      lists: [backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' })],
     });
 
     const output = await new ListVisibleListIds(spaces).execute(visible({ viewerUserId: HUGO }));

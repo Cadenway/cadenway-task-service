@@ -14,7 +14,7 @@ describe('toTaskListPatch', () => {
     });
   });
 
-  it('keeps the switch "Accès de l’organisation" when the patch turns it, absent otherwise', () => {
+  it('keeps the switch "Organization access" when the patch turns it, absent otherwise', () => {
     expect(toTaskListPatch({ organizationAccess: false })).toStrictEqual({
       organizationAccess: false,
     });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  SAVED_VIEW_COPY_SUFFIX,
   duplicateSavedViewName,
   patchSavedView,
   sameSettings,
@@ -218,8 +219,14 @@ describe('saved-view settings', () => {
   });
 
   it('keeps an 80-code-point ceiling without splitting an emoji when naming a copy', () => {
-    const name = duplicateSavedViewName('🧪'.repeat(80));
-    expect(name).toBe(`${'🧪'.repeat(72)} (copie)`);
+    const name = duplicateSavedViewName('🧪'.repeat(80), SAVED_VIEW_COPY_SUFFIX);
+    expect(name).toBe(`${'🧪'.repeat(73)} (copy)`);
     expect(Array.from(name)).toHaveLength(80);
+  });
+
+  it('clips the source by the code points of a longer suffix', () => {
+    expect(duplicateSavedViewName('🧪'.repeat(80), ' [longer suffix]')).toBe(
+      `${'🧪'.repeat(64)} [longer suffix]`,
+    );
   });
 });

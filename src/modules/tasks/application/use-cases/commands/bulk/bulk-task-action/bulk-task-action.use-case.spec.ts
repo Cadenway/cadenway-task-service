@@ -22,6 +22,7 @@ import {
   TRASH_WRITES_ON,
   archiveFrom,
   atelierNordMembers,
+  fakeTaskTexts,
   refusalOf,
   subtaskState,
   taskState,
@@ -40,7 +41,7 @@ function fixture(stored: readonly TaskState[] = [taskState(), subtaskState()]) {
   const tasks = new InMemoryTasks({ tasks: stored, trace });
   const members = atelierNordMembers([], trace);
   const spaces = new InMemorySpaceDirectory({ trace });
-  const useCase = new BulkTaskAction(TRASH_WRITES_ON, tasks, members, spaces);
+  const useCase = new BulkTaskAction(TRASH_WRITES_ON, tasks, members, spaces, fakeTaskTexts);
   return { tasks, members, spaces, useCase, trace };
 }
 
@@ -123,6 +124,7 @@ describe('BulkTaskAction', () => {
       tasks,
       atelierNordMembers(),
       new InMemorySpaceDirectory(),
+      fakeTaskTexts,
     );
 
     await useCase.execute(request({ type: 'move', listId: CLOTURES }));
@@ -188,7 +190,7 @@ describe('BulkTaskAction', () => {
         ),
       runReadOnly: (work, snapshot) => tasks.runReadOnly(work, snapshot),
     };
-    const useCase = new BulkTaskAction(TRASH_WRITES_ON, raced, members, spaces);
+    const useCase = new BulkTaskAction(TRASH_WRITES_ON, raced, members, spaces, fakeTaskTexts);
 
     expect(
       await useCase.execute({
@@ -267,7 +269,7 @@ describe('BulkTaskAction', () => {
         ),
       runReadOnly: (work, snapshot) => tasks.runReadOnly(work, snapshot),
     };
-    const useCase = new BulkTaskAction(TRASH_WRITES_ON, unit, members, spaces);
+    const useCase = new BulkTaskAction(TRASH_WRITES_ON, unit, members, spaces, fakeTaskTexts);
 
     await useCase.execute({
       ...request({ type: 'status', status: 'done' }),
@@ -300,10 +302,21 @@ describe('BulkTaskAction', () => {
     });
     const copies = [...tasks.tasks.values()].slice(2);
     expect(copies.map(({ name, parentId, version }) => [name, parentId, version])).toEqual([
-      [subtaskState().name + ' (copie)', CAD_482, 1],
-      [taskState().name + ' (copie)', null, 1],
+      [subtaskState().name + ' (copy)', CAD_482, 1],
+      [taskState().name + ' (copy)', null, 1],
     ]);
     expect(tasks.events.filter(({ kind }) => kind === 'created')).toHaveLength(2);
+  });
+
+  it('suffixes every copy in the language of the duplicate action', async () => {
+    const { tasks, useCase } = fixture();
+
+    await useCase.execute(request({ type: 'duplicate', language: 'fr-FR' }));
+
+    expect([...tasks.tasks.values()].slice(2).map(({ name }) => name)).toEqual([
+      subtaskState().name + ' [fr]',
+      taskState().name + ' [fr]',
+    ]);
   });
 
   it('uses one trash entry for a root and a covered descendant', async () => {
@@ -327,7 +340,7 @@ describe('BulkTaskAction', () => {
 
   it('answers with the contract 404 when trash writes are disabled without looking up the selection', async () => {
     const { tasks, members, spaces } = fixture();
-    const useCase = new BulkTaskAction(TRASH_WRITES_OFF, tasks, members, spaces);
+    const useCase = new BulkTaskAction(TRASH_WRITES_OFF, tasks, members, spaces, fakeTaskTexts);
 
     expect(await refusalOf(useCase.execute(request({ type: 'trash' })))).toStrictEqual({
       reason: 'task-not-found',
@@ -378,7 +391,7 @@ describe('BulkTaskAction', () => {
         ),
       runReadOnly: (work, snapshot) => tasks.runReadOnly(work, snapshot),
     };
-    const useCase = new BulkTaskAction(TRASH_WRITES_ON, failing, members, spaces);
+    const useCase = new BulkTaskAction(TRASH_WRITES_ON, failing, members, spaces, fakeTaskTexts);
 
     await expect(useCase.execute(request({ type: 'priority', priority: 'basse' }))).rejects.toThrow(
       'Outbox write failed.',

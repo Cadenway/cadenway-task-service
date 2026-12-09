@@ -46,7 +46,7 @@ export class DuplicateList {
   /** Copies the source list and its live tasks after validating the actor and count. */
   public async execute(input: DuplicateListInput): Promise<DuplicateListOutput> {
     return this.unitOfWork.run(async (store: TasksStore): Promise<DuplicateListOutput> => {
-      const { organizationId, actorUserId, listId, expectedVersions } = input;
+      const { organizationId, actorUserId, listId, expectedVersions, language } = input;
       const viewer: Viewer = await this.viewers.resolve(organizationId, actorUserId, true);
       await this.requireSource(organizationId, viewer, listId);
       // One statement freezes the forest and its bound before membership and placement locks.
@@ -85,6 +85,7 @@ export class DuplicateList {
         organizationId,
         actorUserId,
         source.list.id,
+        language,
       );
       if (count > 0) {
         await this.forest.create(

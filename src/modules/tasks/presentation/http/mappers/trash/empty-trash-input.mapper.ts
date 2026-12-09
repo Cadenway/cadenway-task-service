@@ -6,7 +6,7 @@ import type { EmptyTrashBody } from '../../dto/input/trash/empty-trash-body.dto.
  * Function toEmptyTrashInput
  *
  * @description
- * The input of "Vider la corbeille": the actor and the organization of the verified token. The
+ * The input of "Empty trash": the actor and the organization of the verified token. The
  * body is the empty object of the contract (`EmptyRequest`), validated by the route and carrying
  * no member (the generated validator drops any), so nothing of it reaches the use case.
  *

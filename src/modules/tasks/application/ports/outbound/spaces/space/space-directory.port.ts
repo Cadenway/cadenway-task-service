@@ -311,7 +311,7 @@ export interface SpaceDirectory {
    * `(created_at, id)` order, then the lists in ascending list id, read again under the locks,
    * with the role of the viewer on each read under them. `hold` takes `FOR SHARE` on both (a
    * revocation, a change of visibility or a deletion either committed before and is seen, or waits
-   * for the commit), for "Vider la corbeille"; `erase` takes the spaces `FOR NO KEY UPDATE` and
+   * for the commit), for "Empty trash"; `erase` takes the spaces `FOR NO KEY UPDATE` and
    * the lists `FOR UPDATE`, for an erasure, which then decides under them whether each tombstone
    * goes, a deletion committed meanwhile included.
    *

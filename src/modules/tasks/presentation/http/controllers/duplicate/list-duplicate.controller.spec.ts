@@ -16,7 +16,7 @@ const COPY = '019a7001-2b3c-7d4e-8f5a-6b7c8d9e0f15';
 const copied: PlacedList = {
   id: COPY,
   spaceId: ORGANIZATION,
-  name: 'Sprint 14 (copie)',
+  name: 'Sprint 14 (copy)',
   icon: null,
   color: 'bleu',
   sprint: null,
@@ -30,7 +30,7 @@ const copied: PlacedList = {
 };
 
 describe('the list duplication controller', () => {
-  it('returns the copied list and task count with its location and version ETag', async () => {
+  it('forwards the copy suffix language and returns the copy with its location and version ETag', async () => {
     const execute = vi.fn().mockResolvedValue({ list: copied, taskCount: 5 });
     const controller = new ListDuplicateController({ execute } as unknown as DuplicateList);
     const setHeader = vi.fn();
@@ -47,7 +47,7 @@ describe('the list duplication controller', () => {
         scopes: [],
       },
       () =>
-        controller.duplicate({ listId: SOURCE.toUpperCase() }, {}, '"4"', request, {
+        controller.duplicate({ listId: SOURCE.toUpperCase() }, { language: 'fr' }, '"4"', request, {
           setHeader,
         } as unknown as Response),
     );
@@ -57,6 +57,7 @@ describe('the list duplication controller', () => {
       actorUserId: CAMILLE,
       listId: SOURCE,
       expectedVersions: [4],
+      language: 'fr',
     });
     expect(setHeader).toHaveBeenCalledWith('Location', `/internal/v1/lists/${COPY}`);
     expect(setHeader).toHaveBeenCalledWith('ETag', '"1"');

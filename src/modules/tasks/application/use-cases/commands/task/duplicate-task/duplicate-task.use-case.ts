@@ -10,6 +10,7 @@ import type { LocatedTask } from '../../../../models/task/located-task.model.js'
 import { TaskCopySourceChanged } from '../../../../models/task/task-copy-source-changed.model.js';
 import { TaskRefusal } from '../../../../models/task/task-refusal.model.js';
 import type { TasksStore } from '../../../../models/transactions/tasks-store.model.js';
+import type { TaskTexts } from '../../../../ports/outbound/localization/task/task-texts.port.js';
 import type { MemberDirectory } from '../../../../ports/outbound/members/membership/member-directory.port.js';
 import type { SpaceDirectory } from '../../../../ports/outbound/spaces/space/space-directory.port.js';
 import type { TasksUnitOfWork } from '../../../../ports/outbound/transactions/task/tasks-unit-of-work.port.js';
@@ -43,11 +44,12 @@ export class DuplicateTask {
   // #endregion
 
   // #region Constructor
-  /** Uses the common tenant transaction, placement and membership lookups. */
+  /** Uses the common tenant transaction, placement and membership lookups and the copy texts. */
   public constructor(
     private readonly unitOfWork: TasksUnitOfWork,
     members: MemberDirectory,
     private readonly spaces: SpaceDirectory,
+    private readonly texts: TaskTexts,
   ) {
     this.viewers = new ViewerResolver(members);
     this.assignees = new AssigneeChecker(members);
@@ -59,7 +61,7 @@ export class DuplicateTask {
   /** Creates a standalone copy in its current list. */
   public async execute(input: DuplicateTaskInput): Promise<DuplicateTaskOutput> {
     return this.unitOfWork.run(async (store: TasksStore): Promise<DuplicateTaskOutput> => {
-      const { organizationId, actorUserId, taskKey, expectedVersions } = input;
+      const { organizationId, actorUserId, taskKey, expectedVersions, language } = input;
       const viewer: Viewer = await this.viewers.resolve(organizationId, actorUserId, true);
       const request: LocateRequest = {
         organizationId,
@@ -85,6 +87,7 @@ export class DuplicateTask {
         assignees,
         actor: { type: 'user', id: actorUserId },
         now,
+        copySuffix: this.texts.copySuffix(language),
       });
       return this.views.build(store.reader, created);
     });

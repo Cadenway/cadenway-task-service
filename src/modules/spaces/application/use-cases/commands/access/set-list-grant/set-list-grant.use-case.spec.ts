@@ -45,13 +45,13 @@ function invite(overrides: Partial<SetListGrantInput> = {}): SetListGrantInput {
   };
 }
 
-/** Atelier Nord: Sprint 14 (version 5) in Produit, Maquettes in the private Design shared with Léa Petit. */
+/** Atelier Nord: Sprint 14 (version 5) in Product, Maquettes in the private Design shared with Léa Petit. */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState()],
     lists: [
       sprintState({ version: 5 }),
-      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' }),
+      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' }),
     ],
     grants: [spaceGrantOf(DESIGN, LEA, 'view'), listGrantOf(PRODUIT, SPRINT_14, INES, 'view')],
   });

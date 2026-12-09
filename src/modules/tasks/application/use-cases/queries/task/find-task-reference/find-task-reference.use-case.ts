@@ -20,7 +20,7 @@ import type { FindTaskReferenceOutput } from './find-task-reference.output.js';
  * and no event. With `lock: 'none'` (the default) the statement takes no lock and the caller's
  * transaction may be read-only; with `lock: 'share-unless-locked'` it locks the task of the key
  * `FOR SHARE SKIP LOCKED` until the commit of the caller, in the same statement for every outcome
- * (unknown, in the trash or found), so a deletion of the task ("Supprimer la tâche", a deletion
+ * (unknown, in the trash or found), so a deletion of the task ("Delete task", a deletion
  * batch, both `FOR NO KEY UPDATE`) either committed before and the task reads as not found, or
  * starts after and waits for the caller; a task a writer holds at that instant reads as not found
  * at once, without waiting, so the time of the answer tells nothing of a task the caller may not

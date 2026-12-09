@@ -9,7 +9,7 @@ import type { NewSpace } from './new-space.value-object.js';
 import type { Visibility } from './visibility.value-object.js';
 
 /**
- * Builds the creation of the space "Produit" with a visibility.
+ * Builds the creation of the space "Product" with a visibility.
  *
  * @param visibility - The visibility.
  * @returns The new space.
@@ -18,7 +18,7 @@ function newSpace(visibility: Visibility): NewSpace {
   return {
     organizationId: ATELIER_NORD,
     ownerUserId: CAMILLE,
-    name: 'Produit',
+    name: 'Product',
     prefix: 'CAD',
     description: null,
     icon: 'rocket',

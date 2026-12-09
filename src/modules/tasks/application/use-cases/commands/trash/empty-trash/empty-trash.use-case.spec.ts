@@ -53,7 +53,7 @@ function atelierNord(spaces: InMemorySpaceDirectory = new InMemorySpaceDirectory
   return { tasks, useCase: new EmptyTrash(TRASH_WRITES_ON, tasks, atelierNordMembers(), spaces) };
 }
 
-describe('EmptyTrash: "Vider la corbeille" hands every entry the actor may restore to the purge', () => {
+describe('EmptyTrash: "Empty trash" hands every entry the actor may restore to the purge', () => {
   it('hands the entries over with the instant and the actor, and enqueues one purge job', async () => {
     const { tasks, useCase } = atelierNord();
 

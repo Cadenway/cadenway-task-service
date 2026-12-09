@@ -19,7 +19,7 @@ import type { RemoveSpaceGrantInput } from './remove-space-grant.input.js';
 import { RemoveSpaceGrant } from './remove-space-grant.use-case.js';
 
 /**
- * Builds Camille Martin, owner of Produit, removing the grant of Léa Petit.
+ * Builds Camille Martin, owner of Product, removing the grant of Léa Petit.
  *
  * @param overrides - Fields to replace.
  * @returns The input.
@@ -35,7 +35,7 @@ function unshare(overrides: Partial<RemoveSpaceGrantInput> = {}): RemoveSpaceGra
   };
 }
 
-/** Atelier Nord: Produit (version 5) shared with Inès Robert and Léa Petit, the private Design. */
+/** Atelier Nord: Product (version 5) shared with Inès Robert and Léa Petit, the private Design. */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState({ version: 5 }), designState()],

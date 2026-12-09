@@ -23,6 +23,7 @@ import {
   atelierNordMembers,
   backlogState,
   designState,
+  fakeListTexts,
   listGrantOf,
   marketingState,
   refusalOf,
@@ -39,7 +40,7 @@ import type { DeleteSpaceInput } from './delete-space.input.js';
 import { DeleteSpace } from './delete-space.use-case.js';
 
 /**
- * Builds the deletion of "Produit" by Camille Martin, the owner of Atelier Nord.
+ * Builds the deletion of "Product" by Camille Martin, the owner of Atelier Nord.
  *
  * @param overrides - Fields to replace.
  * @returns The input.
@@ -54,7 +55,7 @@ function deleteProduit(overrides: Partial<DeleteSpaceInput> = {}): DeleteSpaceIn
   };
 }
 
-/** Atelier Nord: "Produit" (version 5) with Backlog and Sprint 14, the private "Design", "Marketing". */
+/** Atelier Nord: "Product" (version 5) with Backlog and Sprint 14, the private "Design", "Marketing". */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState({ version: 5 }), designState(), marketingState()],
@@ -383,10 +384,10 @@ describe('DeleteSpace: a deleted space is invisible everywhere, and its prefix s
     await new DeleteSpace(spaces, atelierNordMembers(), TRASH_WRITES_ON).execute(deleteProduit());
 
     const refusal = await refusalOf(
-      new CreateSpace(spaces, atelierNordMembers()).execute({
+      new CreateSpace(spaces, atelierNordMembers(), fakeListTexts).execute({
         organizationId: ATELIER_NORD,
         actorUserId: INES,
-        name: 'Produit 2',
+        name: 'Product 2',
         prefix: 'CAD',
         description: null,
         icon: null,

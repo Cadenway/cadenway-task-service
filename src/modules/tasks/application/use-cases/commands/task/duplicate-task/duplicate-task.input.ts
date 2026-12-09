@@ -6,5 +6,8 @@ export interface DuplicateTaskInput {
   readonly actorUserId: string;
   readonly taskKey: string;
   readonly expectedVersions: readonly number[] | null;
+
+  /** BCP 47 tag of the language of the copy suffix, English without it (`TaskDuplicate`). */
+  readonly language?: string | undefined;
   // #endregion
 }

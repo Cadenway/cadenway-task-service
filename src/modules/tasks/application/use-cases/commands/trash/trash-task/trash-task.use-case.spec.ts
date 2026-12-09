@@ -49,7 +49,7 @@ function grandchild(overrides: Partial<TaskState> = {}): TaskState {
     key: TaskKey.of('CAD', 484),
     parentId: CAD_483,
     parentKey: TaskKey.of('CAD', 483),
-    name: 'Libellé du bouton',
+    name: 'Button label',
     ...overrides,
   });
 }
@@ -210,7 +210,7 @@ describe('TrashTask: a deletion moves the task and its subtasks at every level t
     const [stored] = [...tasks.trashEntries.values()];
     expect(entry).toEqual({
       id: stored?.id,
-      task: { key: 'CAD-482', name: 'Refondre l’écran de connexion SSO', status: 'progress' },
+      task: { key: 'CAD-482', name: 'Redesign the SSO sign-in screen', status: 'progress' },
       parentKey: null,
       subtaskCount: 2,
       list: { id: SPRINT_14, spaceId: taskState().spaceId, name: 'Sprint 14', state: 'active' },
@@ -557,7 +557,7 @@ describe('TrashTask: the refusals, in the order of the contract', () => {
     expect(await refusalOf(useCase.execute(trash({ taskKey: 'CAD-483' })))).toEqual({
       reason: 'task-trashed',
       key: 'CAD-483',
-      name: 'Ajouter le bouton SSO',
+      name: 'Add the SSO button',
       entryId: CAD_482_ENTRY,
       rootKey: 'CAD-482',
       trashedAt: TRASHED_AT,

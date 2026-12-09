@@ -49,7 +49,7 @@ function read(overrides: Partial<GetHomeInput> = {}): GetHomeInput {
 }
 
 /**
- * Builds the lists of Atelier Nord: in "Produit", Sprint 12 (over), Sprint 13 (current, ends first),
+ * Builds the lists of Atelier Nord: in "Product", Sprint 12 (over), Sprint 13 (current, ends first),
  * Sprint 14 (current) and Bugs; in the private space "Design" of Hugo Dubois, a current sprint.
  *
  * @returns The fake spaces.
@@ -74,7 +74,7 @@ function spaces(): InMemorySpaceDirectory {
       placedList({
         id: MAQUETTES,
         spaceId: DESIGN,
-        name: 'Maquettes',
+        name: 'Mockups',
         sprint: { startDate: '2026-11-01', endDate: '2026-11-30', goal: null },
       }),
     ],

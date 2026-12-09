@@ -39,7 +39,7 @@ export class ListDuplicateController {
   @UseGuards(RequiredDuplicateBodyGuard)
   public async duplicate(
     @Param() path: DuplicateListPath,
-    @Body() _body: DuplicateListBody,
+    @Body() body: DuplicateListBody,
     @Headers('if-match') ifMatch: string | undefined,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -50,6 +50,7 @@ export class ListDuplicateController {
         ...toCaller(),
         listId: path.listId.toLowerCase(),
         expectedVersions: toExpectedVersions(ifMatch),
+        language: body.language,
       }),
     );
     response.setHeader('Location', `/internal/v1/lists/${result.list.id}`);

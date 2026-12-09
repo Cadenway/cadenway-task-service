@@ -27,7 +27,7 @@ export interface TrashEntryView {
   /** The list the entry comes back to, `deleted` for "Liste supprimée". */
   readonly list: ListRefView;
 
-  /** When it was deleted ("Supprimée il y a 2 jours"). */
+  /** When it was deleted ("Deleted 2 days ago"). */
   readonly trashedAt: Date;
 
   /** Who deleted it. */

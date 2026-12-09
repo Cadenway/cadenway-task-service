@@ -10,10 +10,10 @@ const ORGANIZATION = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b2f';
 /** The viewer of the statements, Léa Petit. */
 const LEA = '019a5f3c-8d2e-7c4a-9b1f-3e5d7a9c1b33';
 
-/** The space "Produit", created first. */
+/** The space "Product", created first. */
 const PRODUIT = '019a7000-0000-7000-8000-000000000001';
 
-/** The space "Design", created after Produit. */
+/** The space "Design", created after Product. */
 const DESIGN = '019a7000-0000-7000-8000-000000000002';
 
 /**

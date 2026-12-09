@@ -24,7 +24,7 @@ import type { SetSpaceGrantInput } from './set-space-grant.input.js';
 import { SetSpaceGrant } from './set-space-grant.use-case.js';
 
 /**
- * Builds Camille Martin, owner of Produit, giving Léa Petit `edit` on it.
+ * Builds Camille Martin, owner of Product, giving Léa Petit `edit` on it.
  *
  * @param overrides - Fields to replace.
  * @returns The input.
@@ -41,7 +41,7 @@ function share(overrides: Partial<SetSpaceGrantInput> = {}): SetSpaceGrantInput 
   };
 }
 
-/** Atelier Nord: Produit (version 5, Camille Martin) shared with Inès Robert, and the private Design of Hugo Dubois. */
+/** Atelier Nord: Product (version 5, Camille Martin) shared with Inès Robert, and the private Design of Hugo Dubois. */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState({ version: 5 }), designState()],

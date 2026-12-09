@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { OnboardingPresetKey } from '../../value-objects/onboarding/onboarding-preset-key.value-object.js';
-import { getOnboardingPreset } from './onboarding-preset.policy.js';
+import { englishPresetContent, getOnboardingPreset } from './onboarding-preset.policy.js';
 
 /** The English table of `POST /v1/me/onboarding/finish`. */
 const english = {
@@ -43,80 +43,34 @@ const english = {
   },
 } as const;
 
-/** The French table of `POST /v1/me/onboarding/finish`: the mockup's names, word for word. */
-const french = {
-  dev: {
-    lists: ['Backlog', 'Sprint 1', 'Bugs'],
-    tasks: [
-      'Définir le périmètre du premier sprint',
-      'Configurer l’intégration continue',
-      'Corriger le bug de connexion',
-    ],
-    description: 'Backlog, sprint et bugs, avec revue de code.',
-    example: 'Tâche d’exemple du modèle « Développement logiciel ».',
-  },
-  mkt: {
-    lists: ['Calendrier éditorial', 'Campagnes'],
-    tasks: [
-      'Planifier les articles de décembre',
-      'Préparer la campagne de rentrée',
-      'Mettre à jour la page tarifs',
-    ],
-    description: 'Calendrier éditorial et campagnes.',
-    example: 'Tâche d’exemple du modèle « Marketing ».',
-  },
-  agency: {
-    lists: ['Projets clients', 'Demandes'],
-    tasks: [
-      'Lancer le projet Studio Pixel',
-      'Valider le devis Lumen',
-      'Envoyer le compte rendu de réunion',
-    ],
-    description: 'Un projet par client, demandes centralisées.',
-    example: 'Tâche d’exemple du modèle « Agence et clients ».',
-  },
-  blank: {
-    lists: [],
-    tasks: [],
-    description: 'Une seule liste vide, à vous de jouer.',
-    example: null,
-  },
-} as const;
-
 const presets: readonly OnboardingPresetKey[] = ['dev', 'mkt', 'agency', 'blank'];
 
-const cases = [
-  { tag: 'en', language: 'en', table: english },
-  { tag: undefined, language: 'en', table: english },
-  { tag: 'en-GB', language: 'en', table: english },
-  { tag: 'de', language: 'en', table: english },
-  { tag: 'fra', language: 'en', table: english },
-  { tag: 'fr', language: 'fr', table: french },
-  { tag: 'FR-ca', language: 'fr', table: french },
-  { tag: 'fr-FR', language: 'fr', table: french },
-] as const;
-
 describe('getOnboardingPreset', () => {
-  describe.each(cases)('with the language tag $tag', ({ tag, language, table }) => {
-    it.each(presets)(`creates the %s lists and example tasks of the ${language} table`, (key) => {
-      const preset = getOnboardingPreset(key, tag);
-      const expected = table[key];
+  it.each(presets)('creates the %s lists and example tasks of the English table', (key) => {
+    const preset = getOnboardingPreset(key, 'en', englishPresetContent(key));
+    const expected = english[key];
 
-      expect(preset.language).toBe(language);
-      expect(preset.listNames).toEqual(expected.lists);
-      expect(preset.examples.map((task) => task.name)).toEqual(expected.tasks);
-      expect(preset.spaceDescription).toBe(expected.description);
-      expect(new Set(preset.examples.map((task) => task.description))).toEqual(
-        new Set(expected.example === null ? [] : [expected.example]),
-      );
-    });
+    expect(preset.language).toBe('en');
+    expect(preset.listNames).toEqual(expected.lists);
+    expect(preset.examples.map((task) => task.name)).toEqual(expected.tasks);
+    expect(preset.spaceDescription).toBe(expected.description);
+    expect(new Set(preset.examples.map((task) => task.description))).toEqual(
+      new Set(expected.example === null ? [] : [expected.example]),
+    );
   });
 
   it.each(['dev', 'mkt', 'agency'] as const)(
-    'places and orders the %s examples the same way in every language',
+    'places and orders the %s examples the same way whatever the language of the content',
     (key) => {
-      for (const tag of ['en', 'fr']) {
-        const preset = getOnboardingPreset(key, tag);
+      const translated = {
+        spaceDescription: 'Translated description.',
+        listNames: ['One', 'Two', 'Three'],
+        examples: { description: 'Translated example.', names: ['First', 'Second', 'Third'] },
+      };
+      for (const preset of [
+        getOnboardingPreset(key, 'en', englishPresetContent(key)),
+        getOnboardingPreset(key, 'fr', translated),
+      ]) {
         expect(preset.examples.map((task) => task.listIndex)).toEqual([
           0,
           0,
@@ -133,12 +87,12 @@ describe('getOnboardingPreset', () => {
   );
 
   it('leaves the blank preset without a list of its own, so it reuses the ordinary first list', () => {
-    expect(getOnboardingPreset('blank', 'fr')).toMatchObject({
+    expect(getOnboardingPreset('blank', 'fr', englishPresetContent('blank'))).toMatchObject({
       language: 'fr',
       listNames: [],
       examples: [],
     });
-    expect(getOnboardingPreset('blank', undefined)).toMatchObject({
+    expect(getOnboardingPreset('blank', 'en', englishPresetContent('blank'))).toMatchObject({
       language: 'en',
       listNames: [],
       examples: [],

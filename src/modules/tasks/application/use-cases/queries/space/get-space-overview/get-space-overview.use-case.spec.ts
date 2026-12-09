@@ -29,7 +29,7 @@ import { GetSpaceOverview } from './get-space-overview.use-case.js';
 /** A space id no space has. */
 const UNKNOWN_SPACE = '019a7000-0000-7000-8000-0000000000ff';
 
-/** The list "Notes" of "Produit", created after "Bugs". */
+/** The list "Notes" of "Product", created after "Bugs". */
 const NOTES = '019a7100-0000-7000-8000-000000000006';
 
 /** When "Bugs" was created, the day after "Sprint 14". */
@@ -42,7 +42,7 @@ const NOTES_CREATED_AT = new Date('2026-10-28T09:00:00Z');
 const RESTORED_AT = new Date('2026-11-10T09:00:00Z');
 
 /**
- * Builds the reading of the first page of the overview of "Produit" by Camille Martin on
+ * Builds the reading of the first page of the overview of "Product" by Camille Martin on
  * 2026-11-08.
  *
  * @param overrides - Fields to replace.
@@ -61,8 +61,8 @@ function read(overrides: Partial<GetSpaceOverviewInput> = {}): GetSpaceOverviewI
 }
 
 /**
- * Builds the store of "Produit": three top-level tasks and a subtask in Sprint 14, one task in
- * Bugs, and one in the private space "Design", which the count of "Produit" never reads.
+ * Builds the store of "Product": three top-level tasks and a subtask in Sprint 14, one task in
+ * Bugs, and one in the private space "Design", which the count of "Product" never reads.
  *
  * @returns The fake unit of work.
  */

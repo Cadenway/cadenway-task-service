@@ -6,5 +6,8 @@ export interface DuplicateListInput {
   readonly actorUserId: string;
   readonly listId: string;
   readonly expectedVersions: readonly number[] | null;
+
+  /** BCP 47 tag of the language of the list copy suffix, English without it (`ListDuplicate`). */
+  readonly language?: string | undefined;
   // #endregion
 }

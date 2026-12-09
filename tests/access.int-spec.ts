@@ -71,6 +71,7 @@ import type { z } from 'zod';
 import { AppModule } from '../src/app.module.js';
 import { appConfigSchema } from '../src/config/app-config.js';
 import { ReadCurrentMembership } from '../src/modules/organization-members/public/membership/read-current-membership.js';
+import { FRENCH_CATALOG } from '../src/infrastructure/localization/french-catalog.js';
 import { mirrorCurrentMembership } from './support/current-membership.fixture.js';
 import { configureDocumentSpaceAccessCache } from '../src/infrastructure/http/document-space-access-cache.js';
 import { configureTaskSearchCache } from '../src/infrastructure/http/task-search-cache.js';
@@ -97,7 +98,7 @@ import { labelPageStatement } from '../src/modules/tasks/infrastructure/persiste
 import { DrizzleActivityRepository } from '../src/modules/tasks/infrastructure/persistence/drizzle/repositories/activity/drizzle-activity.repository.js';
 
 // The access model of P3b-1 on a disposable PostgreSQL and NATS: the grants of spaces and lists,
-// the switch "Accès de l’organisation", the effective role on every route of P3a, the access
+// the switch "Organization access", the effective role on every route of P3a, the access
 // requests, the access checks of the realtime gateway, row-level security of the four new tables,
 // the clean-up of the grants of a member who left, and the query plans of the new statements on a
 // realistic volume. The service runs as main.ts assembles it (the `task_app` role, the `task` NATS
@@ -669,23 +670,23 @@ describe('the access model: grants, the switch, the effective role and access re
   let telemetry: TelemetryHandle | undefined;
 
   // State the scenarios pass on, in the order of the file.
-  let produit: SpaceBody;
-  let produitFirstList: ListBody;
-  let recherche: SpaceBody;
-  let rechercheFirstList: ListBody;
-  let direction: SpaceBody;
-  let directionList: ListBody;
-  let communaute: SpaceBody;
-  let communauteFirstList: ListBody;
-  let carnet: SpaceBody;
+  let product: SpaceBody;
+  let productFirstList: ListBody;
+  let research: SpaceBody;
+  let researchFirstList: ListBody;
+  let management: SpaceBody;
+  let managementList: ListBody;
+  let community: SpaceBody;
+  let communityFirstList: ListBody;
+  let notebook: SpaceBody;
   let sprint14: ListBody;
   let backlog: ListBody;
-  let entretiens: ListBody;
+  let interviews: ListBody;
   let budget: ListBody;
-  let recrutement: ListBody;
+  let recruitment: ListBody;
   let budgetTask: TaskBody;
-  let entretiensTask: TaskBody;
-  let directionTask: TaskBody;
+  let interviewsTask: TaskBody;
+  let managementTask: TaskBody;
   let demoTask: TaskBody;
   let calendarTask: TaskBody;
   let checklistItemId = '';
@@ -1370,32 +1371,32 @@ describe('the access model: grants, the switch, the effective role and access re
   });
 
   describe('the grants of a space are changed by the people who manage it', () => {
-    it('lets Hugo, owner of his private space "Recherche", give Léa view and Inès comment: 200 with the grant, the ETag of the next version, and space.access-changed.v1 with every grant', async () => {
+    it('lets Hugo, owner of his private space "Research", give Léa view and Inès comment: 200 with the grant, the ETag of the next version, and space.access-changed.v1 with every grant', async () => {
       const created = await createSpace(camille, {
-        name: 'Produit',
+        name: 'Product',
         prefix: 'CAD',
         icon: 'rocket',
         color: 'violet',
       });
-      produit = created.space;
-      produitFirstList = created.firstList;
+      product = created.space;
+      productFirstList = created.firstList;
       const researched = await createSpace(hugo, {
-        name: 'Recherche',
+        name: 'Research',
         prefix: 'RCH',
         visibility: 'private',
       });
-      recherche = researched.space;
-      rechercheFirstList = researched.firstList;
+      research = researched.space;
+      researchFirstList = researched.firstList;
       const directed = await createSpace(camille, {
-        name: 'Direction',
+        name: 'Management',
         prefix: 'DIR',
         visibility: 'private',
       });
-      direction = directed.space;
-      directionList = directed.firstList;
-      const eventsBefore = (await outboxOf('spaceId', recherche.id)).length;
+      management = directed.space;
+      managementList = directed.firstList;
+      const eventsBefore = (await outboxOf('spaceId', research.id)).length;
 
-      const given = await putGrant(hugo, 'spaces', recherche.id, lea.userId, 'view');
+      const given = await putGrant(hugo, 'spaces', research.id, lea.userId, 'view');
 
       expect(given.status).toBe(200);
       expect(conforms(SetSpaceGrantInternalResponse, bodyOf(given))).toMatchObject({
@@ -1404,11 +1405,11 @@ describe('the access model: grants, the switch, the effective role and access re
         grantedBy: { type: 'user', id: hugo.userId },
       });
       expect(given.headers.etag).toBe('"2"');
-      expect((await readSpace(hugo, recherche.id)).version).toBe(2);
-      const second = await grant(hugo, 'spaces', recherche.id, ines.userId, 'comment');
+      expect((await readSpace(hugo, research.id)).version).toBe(2);
+      const second = await grant(hugo, 'spaces', research.id, ines.userId, 'comment');
       expect(second.etag).toBe('"3"');
 
-      const events = await outboxSince('spaceId', recherche.id, eventsBefore);
+      const events = await outboxSince('spaceId', research.id, eventsBefore);
       expect(events.map((event) => event.event_name)).toEqual([
         'space.access-changed.v1',
         'space.access-changed.v1',
@@ -1419,7 +1420,7 @@ describe('the access model: grants, the switch, the effective role and access re
         organizationId: atelierNordId,
         actor: { type: 'user', id: hugo.userId },
         version: 2,
-        spaceId: recherche.id,
+        spaceId: research.id,
         grants: [{ userId: lea.userId, role: 'view' }],
         changedUserIds: [lea.userId],
       });
@@ -1433,89 +1434,89 @@ describe('the access model: grants, the switch, the effective role and access re
         ],
         changedUserIds: [ines.userId],
       });
-      recherche = await readSpace(hugo, recherche.id);
+      research = await readSpace(hugo, research.id);
     });
 
-    it('shows "Recherche" to its grantees with the role of their grant, and lets neither of them manage it', async () => {
+    it('shows "Research" to its grantees with the role of their grant, and lets neither of them manage it', async () => {
       for (const [person, role] of [
         [lea, 'view'],
         [ines, 'comment'],
       ] as const) {
-        expect(await readSpace(person, recherche.id)).toMatchObject({
+        expect(await readSpace(person, research.id)).toMatchObject({
           visibility: 'private',
           callerRole: role,
           callerCanManage: false,
         });
         expect(
-          (await spacesSeenBy(person)).find((space) => space.id === recherche.id),
+          (await spacesSeenBy(person)).find((space) => space.id === research.id),
         ).toMatchObject({ callerRole: role, callerCanManage: false });
       }
-      expect(await readSpace(hugo, recherche.id)).toMatchObject({
+      expect(await readSpace(hugo, research.id)).toMatchObject({
         callerRole: 'edit',
         callerCanManage: true,
       });
       expectProblem(
-        await send('get', `/internal/v1/spaces/${recherche.id}`, camille),
+        await send('get', `/internal/v1/spaces/${research.id}`, camille),
         404,
         'space.not-found',
       );
     });
 
     it('refuses whoever sees a space without managing it with 403 space.manage-forbidden, and answers 404 to the owner of the organization for a private space of Hugo', async () => {
-      const eventsBefore = (await outboxOf('spaceId', recherche.id)).length;
+      const eventsBefore = (await outboxOf('spaceId', research.id)).length;
 
       for (const viewer of [lea, ines]) {
         expectProblem(
-          await putGrant(viewer, 'spaces', recherche.id, mathis.userId, 'view'),
+          await putGrant(viewer, 'spaces', research.id, mathis.userId, 'view'),
           403,
           'space.manage-forbidden',
         );
         expectProblem(
-          await removeGrant(viewer, 'spaces', recherche.id, lea.userId),
+          await removeGrant(viewer, 'spaces', research.id, lea.userId),
           403,
           'space.manage-forbidden',
         );
       }
       expectProblem(
-        await putGrant(camille, 'spaces', recherche.id, mathis.userId, 'view'),
+        await putGrant(camille, 'spaces', research.id, mathis.userId, 'view'),
         404,
         'space.not-found',
       );
       expectProblem(
-        await removeGrant(camille, 'spaces', recherche.id, lea.userId),
+        await removeGrant(camille, 'spaces', research.id, lea.userId),
         404,
         'space.not-found',
       );
       expectProblem(
-        await send('get', `/internal/v1/spaces/${recherche.id}/grants`, camille),
+        await send('get', `/internal/v1/spaces/${research.id}/grants`, camille),
         404,
         'space.not-found',
       );
       for (const member of [hugo, lea]) {
         expectProblem(
-          await putGrant(member, 'spaces', produit.id, mathis.userId, 'view'),
+          await putGrant(member, 'spaces', product.id, mathis.userId, 'view'),
           403,
           'space.manage-forbidden',
         );
       }
 
-      expect((await readSpace(hugo, recherche.id)).version).toBe(recherche.version);
-      expect((await readSpace(camille, produit.id)).version).toBe(produit.version);
-      expect(await outboxOf('spaceId', recherche.id)).toHaveLength(eventsBefore);
+      expect((await readSpace(hugo, research.id)).version).toBe(research.version);
+      expect((await readSpace(camille, product.id)).version).toBe(product.version);
+      expect(await outboxOf('spaceId', research.id)).toHaveLength(eventsBefore);
     });
 
     it('lets the owner and the admin of the organization share a space of the whole organization, and keeps the order a person was first given access', async () => {
-      const eventsBefore = (await outboxOf('spaceId', produit.id)).length;
+      const eventsBefore = (await outboxOf('spaceId', product.id)).length;
 
-      expect((await grant(ines, 'spaces', produit.id, hugo.userId, 'view')).etag).toBe('"2"');
-      expect((await grant(camille, 'spaces', produit.id, lea.userId, 'comment')).etag).toBe('"3"');
-      const raised = await grant(camille, 'spaces', produit.id, lea.userId, 'edit');
+      expect((await grant(ines, 'spaces', product.id, hugo.userId, 'view')).etag).toBe('"2"');
+      expect((await grant(camille, 'spaces', product.id, lea.userId, 'comment')).etag).toBe('"3"');
+      const raised = await grant(camille, 'spaces', product.id, lea.userId, 'edit');
       expect(raised.etag).toBe('"4"');
       expect(raised.grant).toMatchObject({ role: 'edit', grantedBy: { id: camille.userId } });
 
       const page = await read(
         ListSpaceGrantsInternalResponse,
-        `/internal/v1/spaces/${produit.id}/grants`,
+        `/internal/v1/spaces/${product.id}/grants`,
         lea,
       );
       expect(page).toMatchObject({ nextCursor: null, total: 2 });
@@ -1524,14 +1525,14 @@ describe('the access model: grants, the switch, the effective role and access re
         [lea.userId, 'edit'],
       ]);
 
-      const removedByInes = await removeGrant(ines, 'spaces', produit.id, hugo.userId);
+      const removedByInes = await removeGrant(ines, 'spaces', product.id, hugo.userId);
       expect(removedByInes.status).toBe(204);
       expect(removedByInes.headers.etag).toBe('"5"');
-      const removedByCamille = await removeGrant(camille, 'spaces', produit.id, lea.userId);
+      const removedByCamille = await removeGrant(camille, 'spaces', product.id, lea.userId);
       expect(removedByCamille.status).toBe(204);
       expect(removedByCamille.headers.etag).toBe('"6"');
 
-      const events = await outboxSince('spaceId', produit.id, eventsBefore);
+      const events = await outboxSince('spaceId', product.id, eventsBefore);
       expect(
         events.map((event) => conforms(taskEventSchemas['space.access-changed.v1'], event.payload)),
       ).toMatchObject([
@@ -1546,97 +1547,97 @@ describe('the access model: grants, the switch, the effective role and access re
         },
         { version: 6, actor: { id: camille.userId }, grants: [], changedUserIds: [lea.userId] },
       ]);
-      produit = await readSpace(camille, produit.id);
-      expect(produit.version).toBe(6);
+      product = await readSpace(camille, product.id);
+      expect(product.version).toBe(6);
     });
 
     it('refuses a stranger, a guest and the owner of the space with 422, and changes nothing', async () => {
       const stranger = randomUUID();
-      const eventsBefore = (await outboxOf('spaceId', recherche.id)).length;
+      const eventsBefore = (await outboxOf('spaceId', research.id)).length;
 
       expectProblem(
-        await putGrant(hugo, 'spaces', recherche.id, stranger.toUpperCase(), 'view'),
+        await putGrant(hugo, 'spaces', research.id, stranger.toUpperCase(), 'view'),
         422,
         'access.grantee-invalid',
         { userId: stranger },
       );
       expectProblem(
-        await putGrant(hugo, 'spaces', recherche.id, nadia.userId, 'view'),
+        await putGrant(hugo, 'spaces', research.id, nadia.userId, 'view'),
         422,
         'access.guest-space-forbidden',
       );
       expectProblem(
-        await putGrant(hugo, 'spaces', recherche.id, hugo.userId, 'view'),
+        await putGrant(hugo, 'spaces', research.id, hugo.userId, 'view'),
         422,
         'access.owner-unchangeable',
       );
       expectProblem(
-        await removeGrant(hugo, 'spaces', recherche.id, hugo.userId),
+        await removeGrant(hugo, 'spaces', research.id, hugo.userId),
         422,
         'access.owner-unchangeable',
       );
       expectProblem(
-        await putGrant(camille, 'spaces', produit.id, camille.userId, 'view'),
+        await putGrant(camille, 'spaces', product.id, camille.userId, 'view'),
         422,
         'access.owner-unchangeable',
       );
 
-      expect((await readSpace(hugo, recherche.id)).version).toBe(recherche.version);
-      expect(await outboxOf('spaceId', recherche.id)).toHaveLength(eventsBefore);
+      expect((await readSpace(hugo, research.id)).version).toBe(research.version);
+      expect(await outboxOf('spaceId', research.id)).toHaveLength(eventsBefore);
       expect(await countRows('space_grants', 'user_id = $2', stranger)).toBe(0);
     });
 
     it('answers the same role again with 200 and the same version, and a removal without grant with 204 and the same version, and appends nothing', async () => {
-      const eventsBefore = (await outboxOf('spaceId', recherche.id)).length;
+      const eventsBefore = (await outboxOf('spaceId', research.id)).length;
       const listed = await read(
         ListSpaceGrantsInternalResponse,
-        `/internal/v1/spaces/${recherche.id}/grants`,
+        `/internal/v1/spaces/${research.id}/grants`,
         hugo,
       );
 
-      const again = await putGrant(hugo, 'spaces', recherche.id, lea.userId, 'view');
-      const without = await removeGrant(hugo, 'spaces', recherche.id, camille.userId);
+      const again = await putGrant(hugo, 'spaces', research.id, lea.userId, 'view');
+      const without = await removeGrant(hugo, 'spaces', research.id, camille.userId);
 
       expect(again.status).toBe(200);
-      expect(again.headers.etag).toBe(etagOf(recherche.version));
+      expect(again.headers.etag).toBe(etagOf(research.version));
       expect(conforms(SetSpaceGrantInternalResponse, bodyOf(again))).toEqual(listed.items[0]);
       expect(without.status).toBe(204);
-      expect(without.headers.etag).toBe(etagOf(recherche.version));
-      expect(await outboxOf('spaceId', recherche.id)).toHaveLength(eventsBefore);
-      expect((await readSpace(hugo, recherche.id)).version).toBe(recherche.version);
+      expect(without.headers.etag).toBe(etagOf(research.version));
+      expect(await outboxOf('spaceId', research.id)).toHaveLength(eventsBefore);
+      expect((await readSpace(hugo, research.id)).version).toBe(research.version);
     });
 
     it('guards a change with If-Match: 412 request.version-mismatch with the version of the space, and the change with the right one', async () => {
-      const version = recherche.version;
+      const version = research.version;
 
       expectProblem(
-        await putGrant(hugo, 'spaces', recherche.id, mathis.userId, 'view', {
+        await putGrant(hugo, 'spaces', research.id, mathis.userId, 'view', {
           'If-Match': etagOf(version - 1),
         }),
         412,
         'request.version-mismatch',
         { version },
       );
-      const given = await putGrant(hugo, 'spaces', recherche.id, mathis.userId, 'view', {
+      const given = await putGrant(hugo, 'spaces', research.id, mathis.userId, 'view', {
         'If-Match': etagOf(version),
       });
       expect(given.status).toBe(200);
       expect(given.headers.etag).toBe(etagOf(version + 1));
       expectProblem(
-        await removeGrant(hugo, 'spaces', recherche.id, mathis.userId, {
+        await removeGrant(hugo, 'spaces', research.id, mathis.userId, {
           'If-Match': etagOf(version),
         }),
         412,
         'request.version-mismatch',
         { version: version + 1 },
       );
-      const removed = await removeGrant(hugo, 'spaces', recherche.id, mathis.userId, {
+      const removed = await removeGrant(hugo, 'spaces', research.id, mathis.userId, {
         'If-Match': etagOf(version + 1),
       });
       expect(removed.status).toBe(204);
       expect(removed.headers.etag).toBe(etagOf(version + 2));
 
-      const last = (await outboxOf('spaceId', recherche.id)).at(-1);
+      const last = (await outboxOf('spaceId', research.id)).at(-1);
       expect(conforms(taskEventSchemas['space.access-changed.v1'], last?.payload)).toMatchObject({
         version: version + 2,
         grants: [
@@ -1645,15 +1646,15 @@ describe('the access model: grants, the switch, the effective role and access re
         ],
         changedUserIds: [mathis.userId],
       });
-      recherche = await readSpace(hugo, recherche.id);
-      expect(recherche.version).toBe(version + 2);
+      research = await readSpace(hugo, research.id);
+      expect(research.version).toBe(version + 2);
     });
 
     it('lists the grants in the order they were first given, page by page, with the total on every page, to whoever sees the space', async () => {
       for (const reader of [hugo, lea]) {
         const full = await read(
           ListSpaceGrantsInternalResponse,
-          `/internal/v1/spaces/${recherche.id}/grants`,
+          `/internal/v1/spaces/${research.id}/grants`,
           reader,
         );
         expect(full).toMatchObject({ nextCursor: null, total: 2 });
@@ -1665,7 +1666,7 @@ describe('the access model: grants, the switch, the effective role and access re
 
       const first = await read(
         ListSpaceGrantsInternalResponse,
-        `/internal/v1/spaces/${recherche.id}/grants?limit=1`,
+        `/internal/v1/spaces/${research.id}/grants?limit=1`,
         hugo,
       );
       expect(first.items.map((item) => item.userId)).toEqual([lea.userId]);
@@ -1673,7 +1674,7 @@ describe('the access model: grants, the switch, the effective role and access re
       expect(first.nextCursor).not.toBeNull();
       const second = await read(
         ListSpaceGrantsInternalResponse,
-        `/internal/v1/spaces/${recherche.id}/grants?limit=1&cursor=${encodeURIComponent(first.nextCursor ?? '')}`,
+        `/internal/v1/spaces/${research.id}/grants?limit=1&cursor=${encodeURIComponent(first.nextCursor ?? '')}`,
         hugo,
       );
       expect(second.items.map((item) => item.userId)).toEqual([ines.userId]);
@@ -1681,9 +1682,9 @@ describe('the access model: grants, the switch, the effective role and access re
     });
 
     it('refuses the 201st grant of a space with 422 access.grant-limit-reached, but lets a held grant change role', async () => {
-      const created = await createSpace(camille, { name: 'Communauté', prefix: 'COM' });
-      communaute = created.space;
-      communauteFirstList = created.firstList;
+      const created = await createSpace(camille, { name: 'Community', prefix: 'COM' });
+      community = created.space;
+      communityFirstList = created.firstList;
       // 199 people given access by an import, then Léa, the 200th, through the route.
       await asSystem(
         `with imported as (
@@ -1697,18 +1698,18 @@ describe('the access model: grants, the switch, the effective role and access re
          select $1, $2, user_id, id, 'view', 'user', $3,
                 now() - interval '1 minute', now() - interval '1 minute'
            from imported`,
-        [atelierNordId, communaute.id, camille.userId],
+        [atelierNordId, community.id, camille.userId],
       );
 
-      expect((await grant(camille, 'spaces', communaute.id, lea.userId, 'view')).etag).toBe('"2"');
+      expect((await grant(camille, 'spaces', community.id, lea.userId, 'view')).etag).toBe('"2"');
       expectProblem(
-        await putGrant(camille, 'spaces', communaute.id, hugo.userId, 'view'),
+        await putGrant(camille, 'spaces', community.id, hugo.userId, 'view'),
         422,
         'access.grant-limit-reached',
       );
-      expect((await readSpace(camille, communaute.id)).version).toBe(2);
-      expect((await grant(camille, 'spaces', communaute.id, lea.userId, 'edit')).etag).toBe('"3"');
-      expect(await countRows('space_grants', 'space_id = $2', communaute.id)).toBe(200);
+      expect((await readSpace(camille, community.id)).version).toBe(2);
+      expect((await grant(camille, 'spaces', community.id, lea.userId, 'edit')).etag).toBe('"3"');
+      expect(await countRows('space_grants', 'space_id = $2', community.id)).toBe(200);
 
       const walked: string[] = [];
       let cursor: string | null = null;
@@ -1717,7 +1718,7 @@ describe('the access model: grants, the switch, the effective role and access re
           cursor === null ? 'limit=100' : `limit=100&cursor=${encodeURIComponent(cursor)}`;
         const page = await read(
           ListSpaceGrantsInternalResponse,
-          `/internal/v1/spaces/${communaute.id}/grants?${query}`,
+          `/internal/v1/spaces/${community.id}/grants?${query}`,
           lea,
         );
         expect(page.items).toHaveLength(100);
@@ -1732,16 +1733,16 @@ describe('the access model: grants, the switch, the effective role and access re
 
   describe('the grants of a list are changed by whoever has edit on it', () => {
     it('lets the owner of the space give the guest Nadia edit on Sprint 14, and announces list.access-changed.v1', async () => {
-      sprint14 = await createList(camille, produit.id, {
+      sprint14 = await createList(camille, product.id, {
         name: 'Sprint 14',
         sprint: {
           startDate: '2026-11-03',
           endDate: '2026-11-17',
-          goal: 'Stabiliser la vue calendrier',
+          goal: 'Stabilize the calendar view',
         },
       });
-      backlog = await createList(camille, produit.id, { name: 'Backlog produit' });
-      entretiens = await createList(hugo, recherche.id, { name: 'Entretiens' });
+      backlog = await createList(camille, product.id, { name: 'Product backlog' });
+      interviews = await createList(hugo, research.id, { name: 'Interviews' });
 
       const given = await grant(camille, 'lists', sprint14.id, nadia.userId, 'edit');
 
@@ -1758,7 +1759,7 @@ describe('the access model: grants, the switch, the effective role and access re
         actor: { type: 'user', id: camille.userId },
         version: 2,
         listId: sprint14.id,
-        spaceId: produit.id,
+        spaceId: product.id,
         organizationAccess: true,
         grants: [{ userId: nadia.userId, role: 'edit' }],
         changed: ['grants'],
@@ -1770,17 +1771,17 @@ describe('the access model: grants, the switch, the effective role and access re
     it('gives Document only current direct-space roles for active members', async () => {
       const path = '/internal/v1/spaces/access/resolve';
       const options = { issuer: 'document-service' } as const;
-      const shared = await createSpace(camille, { name: 'Documents partagés', prefix: 'DPS' });
+      const shared = await createSpace(camille, { name: 'Shared documents', prefix: 'DPS' });
       await grant(camille, 'lists', shared.firstList.id, nadia.userId, 'edit');
       const direct = await createSpace(hugo, {
-        name: 'Documents équipe',
+        name: 'Team documents',
         prefix: 'DPE',
         visibility: 'private',
       });
       documentPrivateSpaceId = direct.space.id;
       await grant(hugo, 'spaces', direct.space.id, lea.userId, 'view');
       const hidden = await createSpace(hugo, {
-        name: 'Documents privés',
+        name: 'Private documents',
         prefix: 'DPR',
         visibility: 'private',
       });
@@ -1924,24 +1925,24 @@ describe('the access model: grants, the switch, the effective role and access re
         [ines, 'comment'],
       ] as const) {
         expectProblem(
-          await putGrant(viewer, 'lists', entretiens.id, mathis.userId, 'view'),
+          await putGrant(viewer, 'lists', interviews.id, mathis.userId, 'view'),
           403,
           'access.role-insufficient',
           { role, requiredRole: 'edit' },
         );
         expectProblem(
-          await removeGrant(viewer, 'lists', entretiens.id, lea.userId),
+          await removeGrant(viewer, 'lists', interviews.id, lea.userId),
           403,
           'access.role-insufficient',
           { role, requiredRole: 'edit' },
         );
       }
       expectProblem(
-        await putGrant(camille, 'lists', entretiens.id, mathis.userId, 'view'),
+        await putGrant(camille, 'lists', interviews.id, mathis.userId, 'view'),
         404,
         'list.not-found',
       );
-      expect((await readList(hugo, entretiens.id)).version).toBe(1);
+      expect((await readList(hugo, interviews.id)).version).toBe(1);
 
       const removed = await removeGrant(lea, 'lists', backlog.id, mathis.userId);
       expect(removed.status).toBe(204);
@@ -1971,12 +1972,12 @@ describe('the access model: grants, the switch, the effective role and access re
         'access.owner-unchangeable',
       );
       expectProblem(
-        await putGrant(hugo, 'lists', entretiens.id, hugo.userId, 'edit'),
+        await putGrant(hugo, 'lists', interviews.id, hugo.userId, 'edit'),
         422,
         'access.owner-unchangeable',
       );
       expectProblem(
-        await putGrant(hugo, 'lists', entretiens.id, stranger, 'view'),
+        await putGrant(hugo, 'lists', interviews.id, stranger, 'view'),
         422,
         'access.grantee-invalid',
         { userId: stranger },
@@ -2002,7 +2003,7 @@ describe('the access model: grants, the switch, the effective role and access re
       const without = await removeGrant(camille, 'lists', sprint14.id, lea.userId);
       const unshared = await read(
         ListListGrantsInternalResponse,
-        `/internal/v1/lists/${entretiens.id}/grants`,
+        `/internal/v1/lists/${interviews.id}/grants`,
         lea,
       );
 
@@ -2020,9 +2021,9 @@ describe('the access model: grants, the switch, the effective role and access re
     });
   });
 
-  describe('the switch "Accès de l’organisation" of a list', () => {
+  describe('the switch "Organization access" of a list', () => {
     it('announces a new list with the switch on, and turning it off emits list.access-changed.v1 and no list.updated.v1', async () => {
-      budget = await createList(camille, produit.id, { name: 'Budget' });
+      budget = await createList(camille, product.id, { name: 'Budget' });
       expect(budget).toMatchObject({ organizationAccess: true, callerRole: 'edit' });
       const [created] = await outboxOf('listId', budget.id);
       expect(conforms(taskEventSchemas['list.created.v1'], created?.payload)).toMatchObject({
@@ -2030,7 +2031,7 @@ describe('the access model: grants, the switch, the effective role and access re
         organizationAccess: true,
       });
       budgetTask = await createTask(camille, budget.id, {
-        name: 'Chiffrer l’outillage',
+        name: 'Estimate the tooling costs',
         assigneeIds: [lea.userId],
       });
       const eventsBefore = (await outboxOf('listId', budget.id)).length;
@@ -2054,7 +2055,7 @@ describe('the access model: grants, the switch, the effective role and access re
         actor: { type: 'user', id: camille.userId },
         version: 2,
         listId: budget.id,
-        spaceId: produit.id,
+        spaceId: product.id,
         organizationAccess: false,
         grants: [],
         changed: ['organizationAccess'],
@@ -2128,7 +2129,7 @@ describe('the access model: grants, the switch, the effective role and access re
       ): Promise<z.output<typeof GetSpaceOverviewInternalResponse>> =>
         read(
           GetSpaceOverviewInternalResponse,
-          `/internal/v1/spaces/${produit.id}/overview?today=${today}`,
+          `/internal/v1/spaces/${product.id}/overview?today=${today}`,
           viewer,
         );
       const full = await overviewOf(camille);
@@ -2155,7 +2156,7 @@ describe('the access model: grants, the switch, the effective role and access re
           404,
           'task.not-found',
         );
-        expect((await listsSeenBy(viewer, produit.id)).map((list) => list.id)).not.toContain(
+        expect((await listsSeenBy(viewer, product.id)).map((list) => list.id)).not.toContain(
           budget.id,
         );
         const overview = await overviewOf(viewer);
@@ -2188,30 +2189,30 @@ describe('the access model: grants, the switch, the effective role and access re
         await read(GetTaskInternalResponse, `/internal/v1/tasks/${budgetTask.key}`, hugo),
       ).toMatchObject({ key: budgetTask.key, listId: budget.id });
       expect(
-        (await listsSeenBy(hugo, produit.id)).find((list) => list.id === budget.id),
+        (await listsSeenBy(hugo, product.id)).find((list) => list.id === budget.id),
       ).toMatchObject({ callerRole: 'comment', organizationAccess: false });
     });
 
     it('creates a list closed to the organization from the start, and says so in list.created.v1', async () => {
-      recrutement = await createList(camille, produit.id, {
-        name: 'Recrutement',
+      recruitment = await createList(camille, product.id, {
+        name: 'Recruitment',
         organizationAccess: false,
       });
 
-      expect(recrutement).toMatchObject({
-        name: 'Recrutement',
+      expect(recruitment).toMatchObject({
+        name: 'Recruitment',
         organizationAccess: false,
         callerRole: 'edit',
         version: 1,
       });
-      const [created] = await outboxOf('listId', recrutement.id);
+      const [created] = await outboxOf('listId', recruitment.id);
       expect(conforms(taskEventSchemas['list.created.v1'], created?.payload)).toMatchObject({
-        listId: recrutement.id,
+        listId: recruitment.id,
         organizationAccess: false,
       });
       for (const viewer of [lea, ines, hugo]) {
         expectProblem(
-          await send('get', `/internal/v1/lists/${recrutement.id}`, viewer),
+          await send('get', `/internal/v1/lists/${recruitment.id}`, viewer),
           404,
           'list.not-found',
         );
@@ -2220,127 +2221,127 @@ describe('the access model: grants, the switch, the effective role and access re
   });
 
   describe('the role of the caller on a list decides what every route lets them read and change', () => {
-    it('lets a grantee with view or comment read "Recherche", its lists and a task, each with the role of the grant', async () => {
-      entretiensTask = await createTask(hugo, entretiens.id, {
-        name: 'Entretiens utilisateurs',
+    it('lets a grantee with view or comment read "Research", its lists and a task, each with the role of the grant', async () => {
+      interviewsTask = await createTask(hugo, interviews.id, {
+        name: 'User interviews',
         assigneeIds: [lea.userId],
-        labels: ['Entretien'],
-        subtasks: [{ name: 'Guide d’entretien' }],
+        labels: ['Interview'],
+        subtasks: [{ name: 'Interview guide' }],
       });
       const item = await send(
         'post',
-        `/internal/v1/tasks/${entretiensTask.key}/checklist-items`,
+        `/internal/v1/tasks/${interviewsTask.key}/checklist-items`,
         hugo,
-        { body: { text: 'Recruter cinq personnes' } },
+        { body: { text: 'Recruit five people' } },
       );
       expect(item.status).toBe(201);
       checklistItemId =
         conforms(AddChecklistItemInternalResponse, bodyOf(item)).checklist[0]?.id ?? '';
-      entretiensTask = await read(
+      interviewsTask = await read(
         GetTaskInternalResponse,
-        `/internal/v1/tasks/${entretiensTask.key}`,
+        `/internal/v1/tasks/${interviewsTask.key}`,
         hugo,
       );
-      directionTask = await createTask(camille, directionList.id, {
-        name: 'Budget de la direction',
+      managementTask = await createTask(camille, managementList.id, {
+        name: 'Management budget',
         assigneeIds: [lea.userId],
-        labels: ['Confidentiel'],
+        labels: ['Confidential'],
       });
       demoTask = await createTask(camille, backlog.id, {
-        name: 'Préparer la démo',
-        labels: ['Démo'],
+        name: 'Prepare the demo',
+        labels: ['Demo'],
       });
       calendarTask = await createTask(camille, sprint14.id, {
-        name: 'Corriger le calendrier',
-        labels: ['Calendrier'],
+        name: 'Fix the calendar',
+        labels: ['Calendar'],
       });
 
       for (const [viewer, role] of [
         [lea, 'view'],
         [ines, 'comment'],
       ] as const) {
-        expect(await readSpace(viewer, recherche.id)).toMatchObject({
+        expect(await readSpace(viewer, research.id)).toMatchObject({
           callerRole: role,
           callerCanManage: false,
         });
-        const lists = await listsSeenBy(viewer, recherche.id);
+        const lists = await listsSeenBy(viewer, research.id);
         expect(lists.map((list) => [list.id, list.callerRole, list.organizationAccess])).toEqual([
-          [rechercheFirstList.id, role, true],
-          [entretiens.id, role, true],
+          [researchFirstList.id, role, true],
+          [interviews.id, role, true],
         ]);
-        expect(await readList(viewer, entretiens.id)).toMatchObject({
+        expect(await readList(viewer, interviews.id)).toMatchObject({
           callerRole: role,
           organizationAccess: true,
         });
         expect(
-          await read(GetTaskInternalResponse, `/internal/v1/tasks/${entretiensTask.key}`, viewer),
-        ).toEqual(entretiensTask);
+          await read(GetTaskInternalResponse, `/internal/v1/tasks/${interviewsTask.key}`, viewer),
+        ).toEqual(interviewsTask);
         const detail = await read(
           GetTaskDetailInternalResponse,
-          `/internal/v1/tasks/${entretiensTask.key}/detail`,
+          `/internal/v1/tasks/${interviewsTask.key}/detail`,
           viewer,
         );
-        expect(detail.task.key).toBe(entretiensTask.key);
+        expect(detail.task.key).toBe(interviewsTask.key);
         expect(detail.space).toMatchObject({ callerRole: role, callerCanManage: false });
         expect(detail.list).toMatchObject({ callerRole: role, organizationAccess: true });
         const subtasks = await read(
           ListSubtasksInternalResponse,
-          `/internal/v1/tasks/${entretiensTask.key}/subtasks`,
+          `/internal/v1/tasks/${interviewsTask.key}/subtasks`,
           viewer,
         );
-        expect(subtasks.items.map((task) => task.name)).toEqual(['Guide d’entretien']);
+        expect(subtasks.items.map((task) => task.name)).toEqual(['Interview guide']);
         await read(
           ListTaskActivityInternalResponse,
-          `/internal/v1/tasks/${entretiensTask.key}/activity`,
+          `/internal/v1/tasks/${interviewsTask.key}/activity`,
           viewer,
         );
         await read(
           ListListActivityInternalResponse,
-          `/internal/v1/lists/${entretiens.id}/activity`,
+          `/internal/v1/lists/${interviews.id}/activity`,
           viewer,
         );
         const counts = await read(
           GetListCountsInternalResponse,
-          `/internal/v1/lists/${entretiens.id}/counts?today=${today}`,
+          `/internal/v1/lists/${interviews.id}/counts?today=${today}`,
           viewer,
         );
         expect(counts.list).toMatchObject({ callerRole: role, organizationAccess: true });
         expect(counts.counts.total).toBe(1);
         const overview = await read(
           GetSpaceOverviewInternalResponse,
-          `/internal/v1/spaces/${recherche.id}/overview?today=${today}`,
+          `/internal/v1/spaces/${research.id}/overview?today=${today}`,
           viewer,
         );
         expect(overview.listCount).toBe(2);
         expect(overview.items.map((summary) => summary.list.callerRole)).toEqual([role, role]);
         const tasks = await read(
           ListTasksInternalResponse,
-          `/internal/v1/lists/${entretiens.id}/tasks`,
+          `/internal/v1/lists/${interviews.id}/tasks`,
           viewer,
         );
-        expect(tasks.items.map((task) => task.key)).toEqual([entretiensTask.key]);
+        expect(tasks.items.map((task) => task.key)).toEqual([interviewsTask.key]);
       }
     });
 
     it('refuses them every change with 403 access.role-insufficient and their role, and changes nothing', async () => {
-      const key = entretiensTask.key;
+      const key = interviewsTask.key;
       for (const [viewer, role] of [
         [lea, 'view'],
         [ines, 'comment'],
       ] as const) {
         const calls: readonly (readonly [HttpMethod, string, object | undefined])[] = [
-          ['patch', `/internal/v1/spaces/${recherche.id}`, { description: 'Fuite' }],
-          ['post', `/internal/v1/spaces/${recherche.id}/lists`, { name: 'Fuite' }],
-          ['patch', `/internal/v1/lists/${entretiens.id}`, { name: 'Fuite' }],
-          ['post', `/internal/v1/lists/${entretiens.id}/tasks`, { name: 'Fuite' }],
-          ['patch', `/internal/v1/tasks/${key}`, { name: 'Fuite' }],
+          ['patch', `/internal/v1/spaces/${research.id}`, { description: 'Leak' }],
+          ['post', `/internal/v1/spaces/${research.id}/lists`, { name: 'Leak' }],
+          ['patch', `/internal/v1/lists/${interviews.id}`, { name: 'Leak' }],
+          ['post', `/internal/v1/lists/${interviews.id}/tasks`, { name: 'Leak' }],
+          ['patch', `/internal/v1/tasks/${key}`, { name: 'Leak' }],
           ['put', `/internal/v1/tasks/${key}/assignees/${hugo.userId}`, {}],
           ['delete', `/internal/v1/tasks/${key}/assignees/${lea.userId}`, undefined],
-          ['post', `/internal/v1/tasks/${key}/labels/add`, { name: 'Fuite' }],
-          ['post', `/internal/v1/tasks/${key}/labels/remove`, { name: 'Entretien' }],
-          ['post', `/internal/v1/tasks/${key}/checklist-items`, { text: 'Fuite' }],
+          ['post', `/internal/v1/tasks/${key}/labels/add`, { name: 'Leak' }],
+          ['post', `/internal/v1/tasks/${key}/labels/remove`, { name: 'Interview' }],
+          ['post', `/internal/v1/tasks/${key}/checklist-items`, { text: 'Leak' }],
           ['patch', `/internal/v1/tasks/${key}/checklist-items/${checklistItemId}`, { done: true }],
-          ['post', `/internal/v1/tasks/${key}/subtasks`, { name: 'Fuite' }],
+          ['post', `/internal/v1/tasks/${key}/subtasks`, { name: 'Leak' }],
         ];
         for (const [method, path, body] of calls) {
           const response = await send(method, path, viewer, body === undefined ? {} : { body });
@@ -2353,37 +2354,37 @@ describe('the access model: grants, the switch, the effective role and access re
       }
 
       expect(await read(GetTaskInternalResponse, `/internal/v1/tasks/${key}`, hugo)).toEqual(
-        entretiensTask,
+        interviewsTask,
       );
-      expect(await readSpace(hugo, recherche.id)).toMatchObject({
-        version: recherche.version,
+      expect(await readSpace(hugo, research.id)).toMatchObject({
+        version: research.version,
         description: null,
       });
-      expect(await readList(hugo, entretiens.id)).toMatchObject({ version: 1 });
-      expect((await listsSeenBy(hugo, recherche.id)).map((list) => list.name)).toEqual([
-        'Première liste',
-        'Entretiens',
+      expect(await readList(hugo, interviews.id)).toMatchObject({ version: 1 });
+      expect((await listsSeenBy(hugo, research.id)).map((list) => list.name)).toEqual([
+        FRENCH_CATALOG.firstListName,
+        'Interviews',
       ]);
     });
 
     it('answers 404 for a task the caller does not see before any role, and 403 before a stale If-Match', async () => {
       expectProblem(
-        await send('patch', `/internal/v1/tasks/${directionTask.key}`, lea, {
-          body: { name: 'Fuite' },
+        await send('patch', `/internal/v1/tasks/${managementTask.key}`, lea, {
+          body: { name: 'Leak' },
         }),
         404,
         'task.not-found',
       );
       expectProblem(
-        await send('get', `/internal/v1/tasks/${directionTask.key}`, lea),
+        await send('get', `/internal/v1/tasks/${managementTask.key}`, lea),
         404,
         'task.not-found',
       );
       const stale = { 'If-Match': '"99"' };
       for (const [path, body] of [
-        [`/internal/v1/tasks/${entretiensTask.key}`, { name: 'Fuite' }],
-        [`/internal/v1/spaces/${recherche.id}`, { description: 'Fuite' }],
-        [`/internal/v1/lists/${entretiens.id}`, { name: 'Fuite' }],
+        [`/internal/v1/tasks/${interviewsTask.key}`, { name: 'Leak' }],
+        [`/internal/v1/spaces/${research.id}`, { description: 'Leak' }],
+        [`/internal/v1/lists/${interviews.id}`, { name: 'Leak' }],
       ] as const) {
         expectProblem(
           await send('patch', path, lea, { body, headers: stale }),
@@ -2393,13 +2394,13 @@ describe('the access model: grants, the switch, the effective role and access re
         );
       }
       expectProblem(
-        await putGrant(lea, 'lists', entretiens.id, mathis.userId, 'view', stale),
+        await putGrant(lea, 'lists', interviews.id, mathis.userId, 'view', stale),
         403,
         'access.role-insufficient',
         { role: 'view', requiredRole: 'edit' },
       );
       expectProblem(
-        await putGrant(lea, 'spaces', recherche.id, mathis.userId, 'view', stale),
+        await putGrant(lea, 'spaces', research.id, mathis.userId, 'view', stale),
         403,
         'space.manage-forbidden',
       );
@@ -2408,7 +2409,7 @@ describe('the access model: grants, the switch, the effective role and access re
     it('refuses with 403 a move into a list the caller sees without edit, and with 422 task.list-invalid a move into a list they do not see', async () => {
       expectProblem(
         await send('patch', `/internal/v1/tasks/${demoTask.key}`, lea, {
-          body: { listId: entretiens.id },
+          body: { listId: interviews.id },
         }),
         403,
         'access.role-insufficient',
@@ -2416,7 +2417,7 @@ describe('the access model: grants, the switch, the effective role and access re
       );
       expectProblem(
         await send('patch', `/internal/v1/tasks/${demoTask.key}`, lea, {
-          body: { listId: directionList.id },
+          body: { listId: managementList.id },
         }),
         422,
         'task.list-invalid',
@@ -2426,7 +2427,7 @@ describe('the access model: grants, the switch, the effective role and access re
       ).toMatchObject({ listId: backlog.id, version: demoTask.version });
     });
 
-    it('lets the guest Nadia see and change the tasks of Sprint 14, shared with her, and nothing else of "Produit"', async () => {
+    it('lets the guest Nadia see and change the tasks of Sprint 14, shared with her, and nothing else of "Product"', async () => {
       expect(await readList(nadia, sprint14.id)).toMatchObject({
         callerRole: 'edit',
         organizationAccess: true,
@@ -2435,26 +2436,26 @@ describe('the access model: grants, the switch, the effective role and access re
         await read(GetTaskInternalResponse, `/internal/v1/tasks/${calendarTask.key}`, nadia),
       ).toMatchObject({ key: calendarTask.key });
       const changed = await send('patch', `/internal/v1/tasks/${calendarTask.key}`, nadia, {
-        body: { name: 'Corriger la vue calendrier' },
+        body: { name: 'Fix the calendar view' },
       });
       expect(changed.status).toBe(200);
       calendarTask = conforms(UpdateTaskInternalResponse, bodyOf(changed));
-      expect(calendarTask).toMatchObject({ name: 'Corriger la vue calendrier', version: 2 });
+      expect(calendarTask).toMatchObject({ name: 'Fix the calendar view', version: 2 });
 
       const spaces = await spacesSeenBy(nadia);
       expect(spaces.map((space) => [space.id, space.callerRole, space.callerCanManage])).toEqual([
-        [produit.id, null, false],
+        [product.id, null, false],
       ]);
-      expect(await readSpace(nadia, produit.id)).toMatchObject({
+      expect(await readSpace(nadia, product.id)).toMatchObject({
         callerRole: null,
         callerCanManage: false,
       });
       expect(
-        (await listsSeenBy(nadia, produit.id)).map((list) => [list.id, list.callerRole]),
+        (await listsSeenBy(nadia, product.id)).map((list) => [list.id, list.callerRole]),
       ).toEqual([[sprint14.id, 'edit']]);
       const overview = await read(
         GetSpaceOverviewInternalResponse,
-        `/internal/v1/spaces/${produit.id}/overview?today=${today}`,
+        `/internal/v1/spaces/${product.id}/overview?today=${today}`,
         nadia,
       );
       expect(overview.listCount).toBe(1);
@@ -2470,21 +2471,21 @@ describe('the access model: grants, the switch, the effective role and access re
         'task.not-found',
       );
       expectProblem(
-        await send('get', `/internal/v1/spaces/${recherche.id}`, nadia),
+        await send('get', `/internal/v1/spaces/${research.id}`, nadia),
         404,
         'space.not-found',
       );
       expectProblem(
-        await send('patch', `/internal/v1/spaces/${produit.id}`, nadia, {
-          body: { description: 'Fuite' },
+        await send('patch', `/internal/v1/spaces/${product.id}`, nadia, {
+          body: { description: 'Leak' },
         }),
         403,
         'access.role-insufficient',
         { role: null, requiredRole: 'edit' },
       );
       expectProblem(
-        await send('post', `/internal/v1/spaces/${produit.id}/lists`, nadia, {
-          body: { name: 'Fuite' },
+        await send('post', `/internal/v1/spaces/${product.id}/lists`, nadia, {
+          body: { name: 'Leak' },
         }),
         403,
         'access.role-insufficient',
@@ -2492,7 +2493,7 @@ describe('the access model: grants, the switch, the effective role and access re
       );
     });
 
-    it('keeps the labels, "Mes tâches" and "Accueil" to the lists the caller has a role on', async () => {
+    it('keeps the labels, "My tasks" and "Home" to the lists the caller has a role on', async () => {
       const labelsOf = async (viewer: Person): Promise<string[]> =>
         (await read(ListLabelsInternalResponse, '/internal/v1/labels?limit=100', viewer)).items.map(
           (label) => label.name,
@@ -2504,7 +2505,7 @@ describe('the access model: grants, the switch, the effective role and access re
           viewer,
         );
 
-      expect(await labelsOf(nadia)).toEqual(['Calendrier']);
+      expect(await labelsOf(nadia)).toEqual(['Calendar']);
       const nadiaHome = await homeOf(nadia);
       expect(nadiaHome.lists.map((item) => [item.list.id, item.list.callerRole])).toEqual([
         [sprint14.id, 'edit'],
@@ -2516,57 +2517,57 @@ describe('the access model: grants, the switch, the effective role and access re
       ).toEqual([]);
 
       const leaLabels = await labelsOf(lea);
-      expect(leaLabels).toEqual(expect.arrayContaining(['Calendrier', 'Démo', 'Entretien']));
-      expect(leaLabels).not.toContain('Confidentiel');
+      expect(leaLabels).toEqual(expect.arrayContaining(['Calendar', 'Demo', 'Interview']));
+      expect(leaLabels).not.toContain('Confidential');
       const leaTasks = (
         await read(ListMyTasksInternalResponse, `/internal/v1/users/${lea.userId}/tasks`, lea)
       ).items.map((task) => task.key);
-      expect(leaTasks).toContain(entretiensTask.key);
-      expect(leaTasks).not.toContain(directionTask.key);
+      expect(leaTasks).toContain(interviewsTask.key);
+      expect(leaTasks).not.toContain(managementTask.key);
       expect(leaTasks).not.toContain(budgetTask.key);
       // The first six lists of the sidebar, spaces then lists by creation, among those she has a
-      // role on: "Recherche" through her grant, neither "Direction" nor the closed lists.
+      // role on: "Research" through her grant, neither "Management" nor the closed lists.
       const leaHome = await homeOf(lea);
       expect(leaHome.lists.map((item) => [item.list.id, item.list.callerRole])).toEqual([
-        [produitFirstList.id, 'edit'],
+        [productFirstList.id, 'edit'],
         [sprint14.id, 'edit'],
         [backlog.id, 'edit'],
-        [rechercheFirstList.id, 'view'],
-        [entretiens.id, 'view'],
-        [communauteFirstList.id, 'edit'],
+        [researchFirstList.id, 'view'],
+        [interviews.id, 'view'],
+        [communityFirstList.id, 'edit'],
       ]);
       const camilleHome = await homeOf(camille);
       expect(camilleHome.lists.map((item) => item.list.id)).toEqual([
-        produitFirstList.id,
+        productFirstList.id,
         sprint14.id,
         backlog.id,
         budget.id,
-        recrutement.id,
-        directionList.id,
+        recruitment.id,
+        managementList.id,
       ]);
     });
 
     it('takes from a member made a guest what a grant of a space gave, and leaves a grant of a list', async () => {
-      await grant(hugo, 'spaces', recherche.id, mathis.userId, 'edit');
-      await grant(camille, 'lists', directionList.id, mathis.userId, 'view');
-      expect(await readSpace(mathis, recherche.id)).toMatchObject({ callerRole: 'edit' });
-      expect(await readSpace(mathis, direction.id)).toMatchObject({ callerRole: null });
-      expect(await readSpace(mathis, produit.id)).toMatchObject({ callerRole: 'edit' });
+      await grant(hugo, 'spaces', research.id, mathis.userId, 'edit');
+      await grant(camille, 'lists', managementList.id, mathis.userId, 'view');
+      expect(await readSpace(mathis, research.id)).toMatchObject({ callerRole: 'edit' });
+      expect(await readSpace(mathis, management.id)).toMatchObject({ callerRole: null });
+      expect(await readSpace(mathis, product.id)).toMatchObject({ callerRole: 'edit' });
 
       await deliver(toPublishedEvent('role-changed', atelierNordId, mathis, 'guest', 2, 'member'));
 
       expectProblem(
-        await send('get', `/internal/v1/spaces/${recherche.id}`, mathis),
+        await send('get', `/internal/v1/spaces/${research.id}`, mathis),
         404,
         'space.not-found',
       );
       expectProblem(
-        await send('get', `/internal/v1/lists/${entretiens.id}`, mathis),
+        await send('get', `/internal/v1/lists/${interviews.id}`, mathis),
         404,
         'list.not-found',
       );
       expectProblem(
-        await send('get', `/internal/v1/spaces/${produit.id}`, mathis),
+        await send('get', `/internal/v1/spaces/${product.id}`, mathis),
         404,
         'space.not-found',
       );
@@ -2576,17 +2577,17 @@ describe('the access model: grants, the switch, the effective role and access re
           space.callerRole,
           space.callerCanManage,
         ]),
-      ).toEqual([[direction.id, null, false]]);
-      expect(await readList(mathis, directionList.id)).toMatchObject({ callerRole: 'view' });
+      ).toEqual([[management.id, null, false]]);
+      expect(await readList(mathis, managementList.id)).toMatchObject({ callerRole: 'view' });
       const held = await read(
         ListSpaceGrantsInternalResponse,
-        `/internal/v1/spaces/${recherche.id}/grants`,
+        `/internal/v1/spaces/${research.id}/grants`,
         hugo,
       );
       expect(held.items.find((item) => item.userId === mathis.userId)).toMatchObject({
         role: 'edit',
       });
-      recherche = await readSpace(hugo, recherche.id);
+      research = await readSpace(hugo, research.id);
     });
   });
 
@@ -2598,7 +2599,7 @@ describe('the access model: grants, the switch, the effective role and access re
         [hugo, false],
         [lea, false],
       ] as const) {
-        const space = await readSpace(viewer, produit.id);
+        const space = await readSpace(viewer, product.id);
         expect(Object.keys(space).sort()).toEqual(
           [...p3aSpaceMembers, 'callerRole', 'callerCanManage'].sort(),
         );
@@ -2619,52 +2620,53 @@ describe('the access model: grants, the switch, the effective role and access re
           archivedAt: null,
           archivedBy: null,
         });
-        const lists = await listsSeenBy(viewer, produit.id);
+        const lists = await listsSeenBy(viewer, product.id);
         expect(
           lists
-            .filter((item) => item.id === produitFirstList.id || item.id === backlog.id)
+            .filter((item) => item.id === productFirstList.id || item.id === backlog.id)
             .map((item) => [item.id, item.callerRole, item.organizationAccess]),
         ).toEqual([
-          [produitFirstList.id, 'edit', true],
+          [productFirstList.id, 'edit', true],
           [backlog.id, 'edit', true],
         ]);
       }
 
-      const veille = await createSpace(lea, { name: 'Veille', prefix: 'VEI' });
-      expect(veille.space).toMatchObject({ callerRole: 'edit', callerCanManage: true });
-      expect(veille.firstList).toMatchObject({ organizationAccess: true, callerRole: 'edit' });
-      expect(await readSpace(camille, veille.space.id)).toMatchObject({
+      const techWatch = await createSpace(lea, { name: 'Tech watch', prefix: 'VEI' });
+      expect(techWatch.space).toMatchObject({ callerRole: 'edit', callerCanManage: true });
+      expect(techWatch.firstList).toMatchObject({ organizationAccess: true, callerRole: 'edit' });
+      expect(await readSpace(camille, techWatch.space.id)).toMatchObject({
         callerRole: 'edit',
         callerCanManage: true,
       });
-      expect(await readSpace(hugo, veille.space.id)).toMatchObject({
+      expect(await readSpace(hugo, techWatch.space.id)).toMatchObject({
         callerRole: 'edit',
         callerCanManage: false,
       });
-      const edited = await send('patch', `/internal/v1/spaces/${produit.id}`, lea, {
-        body: { description: 'Feuille de route et livraisons' },
+      const edited = await send('patch', `/internal/v1/spaces/${product.id}`, lea, {
+        body: { description: 'Roadmap and releases' },
       });
       expect(edited.status).toBe(200);
       expect(conforms(UpdateSpaceInternalResponse, bodyOf(edited))).toMatchObject({
-        description: 'Feuille de route et livraisons',
+        description: 'Roadmap and releases',
         callerRole: 'edit',
         callerCanManage: false,
       });
-      produit = await readSpace(camille, produit.id);
+      product = await readSpace(camille, product.id);
     });
 
     it('still hides a private space of Hugo from the owner and the admin of the organization', async () => {
-      carnet = (await createSpace(hugo, { name: 'Carnet', prefix: 'CRN', visibility: 'private' }))
-        .space;
+      notebook = (
+        await createSpace(hugo, { name: 'Notebook', prefix: 'CRN', visibility: 'private' })
+      ).space;
 
-      expect(carnet).toMatchObject({ callerRole: 'edit', callerCanManage: true });
+      expect(notebook).toMatchObject({ callerRole: 'edit', callerCanManage: true });
       for (const viewer of [camille, ines]) {
         expectProblem(
-          await send('get', `/internal/v1/spaces/${carnet.id}`, viewer),
+          await send('get', `/internal/v1/spaces/${notebook.id}`, viewer),
           404,
           'space.not-found',
         );
-        expect((await spacesSeenBy(viewer)).map((space) => space.id)).not.toContain(carnet.id);
+        expect((await spacesSeenBy(viewer)).map((space) => space.id)).not.toContain(notebook.id);
       }
     });
   });
@@ -2676,17 +2678,17 @@ describe('the access model: grants, the switch, the effective role and access re
 
       await ask(lea, { spaceId: randomUUID() });
       await ask(lea, {
-        spaceId: direction.id,
-        message: '  Je dois chiffrer la part outillage du budget 2027.  ',
+        spaceId: management.id,
+        message: '  I need to estimate the tooling share of the 2027 budget.  ',
       });
       await ask(lea, { listId: backlog.id });
       await ask(lea, { taskKey: 'ZZZ-999' });
       await ask(lea, { taskKey: budgetTask.key, message: '' });
-      await ask(lea, { spaceId: recherche.id });
-      await ask(nadia, { spaceId: direction.id });
-      await ask(nadia, { listId: budget.id, message: 'Pour suivre le budget' });
-      await ask(hugo, { listId: directionList.id });
-      await ask(chloe, { spaceId: direction.id });
+      await ask(lea, { spaceId: research.id });
+      await ask(nadia, { spaceId: management.id });
+      await ask(nadia, { listId: budget.id, message: 'To follow the budget' });
+      await ask(hugo, { listId: managementList.id });
+      await ask(chloe, { spaceId: management.id });
 
       const stored = await asSystem<{
         readonly id: string;
@@ -2721,18 +2723,18 @@ describe('the access model: grants, the switch, the effective role and access re
       ).toEqual([
         {
           target: 'space',
-          target_id: direction.id,
-          space_id: direction.id,
+          target_id: management.id,
+          space_id: management.id,
           list_id: null,
           task_key: null,
           requester_user_id: lea.userId,
-          message: 'Je dois chiffrer la part outillage du budget 2027.',
+          message: 'I need to estimate the tooling share of the 2027 budget.',
           state: 'pending',
         },
         {
           target: 'task',
           target_id: stored[1]?.task_id,
-          space_id: produit.id,
+          space_id: product.id,
           list_id: budget.id,
           task_key: budgetTask.key,
           requester_user_id: lea.userId,
@@ -2742,18 +2744,18 @@ describe('the access model: grants, the switch, the effective role and access re
         {
           target: 'list',
           target_id: budget.id,
-          space_id: produit.id,
+          space_id: product.id,
           list_id: budget.id,
           task_key: null,
           requester_user_id: nadia.userId,
-          message: 'Pour suivre le budget',
+          message: 'To follow the budget',
           state: 'pending',
         },
         {
           target: 'list',
-          target_id: directionList.id,
-          space_id: direction.id,
-          list_id: directionList.id,
+          target_id: managementList.id,
+          space_id: management.id,
+          list_id: managementList.id,
           task_key: null,
           requester_user_id: hugo.userId,
           message: null,
@@ -2761,8 +2763,8 @@ describe('the access model: grants, the switch, the effective role and access re
         },
         {
           target: 'space',
-          target_id: direction.id,
-          space_id: direction.id,
+          target_id: management.id,
+          space_id: management.id,
           list_id: null,
           task_key: null,
           requester_user_id: chloe.userId,
@@ -2782,23 +2784,23 @@ describe('the access model: grants, the switch, the effective role and access re
         actor: { type: 'user', id: lea.userId },
         version: 1,
         accessRequestId: requestId('R1'),
-        spaceId: direction.id,
-        spaceName: 'Direction',
+        spaceId: management.id,
+        spaceName: 'Management',
         spaceOwnerUserId: camille.userId,
         requesterUserId: lea.userId,
-        message: 'Je dois chiffrer la part outillage du budget 2027.',
+        message: 'I need to estimate the tooling share of the 2027 budget.',
       });
       const [taskRequested] = await outboxOf('accessRequestId', requestId('R2'));
       expect(
         conforms(taskEventSchemas['task.access-requested.v1'], taskRequested?.payload),
       ).toMatchObject({
         version: 1,
-        spaceId: produit.id,
+        spaceId: product.id,
         listId: budget.id,
         key: budgetTask.key,
-        spaceName: 'Produit',
+        spaceName: 'Product',
         listName: 'Budget 2027',
-        name: 'Chiffrer l’outillage',
+        name: 'Estimate the tooling costs',
         spaceOwnerUserId: camille.userId,
         message: null,
       });
@@ -2822,7 +2824,7 @@ describe('the access model: grants, the switch, the effective role and access re
         `select count(*)::int as total from outbox_events where event_name like '%.access-requested.v1'`,
       );
 
-      await ask(lea, { spaceId: direction.id, message: 'Autre message' });
+      await ask(lea, { spaceId: management.id, message: 'Another message' });
       await ask(lea, { taskKey: budgetTask.key });
 
       expect(await countRows('access_requests', 'true')).toBe(before);
@@ -2835,7 +2837,7 @@ describe('the access model: grants, the switch, the effective role and access re
         `select message from access_requests where organization_id = $1 and id = $2`,
         [atelierNordId, requestId('R1')],
       );
-      expect(row?.message).toBe('Je dois chiffrer la part outillage du budget 2027.');
+      expect(row?.message).toBe('I need to estimate the tooling share of the 2027 budget.');
     });
 
     // The existence oracle: what a caller learns from a request must not depend on the target. The
@@ -2850,8 +2852,8 @@ describe('the access model: grants, the switch, the effective role and access re
     // meets the hourly limit.
     it('answers a stored request, a request not stored and an unknown target alike: same status, headers and body, and the same timing class', async () => {
       const targets = {
-        stored: direction.id,
-        existing: produit.id,
+        stored: management.id,
+        existing: product.id,
         unknown: randomUUID(),
       } as const;
       const kinds = ['stored', 'existing', 'unknown'] as const;
@@ -2866,7 +2868,7 @@ describe('the access model: grants, the switch, the effective role and access re
         await asSystem(
           `delete from access_requests
             where organization_id = $1 and requester_user_id = $2 and target = 'space' and target_id = $3`,
-          [atelierNordId, hugo.userId, direction.id],
+          [atelierNordId, hugo.userId, management.id],
         );
       };
 
@@ -2890,7 +2892,7 @@ describe('the access model: grants, the switch, the effective role and access re
               contentLength: response.headers['content-length'] ?? null,
             }),
           );
-          expect(await pendingRequestOf(hugo, 'space', direction.id)).toEqual(
+          expect(await pendingRequestOf(hugo, 'space', management.id)).toEqual(
             kind === 'stored' ? expect.any(String) : undefined,
           );
           if (round > 0) {
@@ -2920,8 +2922,8 @@ describe('the access model: grants, the switch, the effective role and access re
 
       for (const body of [
         {},
-        { spaceId: direction.id, listId: backlog.id },
-        { message: 'Bonjour' },
+        { spaceId: management.id, listId: backlog.id },
+        { message: 'Hello' },
       ]) {
         const response = await send('post', '/internal/v1/access-requests', lea, { body });
         expectProblem(response, 400, 'request.invalid', {
@@ -2938,7 +2940,7 @@ describe('the access model: grants, the switch, the effective role and access re
         await ask(ines, { spaceId: randomUUID() });
       }
       const refused = await send('post', '/internal/v1/access-requests', ines, {
-        body: { spaceId: direction.id },
+        body: { spaceId: management.id },
       });
       const again = await send('post', '/internal/v1/access-requests', ines, {
         body: { spaceId: randomUUID() },
@@ -2960,7 +2962,7 @@ describe('the access model: grants, the switch, the effective role and access re
         expect(retryAfter).toBeLessThanOrEqual(3_600);
       }
       expect(await countRows('access_request_attempts', 'user_id = $2', ines.userId)).toBe(10);
-      expect(await pendingRequestOf(ines, 'space', direction.id)).toBeUndefined();
+      expect(await pendingRequestOf(ines, 'space', management.id)).toBeUndefined();
       await forgetAttempts(ines);
     });
 
@@ -2989,11 +2991,11 @@ describe('the access model: grants, the switch, the effective role and access re
       expect(all.items.find((item) => item.id === r1)).toEqual({
         id: r1,
         target: 'space',
-        spaceId: direction.id,
+        spaceId: management.id,
         listId: null,
         task: null,
         requester: { userId: lea.userId },
-        message: 'Je dois chiffrer la part outillage du budget 2027.',
+        message: 'I need to estimate the tooling share of the 2027 budget.',
         state: 'pending',
         role: null,
         createdAt: expect.any(String) as unknown,
@@ -3002,9 +3004,9 @@ describe('the access model: grants, the switch, the effective role and access re
       });
       expect(all.items.find((item) => item.id === r2)).toMatchObject({
         target: 'task',
-        spaceId: produit.id,
+        spaceId: product.id,
         listId: budget.id,
-        task: { key: budgetTask.key, name: 'Chiffrer l’outillage', status: 'todo' },
+        task: { key: budgetTask.key, name: 'Estimate the tooling costs', status: 'todo' },
       });
 
       const walked: string[] = [];
@@ -3020,14 +3022,14 @@ describe('the access model: grants, the switch, the effective role and access re
       } while (cursor !== null);
       expect(walked).toEqual([r5, r4, r3, r2, r1]);
 
-      const ofDirection = await pendingSeenBy(camille, `spaceId=${direction.id}`);
-      expect(ofDirection.items.map((item) => item.id)).toEqual([r5, r4, r1]);
-      expect(ofDirection.total).toBe(3);
+      const ofManagement = await pendingSeenBy(camille, `spaceId=${management.id}`);
+      expect(ofManagement.items.map((item) => item.id)).toEqual([r5, r4, r1]);
+      expect(ofManagement.total).toBe(3);
       const ofBudget = await pendingSeenBy(camille, `listId=${budget.id}`);
       expect(ofBudget.items.map((item) => item.id)).toEqual([r3, r2]);
       expect(ofBudget.total).toBe(2);
       expect(
-        (await pendingSeenBy(camille, `spaceId=${produit.id}`)).items.map((item) => item.id),
+        (await pendingSeenBy(camille, `spaceId=${product.id}`)).items.map((item) => item.id),
       ).toEqual([r3, r2]);
 
       const ofInes = await pendingSeenBy(ines);
@@ -3035,7 +3037,7 @@ describe('the access model: grants, the switch, the effective role and access re
       expect(ofInes.total).toBe(2);
       expect(ofInes.items.find((item) => item.id === r2)?.task).toEqual({
         key: budgetTask.key,
-        name: 'Chiffrer l’outillage',
+        name: 'Estimate the tooling costs',
         status: 'todo',
       });
       for (const viewer of [lea, hugo, nadia]) {
@@ -3045,7 +3047,7 @@ describe('the access model: grants, the switch, the effective role and access re
 
     it('approves a space request with a role: the grant is given, the requester sees the space, and the access and the decision are announced', async () => {
       const r1 = requestId('R1');
-      const eventsBefore = (await outboxOf('spaceId', direction.id)).length;
+      const eventsBefore = (await outboxOf('spaceId', management.id)).length;
 
       const response = await send('post', `/internal/v1/access-requests/${r1}/approval`, camille, {
         body: { role: 'view' },
@@ -3060,11 +3062,11 @@ describe('the access model: grants, the switch, the effective role and access re
         decidedBy: { type: 'user', id: camille.userId },
         decidedAt: expect.any(String) as unknown,
       });
-      expect(await readSpace(lea, direction.id)).toMatchObject({
+      expect(await readSpace(lea, management.id)).toMatchObject({
         callerRole: 'view',
         callerCanManage: false,
       });
-      const events = await outboxSince('spaceId', direction.id, eventsBefore);
+      const events = await outboxSince('spaceId', management.id, eventsBefore);
       expect(events.map((event) => event.event_name)).toEqual([
         'space.access-changed.v1',
         'space.access-request-decided.v1',
@@ -3082,7 +3084,7 @@ describe('the access model: grants, the switch, the effective role and access re
         actor: { type: 'user', id: camille.userId },
         version: 2,
         accessRequestId: r1,
-        spaceId: direction.id,
+        spaceId: management.id,
         requesterUserId: lea.userId,
         decision: 'approved',
         role: 'view',
@@ -3168,7 +3170,7 @@ describe('the access model: grants, the switch, the effective role and access re
 
     it('refuses a request: the answer is announced and nothing else changes', async () => {
       const r4 = requestId('R4');
-      const grantsBefore = await countRows('list_grants', 'list_id = $2', directionList.id);
+      const grantsBefore = await countRows('list_grants', 'list_id = $2', managementList.id);
 
       const response = await send('post', `/internal/v1/access-requests/${r4}/refusal`, camille, {
         body: {},
@@ -3178,17 +3180,17 @@ describe('the access model: grants, the switch, the effective role and access re
       expect(conforms(RefuseAccessRequestInternalResponse, bodyOf(response))).toMatchObject({
         id: r4,
         target: 'list',
-        listId: directionList.id,
+        listId: managementList.id,
         state: 'refused',
         role: null,
         decidedBy: { type: 'user', id: camille.userId },
       });
       expectProblem(
-        await send('get', `/internal/v1/lists/${directionList.id}`, hugo),
+        await send('get', `/internal/v1/lists/${managementList.id}`, hugo),
         404,
         'list.not-found',
       );
-      expect(await countRows('list_grants', 'list_id = $2', directionList.id)).toBe(grantsBefore);
+      expect(await countRows('list_grants', 'list_id = $2', managementList.id)).toBe(grantsBefore);
       const events = await outboxOf('accessRequestId', r4);
       expect(events.map((event) => event.event_name)).toEqual([
         'list.access-requested.v1',
@@ -3228,7 +3230,12 @@ describe('the access model: grants, the switch, the effective role and access re
         );
       }
       expect(
-        await countRows('space_grants', 'space_id = $2 and user_id = $3', direction.id, lea.userId),
+        await countRows(
+          'space_grants',
+          'space_id = $2 and user_id = $3',
+          management.id,
+          lea.userId,
+        ),
       ).toBe(1);
     });
 
@@ -3264,7 +3271,7 @@ describe('the access model: grants, the switch, the effective role and access re
         404,
         'access-request.not-found',
       );
-      expect(await pendingRequestOf(chloe, 'space', direction.id)).toBe(r5);
+      expect(await pendingRequestOf(chloe, 'space', management.id)).toBe(r5);
     });
 
     it('refuses with 422 access.guest-space-forbidden the approval of a space request whose requester became a guest meanwhile', async () => {
@@ -3279,12 +3286,12 @@ describe('the access model: grants, the switch, the effective role and access re
         'access.guest-space-forbidden',
       );
 
-      expect(await pendingRequestOf(chloe, 'space', direction.id)).toBe(r5);
+      expect(await pendingRequestOf(chloe, 'space', management.id)).toBe(r5);
       expect(
         await countRows(
           'space_grants',
           'space_id = $2 and user_id = $3',
-          direction.id,
+          management.id,
           chloe.userId,
         ),
       ).toBe(0);
@@ -3296,10 +3303,10 @@ describe('the access model: grants, the switch, the effective role and access re
       expect(conforms(RefuseAccessRequestInternalResponse, bodyOf(refused)).state).toBe('refused');
     });
 
-    it('stores a request of Léa for the private space "Carnet" of Hugo, for the clean-up to drop', async () => {
-      await ask(lea, { spaceId: carnet.id, message: 'Pour relire les notes' });
+    it('stores a request of Léa for the private space "Notebook" of Hugo, for the clean-up to drop', async () => {
+      await ask(lea, { spaceId: notebook.id, message: 'To review the notes' });
 
-      const id = await pendingRequestOf(lea, 'space', carnet.id);
+      const id = await pendingRequestOf(lea, 'space', notebook.id);
       expect(id).toEqual(expect.any(String));
       requests.set('R6', id ?? '');
       const ofHugo = await pendingSeenBy(hugo);
@@ -3307,19 +3314,19 @@ describe('the access model: grants, the switch, the effective role and access re
     });
 
     it('follows a task request to the current list of its task: the editors of the new list read and approve it, the grant is on the new list, and the editors of the former list no longer answer it', async () => {
-      const achats = await createList(camille, produit.id, {
-        name: 'Achats',
+      const purchasing = await createList(camille, product.id, {
+        name: 'Purchasing',
         organizationAccess: false,
       });
-      const fournisseurs = await createList(camille, produit.id, {
-        name: 'Fournisseurs',
+      const suppliers = await createList(camille, product.id, {
+        name: 'Suppliers',
         organizationAccess: false,
       });
-      await grant(camille, 'lists', achats.id, ines.userId, 'edit');
-      await grant(camille, 'lists', fournisseurs.id, hugo.userId, 'edit');
-      const screens = await createTask(camille, achats.id, { name: 'Commander les écrans' });
+      await grant(camille, 'lists', purchasing.id, ines.userId, 'edit');
+      await grant(camille, 'lists', suppliers.id, hugo.userId, 'edit');
+      const screens = await createTask(camille, purchasing.id, { name: 'Order the screens' });
       await forgetAttempts(mathis);
-      await ask(mathis, { taskKey: screens.key, message: 'Pour suivre la commande' });
+      await ask(mathis, { taskKey: screens.key, message: 'To follow the order' });
       const [stored] = await asSystem<{ readonly id: string; readonly list_id: string }>(
         `select id::text as id, list_id::text as list_id from access_requests
           where organization_id = $1 and requester_user_id = $2 and target = 'task' and task_key = $3
@@ -3327,30 +3334,30 @@ describe('the access model: grants, the switch, the effective role and access re
         [atelierNordId, mathis.userId, screens.key],
       );
       const r7 = stored?.id ?? '';
-      expect(stored?.list_id).toBe(achats.id);
+      expect(stored?.list_id).toBe(purchasing.id);
       expect((await pendingSeenBy(ines)).items.find((item) => item.id === r7)).toMatchObject({
         target: 'task',
-        spaceId: produit.id,
-        listId: achats.id,
-        task: { key: screens.key, name: 'Commander les écrans', status: 'todo' },
+        spaceId: product.id,
+        listId: purchasing.id,
+        task: { key: screens.key, name: 'Order the screens', status: 'todo' },
       });
       expect((await pendingSeenBy(hugo)).items.map((item) => item.id)).not.toContain(r7);
 
       const moved = await send('patch', `/internal/v1/tasks/${screens.key}`, camille, {
-        body: { listId: fournisseurs.id },
+        body: { listId: suppliers.id },
       });
       expect(moved.status).toBe(200);
-      expect(conforms(UpdateTaskInternalResponse, bodyOf(moved)).listId).toBe(fournisseurs.id);
+      expect(conforms(UpdateTaskInternalResponse, bodyOf(moved)).listId).toBe(suppliers.id);
 
       const ofHugo = await pendingSeenBy(hugo);
       expect(ofHugo.items.map((item) => item.id)).toEqual([r7, requestId('R6')]);
-      expect(ofHugo.items[0]).toMatchObject({ listId: fournisseurs.id, spaceId: produit.id });
-      expect(await pendingSeenBy(hugo, `listId=${fournisseurs.id}`)).toMatchObject({
+      expect(ofHugo.items[0]).toMatchObject({ listId: suppliers.id, spaceId: product.id });
+      expect(await pendingSeenBy(hugo, `listId=${suppliers.id}`)).toMatchObject({
         total: 1,
         items: [{ id: r7 }],
       });
       expect((await pendingSeenBy(ines)).items.map((item) => item.id)).not.toContain(r7);
-      expect((await pendingSeenBy(camille, `listId=${achats.id}`)).total).toBe(0);
+      expect((await pendingSeenBy(camille, `listId=${purchasing.id}`)).total).toBe(0);
       expectProblem(
         await send('post', `/internal/v1/access-requests/${r7}/approval`, ines, {
           body: { role: 'view' },
@@ -3363,7 +3370,7 @@ describe('the access model: grants, the switch, the effective role and access re
         404,
         'access-request.not-found',
       );
-      const fournisseursEvents = (await outboxOf('listId', fournisseurs.id)).length;
+      const suppliersEvents = (await outboxOf('listId', suppliers.id)).length;
 
       const approved = await send('post', `/internal/v1/access-requests/${r7}/approval`, hugo, {
         body: { role: 'view' },
@@ -3373,25 +3380,30 @@ describe('the access model: grants, the switch, the effective role and access re
       expect(conforms(ApproveAccessRequestInternalResponse, bodyOf(approved))).toMatchObject({
         id: r7,
         target: 'task',
-        spaceId: produit.id,
-        listId: fournisseurs.id,
+        spaceId: product.id,
+        listId: suppliers.id,
         task: { key: screens.key },
         requester: { userId: mathis.userId },
         state: 'approved',
         role: 'view',
         decidedBy: { type: 'user', id: hugo.userId },
       });
-      expect(await readList(mathis, fournisseurs.id)).toMatchObject({ callerRole: 'view' });
+      expect(await readList(mathis, suppliers.id)).toMatchObject({ callerRole: 'view' });
       expectProblem(
-        await send('get', `/internal/v1/lists/${achats.id}`, mathis),
+        await send('get', `/internal/v1/lists/${purchasing.id}`, mathis),
         404,
         'list.not-found',
       );
       expect(
         await read(GetTaskInternalResponse, `/internal/v1/tasks/${screens.key}`, mathis),
-      ).toMatchObject({ key: screens.key, listId: fournisseurs.id });
+      ).toMatchObject({ key: screens.key, listId: suppliers.id });
       expect(
-        await countRows('list_grants', 'list_id = $2 and user_id = $3', achats.id, mathis.userId),
+        await countRows(
+          'list_grants',
+          'list_id = $2 and user_id = $3',
+          purchasing.id,
+          mathis.userId,
+        ),
       ).toBe(0);
       const events = await outboxOf('accessRequestId', r7);
       expect(events.map((event) => event.event_name)).toEqual([
@@ -3400,20 +3412,20 @@ describe('the access model: grants, the switch, the effective role and access re
       ]);
       expect(
         conforms(taskEventSchemas['task.access-requested.v1'], events[0]?.payload),
-      ).toMatchObject({ listId: achats.id, key: screens.key, message: 'Pour suivre la commande' });
+      ).toMatchObject({ listId: purchasing.id, key: screens.key, message: 'To follow the order' });
       expect(
         conforms(taskEventSchemas['task.access-request-decided.v1'], events[1]?.payload),
       ).toMatchObject({
         actor: { type: 'user', id: hugo.userId },
         version: 2,
-        spaceId: produit.id,
-        listId: fournisseurs.id,
+        spaceId: product.id,
+        listId: suppliers.id,
         key: screens.key,
         requesterUserId: mathis.userId,
         decision: 'approved',
         role: 'view',
       });
-      const granted = await outboxSince('listId', fournisseurs.id, fournisseursEvents);
+      const granted = await outboxSince('listId', suppliers.id, suppliersEvents);
       expect(granted.map((event) => event.event_name)).toEqual([
         'list.access-changed.v1',
         'task.access-request-decided.v1',
@@ -3422,21 +3434,21 @@ describe('the access model: grants, the switch, the effective role and access re
         conforms(taskEventSchemas['list.access-changed.v1'], granted[0]?.payload),
       ).toMatchObject({
         actor: { type: 'user', id: hugo.userId },
-        listId: fournisseurs.id,
+        listId: suppliers.id,
         changed: ['grants'],
         changedUserIds: [mathis.userId],
       });
     });
 
     it('answers 404 access-request.not-found to the approval and the refusal of a request whose requester was removed meanwhile, while the clean-up has not dropped it yet', async () => {
-      await grant(hugo, 'spaces', carnet.id, noe.userId, 'view');
-      await ask(noe, { spaceId: direction.id, message: 'Pour préparer le comité' });
-      const id = await pendingRequestOf(noe, 'space', direction.id);
+      await grant(hugo, 'spaces', notebook.id, noe.userId, 'view');
+      await ask(noe, { spaceId: management.id, message: 'To prepare the committee meeting' });
+      const id = await pendingRequestOf(noe, 'space', management.id);
       expect(id).toEqual(expect.any(String));
 
-      // The batch of his grants waits on "Carnet" while it is held, so his request is still there
+      // The batch of his grants waits on "Notebook" while it is held, so his request is still there
       // when Camille answers it.
-      await whileSpaceHeld(carnet.id, async () => {
+      await whileSpaceHeld(notebook.id, async () => {
         await deliver(toPublishedEvent('removed', atelierNordId, noe, 'member', 2));
 
         expectProblem(
@@ -3453,12 +3465,12 @@ describe('the access model: grants, the switch, the effective role and access re
           404,
           'access-request.not-found',
         );
-        expect(await pendingRequestOf(noe, 'space', direction.id)).toBe(id);
+        expect(await pendingRequestOf(noe, 'space', management.id)).toBe(id);
         expect(
           await countRows(
             'space_grants',
             'space_id = $2 and user_id = $3',
-            direction.id,
+            management.id,
             noe.userId,
           ),
         ).toBe(0);
@@ -3471,8 +3483,8 @@ describe('the access model: grants, the switch, the effective role and access re
     }, 240_000);
 
     it('refuses with 422 access.grant-limit-reached the approval of a request for a list that holds 200 grants, and keeps the request pending', async () => {
-      const salon = await createList(camille, produit.id, {
-        name: 'Salon professionnel',
+      const tradeShow = await createList(camille, product.id, {
+        name: 'Trade show',
         organizationAccess: false,
       });
       await asSystem(
@@ -3485,11 +3497,11 @@ describe('the access model: grants, the switch, the effective role and access re
          insert into list_grants
            (organization_id, list_id, space_id, user_id, member_id, role, granted_by_type, granted_by_id)
          select $1, $2, $3, user_id, id, 'view', 'user', $4 from imported`,
-        [atelierNordId, salon.id, produit.id, camille.userId],
+        [atelierNordId, tradeShow.id, product.id, camille.userId],
       );
       await forgetAttempts(chloe);
-      await ask(chloe, { listId: salon.id });
-      const id = await pendingRequestOf(chloe, 'list', salon.id);
+      await ask(chloe, { listId: tradeShow.id });
+      const id = await pendingRequestOf(chloe, 'list', tradeShow.id);
       expect(id).toEqual(expect.any(String));
 
       expectProblem(
@@ -3500,10 +3512,10 @@ describe('the access model: grants, the switch, the effective role and access re
         'access.grant-limit-reached',
       );
 
-      expect(await pendingRequestOf(chloe, 'list', salon.id)).toBe(id);
-      expect(await countRows('list_grants', 'list_id = $2', salon.id)).toBe(200);
+      expect(await pendingRequestOf(chloe, 'list', tradeShow.id)).toBe(id);
+      expect(await countRows('list_grants', 'list_id = $2', tradeShow.id)).toBe(200);
       expect(await outboxOf('accessRequestId', id ?? '')).toHaveLength(1);
-      expect((await readList(camille, salon.id)).version).toBe(1);
+      expect((await readList(camille, tradeShow.id)).version).toBe(1);
       const refused = await send(
         'post',
         `/internal/v1/access-requests/${id ?? ''}/refusal`,
@@ -3539,8 +3551,8 @@ describe('the access model: grants, the switch, the effective role and access re
       const path = '/internal/v1/notification-subjects/resolve';
       const body = {
         subjects: [
-          { subject: { kind: 'task-key', taskKey: entretiensTask.key } },
-          { subject: { kind: 'list', listId: entretiens.id } },
+          { subject: { kind: 'task-key', taskKey: interviewsTask.key } },
+          { subject: { kind: 'list', listId: interviews.id } },
           { subject: { kind: 'task-id', taskId: randomUUID() } },
         ],
       };
@@ -3563,7 +3575,7 @@ describe('the access model: grants, the switch, the effective role and access re
       const display = {
         subjects: [
           {
-            subject: { kind: 'task-key', taskKey: entretiensTask.key },
+            subject: { kind: 'task-key', taskKey: interviewsTask.key },
             display: { commentId: randomUUID() },
           },
         ],
@@ -3576,8 +3588,8 @@ describe('the access model: grants, the switch, the effective role and access re
             visible: true,
             display: {
               taskId: expect.stringMatching(/^[0-9a-f-]{36}$/u) as unknown,
-              taskKey: entretiensTask.key,
-              taskName: entretiensTask.name,
+              taskKey: interviewsTask.key,
+              taskName: interviewsTask.name,
               commentExcerpt: null,
             },
           },
@@ -3605,7 +3617,7 @@ describe('the access model: grants, the switch, the effective role and access re
           version: 1,
           authorizationRequestId,
           recipientId,
-          subject: { kind: 'task-key', taskKey: entretiensTask.key },
+          subject: { kind: 'task-key', taskKey: interviewsTask.key },
           expiresAt: new Date(now + 30_000).toISOString(),
         });
         const before = consumerInfo(handler).delivered.consumer_seq;
@@ -3667,7 +3679,7 @@ describe('the access model: grants, the switch, the effective role and access re
     });
 
     it('authorizes attachment checks only for the API gateway with a current role', async () => {
-      const path = `/internal/v1/tasks/${entretiensTask.key}/attachment-access`;
+      const path = `/internal/v1/tasks/${interviewsTask.key}/attachment-access`;
       for (const mode of ['read', 'write']) {
         const allowed = await send('get', `${path}?mode=${mode}`, hugo);
         expect(allowed.status).toBe(204);
@@ -3709,10 +3721,10 @@ describe('the access model: grants, the switch, the effective role and access re
     it('answers the role of the actor on a list and on a task to the realtime gateway', async () => {
       const realtime = { issuer: 'realtime-gateway' } as const;
       for (const [viewer, listId, spaceId, role] of [
-        [lea, entretiens.id, recherche.id, 'view'],
-        [hugo, entretiens.id, recherche.id, 'edit'],
-        [nadia, sprint14.id, produit.id, 'edit'],
-        [lea, budget.id, produit.id, 'comment'],
+        [lea, interviews.id, research.id, 'view'],
+        [hugo, interviews.id, research.id, 'edit'],
+        [nadia, sprint14.id, product.id, 'edit'],
+        [lea, budget.id, product.id, 'comment'],
       ] as const) {
         const response = await send('get', `/internal/v1/lists/${listId}/access`, viewer, realtime);
         expect(response.status).toBe(200);
@@ -3724,8 +3736,8 @@ describe('the access model: grants, the switch, the effective role and access re
         });
       }
       for (const [viewer, task, role] of [
-        [lea, entretiensTask, 'view'],
-        [hugo, entretiensTask, 'edit'],
+        [lea, interviewsTask, 'view'],
+        [hugo, interviewsTask, 'edit'],
         [nadia, calendarTask, 'edit'],
       ] as const) {
         const stored = await asSystem<{ readonly id: string }>(
@@ -3754,7 +3766,7 @@ describe('the access model: grants, the switch, the effective role and access re
       const realtime = { issuer: 'realtime-gateway' } as const;
 
       expectProblem(
-        await send('get', `/internal/v1/lists/${entretiens.id}/access`, camille, realtime),
+        await send('get', `/internal/v1/lists/${interviews.id}/access`, camille, realtime),
         404,
         'list.not-found',
       );
@@ -3769,7 +3781,7 @@ describe('the access model: grants, the switch, the effective role and access re
         'list.not-found',
       );
       expectProblem(
-        await send('get', `/internal/v1/tasks/${entretiensTask.key}/access`, camille, realtime),
+        await send('get', `/internal/v1/tasks/${interviewsTask.key}/access`, camille, realtime),
         404,
         'task.not-found',
       );
@@ -3787,26 +3799,26 @@ describe('the access model: grants, the switch, the effective role and access re
 
     it('refuses a token of the API gateway on the access checks, and a token of the realtime gateway everywhere else, with 403 auth.issuer-not-allowed', async () => {
       expectProblem(
-        await send('get', `/internal/v1/lists/${entretiens.id}/access`, lea),
+        await send('get', `/internal/v1/lists/${interviews.id}/access`, lea),
         403,
         'auth.issuer-not-allowed',
       );
       expectProblem(
-        await send('get', `/internal/v1/tasks/${entretiensTask.key}/access`, lea),
+        await send('get', `/internal/v1/tasks/${interviewsTask.key}/access`, lea),
         403,
         'auth.issuer-not-allowed',
       );
       const realtime = { issuer: 'realtime-gateway' } as const;
       for (const [method, path, body] of [
         ['get', '/internal/v1/spaces', undefined],
-        ['get', `/internal/v1/spaces/${recherche.id}`, undefined],
-        ['get', `/internal/v1/lists/${entretiens.id}`, undefined],
-        ['get', `/internal/v1/tasks/${entretiensTask.key}`, undefined],
-        ['get', `/internal/v1/spaces/${recherche.id}/grants`, undefined],
-        ['get', `/internal/v1/lists/${entretiens.id}/grants`, undefined],
-        ['put', `/internal/v1/lists/${entretiens.id}/grants/${mathis.userId}`, { role: 'view' }],
+        ['get', `/internal/v1/spaces/${research.id}`, undefined],
+        ['get', `/internal/v1/lists/${interviews.id}`, undefined],
+        ['get', `/internal/v1/tasks/${interviewsTask.key}`, undefined],
+        ['get', `/internal/v1/spaces/${research.id}/grants`, undefined],
+        ['get', `/internal/v1/lists/${interviews.id}/grants`, undefined],
+        ['put', `/internal/v1/lists/${interviews.id}/grants/${mathis.userId}`, { role: 'view' }],
         ['get', '/internal/v1/access-requests', undefined],
-        ['post', '/internal/v1/access-requests', { spaceId: direction.id }],
+        ['post', '/internal/v1/access-requests', { spaceId: management.id }],
       ] as const) {
         expectProblem(
           await send(method, path, hugo, { ...realtime, ...(body === undefined ? {} : { body }) }),
@@ -3821,26 +3833,22 @@ describe('the access model: grants, the switch, the effective role and access re
     const tables = ['space_grants', 'list_grants', 'access_requests', 'access_request_attempts'];
 
     it('shows the second organization none of the rows of Atelier Nord in the four tables', async () => {
-      const boutique = await createSpace(
-        solene,
-        { name: 'Boutique', prefix: 'BOU' },
-        atelierDeltaId,
-      );
+      const shop = await createSpace(solene, { name: 'Shop', prefix: 'BOU' }, atelierDeltaId);
       const other = randomUUID();
       await asSystem(
         `insert into space_grants (organization_id, space_id, user_id, role, granted_by_type, granted_by_id)
          values ($1, $2, $3, 'view', 'user', $4)`,
-        [atelierDeltaId, boutique.space.id, other, solene.userId],
+        [atelierDeltaId, shop.space.id, other, solene.userId],
       );
       await asSystem(
         `insert into list_grants (organization_id, list_id, space_id, user_id, role, granted_by_type, granted_by_id)
          values ($1, $2, $3, $4, 'view', 'user', $5)`,
-        [atelierDeltaId, boutique.firstList.id, boutique.space.id, other, solene.userId],
+        [atelierDeltaId, shop.firstList.id, shop.space.id, other, solene.userId],
       );
       await asSystem(
         `insert into access_requests (organization_id, target, target_id, space_id, requester_user_id)
          values ($1, 'space', $2, $2, $3)`,
-        [atelierDeltaId, boutique.space.id, other],
+        [atelierDeltaId, shop.space.id, other],
       );
       await asSystem(
         `insert into access_request_attempts (organization_id, user_id) values ($1, $2)`,
@@ -3884,19 +3892,19 @@ describe('the access model: grants, the switch, the effective role and access re
           table: 'space_grants',
           sql: `insert into space_grants (organization_id, space_id, user_id, role, granted_by_type, granted_by_id)
                 values ($1, $2, $3, 'edit', 'user', $4)`,
-          params: [atelierNordId, produit.id, intruder, intruder],
+          params: [atelierNordId, product.id, intruder, intruder],
         },
         {
           table: 'list_grants',
           sql: `insert into list_grants (organization_id, list_id, space_id, user_id, role, granted_by_type, granted_by_id)
                 values ($1, $2, $3, $4, 'edit', 'user', $5)`,
-          params: [atelierNordId, backlog.id, produit.id, intruder, intruder],
+          params: [atelierNordId, backlog.id, product.id, intruder, intruder],
         },
         {
           table: 'access_requests',
           sql: `insert into access_requests (organization_id, target, target_id, space_id, requester_user_id)
                 values ($1, 'space', $2, $2, $3)`,
-          params: [atelierNordId, produit.id, intruder],
+          params: [atelierNordId, product.id, intruder],
         },
         {
           table: 'access_request_attempts',
@@ -3974,7 +3982,7 @@ describe('the access model: grants, the switch, the effective role and access re
            from lists where organization_id = $1 and space_id = $2 and name like 'Archive %'`,
         [atelierNordId, archives.id, lea.userId, camille.userId, lea.memberId],
       );
-      // "Recherche" (view), "Communauté" (edit) and "Direction" (view, the approved request), then
+      // "Research" (view), "Community" (edit) and "Management" (view, the approved request), then
       // "Budget 2027" (comment, the approved task request) and the 130 lists of the import.
       expect(await countRows('space_grants', 'user_id = $2', lea.userId)).toBe(3);
       expect(await countRows('list_grants', 'user_id = $2', lea.userId)).toBe(131);
@@ -3985,7 +3993,7 @@ describe('the access model: grants, the switch, the effective role and access re
           lea.userId,
         ),
       ).toBe(1);
-      // Her request for "Carnet" waits; the two the owners answered stay until she leaves.
+      // Her request for "Notebook" waits; the two the owners answered stay until she leaves.
       expect(
         await countRows(
           'access_requests',
@@ -4052,14 +4060,14 @@ describe('the access model: grants, the switch, the effective role and access re
       expect(events.filter((event) => event.event_name === 'space.access-changed.v1')).toHaveLength(
         3,
       );
-      const ofRecherche = (await outboxOf('spaceId', recherche.id))
+      const ofResearch = (await outboxOf('spaceId', research.id))
         .filter((event) => event.event_name === 'space.access-changed.v1')
         .at(-1);
       expect(
-        conforms(taskEventSchemas['space.access-changed.v1'], ofRecherche?.payload),
+        conforms(taskEventSchemas['space.access-changed.v1'], ofResearch?.payload),
       ).toMatchObject({
         actor: { type: 'system', id: 'task-service' },
-        version: recherche.version + 1,
+        version: research.version + 1,
         grants: [
           { userId: ines.userId, role: 'comment' },
           { userId: mathis.userId, role: 'edit' },
@@ -4081,20 +4089,20 @@ describe('the access model: grants, the switch, the effective role and access re
           },
         },
       ]);
-      recherche = await readSpace(hugo, recherche.id);
+      research = await readSpace(hugo, research.id);
     }, 240_000);
 
     it('revokes the former membership grants before cleanup and preserves a new grant when Léa rejoins', async () => {
       const again: Person = { userId: lea.userId, memberId: leaSecondMemberId };
       await deliver(toPublishedEvent('joined', atelierNordId, again, 'member', 1));
-      await grant(hugo, 'spaces', recherche.id, lea.userId, 'view');
+      await grant(hugo, 'spaces', research.id, lea.userId, 'view');
       await grant(camille, 'lists', budget.id, lea.userId, 'comment');
       outcomes.length = 0;
 
-      // The batch of the grants locks the spaces of the grants, "Produit" then "Recherche": while
-      // "Recherche" is held its attempt fails on the lock timeout (5 s), and Léa joins again before
+      // The batch of the grants locks the spaces of the grants, "Product" then "Research": while
+      // "Research" is held its attempt fails on the lock timeout (5 s), and Léa joins again before
       // the retry.
-      await whileSpaceHeld(recherche.id, async () => {
+      await whileSpaceHeld(research.id, async () => {
         await deliver(toPublishedEvent('removed', atelierNordId, again, 'member', 2));
         await vi.waitFor(
           async () => {
@@ -4114,12 +4122,12 @@ describe('the access model: grants, the switch, the effective role and access re
           ),
         );
 
-        // The removed membership still has physical rows while the retry waits on Recherche.
+        // The removed membership still has physical rows while the retry waits on Research.
         // Neither row can grant access to the new membership.
         expect(await countRows('space_grants', 'user_id = $2', lea.userId)).toBe(1);
         expect(await countRows('list_grants', 'user_id = $2', lea.userId)).toBe(1);
         expectProblem(
-          await send('get', `/internal/v1/spaces/${recherche.id}`, lea),
+          await send('get', `/internal/v1/spaces/${research.id}`, lea),
           404,
           'space.not-found',
         );
@@ -4128,8 +4136,8 @@ describe('the access model: grants, the switch, the effective role and access re
           404,
           'list.not-found',
         );
-        expect((await spacesSeenBy(lea)).map((space) => space.id)).not.toContain(recherche.id);
-        expect((await listsSeenBy(lea, produit.id)).map((list) => list.id)).not.toContain(
+        expect((await spacesSeenBy(lea)).map((space) => space.id)).not.toContain(research.id);
+        expect((await listsSeenBy(lea, product.id)).map((list) => list.id)).not.toContain(
           budget.id,
         );
 
@@ -4166,7 +4174,7 @@ describe('the access model: grants, the switch, the effective role and access re
       expect(await countRows('space_grants', 'user_id = $2', lea.userId)).toBe(0);
       expect(await countRows('list_grants', 'user_id = $2', lea.userId)).toBe(1);
       expectProblem(
-        await send('get', `/internal/v1/spaces/${recherche.id}`, lea),
+        await send('get', `/internal/v1/spaces/${research.id}`, lea),
         404,
         'space.not-found',
       );
@@ -4191,22 +4199,22 @@ describe('the access model: grants, the switch, the effective role and access re
         `insert into space_grants
            (organization_id, space_id, user_id, role, granted_by_type, granted_by_id, granted_at)
          values ($1, $2, $3, 'view', 'user', $4, now() - interval '1 day')`,
-        [atelierNordId, recherche.id, lea.userId, hugo.userId],
+        [atelierNordId, research.id, lea.userId, hugo.userId],
       );
 
       // The nullable member id models a grant created before membership-scoped grants. Léa has
       // several historical memberships, so its owner cannot be inferred from the current one.
       expectProblem(
-        await send('get', `/internal/v1/spaces/${recherche.id}`, lea),
+        await send('get', `/internal/v1/spaces/${research.id}`, lea),
         404,
         'space.not-found',
       );
-      const before = await readSpace(hugo, recherche.id);
-      const eventsBefore = (await outboxOf('spaceId', recherche.id)).length;
-      const given = await grant(hugo, 'spaces', recherche.id, lea.userId, 'view');
+      const before = await readSpace(hugo, research.id);
+      const eventsBefore = (await outboxOf('spaceId', research.id)).length;
+      const given = await grant(hugo, 'spaces', research.id, lea.userId, 'view');
       expect(given.etag).toBe(etagOf(before.version + 1));
-      expect(await readSpace(lea, recherche.id)).toMatchObject({ callerRole: 'view' });
-      const events = await outboxSince('spaceId', recherche.id, eventsBefore);
+      expect(await readSpace(lea, research.id)).toMatchObject({ callerRole: 'view' });
+      const events = await outboxSince('spaceId', research.id, eventsBefore);
       expect(events.map((event) => event.event_name)).toEqual(['space.access-changed.v1']);
       const givenEvent = conforms(taskEventSchemas['space.access-changed.v1'], events[0]?.payload);
       expect(givenEvent).toMatchObject({
@@ -4226,8 +4234,8 @@ describe('the access model: grants, the switch, the effective role and access re
           memberId: leaSecondMemberId,
         }),
       );
-      expect(await readSpace(lea, recherche.id)).toMatchObject({ callerRole: 'view' });
-      expect(await outboxSince('spaceId', recherche.id, eventsBefore)).toHaveLength(1);
+      expect(await readSpace(lea, research.id)).toMatchObject({ callerRole: 'view' });
+      expect(await outboxSince('spaceId', research.id, eventsBefore)).toHaveLength(1);
     }, 240_000);
   });
 
@@ -4277,11 +4285,11 @@ describe('the access model: grants, the switch, the effective role and access re
                 (select statuses from spaces where organization_id = $5 and id = $6),
                 now() - make_interval(secs => ($4::int - n) * 10)
            from generate_series(0, $4::int - 1) as n`,
-        [organizationId, accounts, shape.owners, shape.spaces, atelierNordId, produit.id],
+        [organizationId, accounts, shape.owners, shape.spaces, atelierNordId, product.id],
       );
       await asSystem(
         `insert into lists (organization_id, space_id, name, color, organization_access, created_at)
-         select s.organization_id, s.id, 'Liste ' || k, 'gris', k % 5 <> 4,
+         select s.organization_id, s.id, 'List ' || k, 'gris', k % 5 <> 4,
                 s.created_at + make_interval(secs => k)
            from spaces as s cross join generate_series(0, $2::int - 1) as k
           where s.organization_id = $1 and s.name like 'Volume %'`,
@@ -4342,7 +4350,7 @@ describe('the access model: grants, the switch, the effective role and access re
         `insert into tasks (organization_id, space_id, list_id, key_prefix, key_number, name, status,
                             priority, due_date, completed_at, created_at, created_by_type, created_by_id)
          select l.organization_id, l.space_id, l.id, 'VOL', (l.rank * $2::int + k + 1)::int,
-                'Tâche importée ' || (l.rank * $2::int + k + 1),
+                'Imported task ' || (l.rank * $2::int + k + 1),
                 case when (l.rank + k) % 10 in (7, 8) then 'done'
                      else (array['todo', 'progress', 'review', 'backlog', 'triage', 'waiting', 'blocked'])[((l.rank + k) % 7)::int + 1]
                 end,
@@ -4364,10 +4372,10 @@ describe('the access model: grants, the switch, the effective role and access re
       );
       await asSystem(
         `insert into task_labels (organization_id, task_id, label_key, name, position)
-         select t.organization_id, t.id, 'étiquette ' || (t.key_number % 40), 'Étiquette ' || (t.key_number % 40), 0
+         select t.organization_id, t.id, 'label ' || (t.key_number % 40), 'Label ' || (t.key_number % 40), 0
            from tasks as t where t.organization_id = $1 and t.key_prefix = 'VOL'
          union all
-         select t.organization_id, t.id, 'thème ' || (t.key_number % 7), 'Thème ' || (t.key_number % 7), 1
+         select t.organization_id, t.id, 'theme ' || (t.key_number % 7), 'Theme ' || (t.key_number % 7), 1
            from tasks as t where t.organization_id = $1 and t.key_prefix = 'VOL' and t.key_number % 2 = 0`,
         [organizationId],
       );
@@ -4683,7 +4691,7 @@ describe('the access model: grants, the switch, the effective role and access re
         ...(await plansOf('visible lists of a guest (ListVisibleListIds)', (db) =>
           new DrizzleTaskListRepository(db).listAccessesVisibleTo(atelierNordId, guest),
         )),
-        ...(await plansOf('first lists of the sidebar of a member ("Accueil")', (db) =>
+        ...(await plansOf('first lists of the sidebar of a member ("Home")', (db) =>
           new DrizzleTaskListRepository(db).listFirstVisibleTo(atelierNordId, member, 6),
         )),
         ...(await plansOf('page of visible spaces of a member', (db) =>
@@ -4773,24 +4781,24 @@ describe('the access model: grants, the switch, the effective role and access re
     // `task_assignees_user_index`, `activity_entries` by `activity_entries_list_index`, and the page
     // of the activity reaches its 51 tasks by `tasks_pkey`. Where the planner joins a whole side by
     // hash, it scans `tasks` (30,000 rows, about 1,000 blocks) rather than probing its key thousands
-    // of times: the 3,000 assignments of "Mes tâches" and "Accueil", and the 5,005 entries of the
+    // of times: the 3,000 assignments of "My tasks" and "Home", and the 5,005 entries of the
     // total of the activity of the list. The labels read every label row of the visible tasks. Those
     // scans are printed for the report, not asserted.
-    it('reads the labels, "Mes tâches", "Accueil" and the activity of a list with the real list ids of a member', async () => {
+    it('reads the labels, "My tasks", "Home" and the activity of a list with the real list ids of a member', async () => {
       expect(visibleListIds.length).toBeGreaterThan(1_000);
       const plans: PlanLine[] = [
         ...(await plansOf('labels page of a member (labelPageStatement)', (db) =>
           db.execute(labelPageStatement(atelierNordId, visibleListIds, null, null, 51)),
         )),
-        ...(await plansOf('"Mes tâches" page (assignedPageStatement)', (db) =>
+        ...(await plansOf('"My tasks" page (assignedPageStatement)', (db) =>
           db.execute(
             assignedPageStatement(atelierNordId, viewer, visibleListIds, 'open', null, 51),
           ),
         )),
-        ...(await plansOf('"Mes tâches" counts (stateCountsStatement)', (db) =>
+        ...(await plansOf('"My tasks" counts (stateCountsStatement)', (db) =>
           db.execute(stateCountsStatement(atelierNordId, viewer, visibleListIds)),
         )),
-        ...(await plansOf('"Accueil" stats (homeStatsStatement)', (db) =>
+        ...(await plansOf('"Home" stats (homeStatsStatement)', (db) =>
           db.execute(homeStatsStatement(atelierNordId, viewer, visibleListIds, today)),
         )),
         ...(await plansOf('activity of a list: page', (db) =>

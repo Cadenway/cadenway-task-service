@@ -22,6 +22,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
 import { appConfigSchema } from '../src/config/app-config.js';
+import { FRENCH_CATALOG } from '../src/infrastructure/localization/french-catalog.js';
 import { mirrorCurrentMembership } from './support/current-membership.fixture.js';
 
 const composeFile = fileURLToPath(new URL('../compose.dev.yaml', import.meta.url));
@@ -416,7 +417,7 @@ describe('shared saved-view routes and PostgreSQL storage', () => {
     });
     expect(duplicate.status, duplicate.text).toBe(201);
     const clone = DuplicateSavedViewInternalResponse.parse(duplicate.body);
-    expect(clone).toMatchObject({ configuration, version: 1, name: `${'🧪'.repeat(72)} (copie)` });
+    expect(clone).toMatchObject({ configuration, version: 1, name: `${'🧪'.repeat(73)} (copy)` });
     expect(clone.id).not.toBe(first.id);
     const replay = await send('post', duplicatePath, options);
     expect(replay.status, replay.text).toBe(201);
@@ -451,6 +452,22 @@ describe('shared saved-view routes and PostgreSQL storage', () => {
     expect(removedSourceReplay.headers.location).toBe(`${path}/${clone.id}`);
     expect(removedSourceReplay.headers['idempotent-replayed']).toBe('true');
     expect(await countViews(clone.listId)).toBe(3);
+  });
+
+  it.each([
+    ['en', 'LVE', ' (copy)'],
+    ['fr-FR', 'LVF', FRENCH_CATALOG.copySuffix],
+  ])('suffixes a duplicated view in the request language %s', async (language, prefix, suffix) => {
+    const { path } = await createList(`Language ${prefix}`, prefix);
+    const source = await createView(path, 'Sprint review');
+    const duplicate = await send('post', `${path}/${source.id}/duplicate`, {
+      headers: { 'Idempotency-Key': randomUUID() },
+      body: { language },
+    });
+    expect(duplicate.status, duplicate.text).toBe(201);
+    expect(DuplicateSavedViewInternalResponse.parse(duplicate.body).name).toBe(
+      `Sprint review${suffix}`,
+    );
   });
 
   it('withholds a saved-view creation receipt after the list grant is revoked', async () => {

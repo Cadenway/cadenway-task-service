@@ -39,7 +39,7 @@ export class TaskDuplicateController {
   @UseGuards(RequiredDuplicateBodyGuard)
   public async duplicate(
     @Param() path: TaskPath,
-    @Body() _body: DuplicateTaskBody,
+    @Body() body: DuplicateTaskBody,
     @Headers('if-match') ifMatch: string | undefined,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -50,6 +50,7 @@ export class TaskDuplicateController {
         ...toCaller(),
         taskKey: path.taskKey,
         expectedVersions: toExpectedVersions(ifMatch),
+        language: body.language,
       }),
     );
     response.setHeader('Location', `/internal/v1/tasks/${result.key}`);

@@ -377,12 +377,12 @@ describe('toChecklistItem and the summaries', () => {
         organizationId: ATELIER_NORD,
         id: CAD_483,
         taskId: CAD_482,
-        text: 'Recette en préproduction',
+        text: 'Pre-production acceptance',
         done: true,
         position: 3,
         createdAt: CREATED_AT,
       }),
-    ).toEqual({ id: CAD_483, text: 'Recette en préproduction', done: true, position: 3 });
+    ).toEqual({ id: CAD_483, text: 'Pre-production acceptance', done: true, position: 3 });
   });
 
   it('builds the summary of a subtask without its description, note or checklist', () => {
@@ -432,12 +432,12 @@ describe('toChecklistItem and the summaries', () => {
       toTaskReference({
         keyPrefix: 'CAD',
         keyNumber: 482,
-        name: 'Refondre l’écran de connexion SSO',
+        name: 'Redesign the SSO sign-in screen',
         status: 'progress',
       }),
     ).toEqual({
       key: 'CAD-482',
-      name: 'Refondre l’écran de connexion SSO',
+      name: 'Redesign the SSO sign-in screen',
       status: 'progress',
     });
   });

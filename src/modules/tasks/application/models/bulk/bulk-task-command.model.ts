@@ -15,4 +15,4 @@ export type BulkTaskCommand =
   | { readonly type: 'unassign'; readonly userId: string }
   | { readonly type: 'move'; readonly listId: string }
   | { readonly type: 'trash' }
-  | { readonly type: 'duplicate' };
+  | { readonly type: 'duplicate'; readonly language?: string | undefined };

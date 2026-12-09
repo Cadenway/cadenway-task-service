@@ -181,7 +181,7 @@ describe('PurgeTrashBatch: one batch of the erasure of the trash of an organizat
     expect(tasks.events).toHaveLength(0);
   });
 
-  it('erases the entries handed over first, with the requester of "Vider la corbeille"', async () => {
+  it('erases the entries handed over first, with the requester of "Empty trash"', async () => {
     const { tasks, useCase } = atelierNord(
       { purgeRequest: { at: NOW, by: camille } },
       { trashedAt: DUE },
@@ -440,7 +440,7 @@ describe('PurgeTrashBatch: one batch of the erasure of the trash of an organizat
     expect(large.events).toHaveLength(526);
   });
 
-  it('erases a large entry handed over with the requester of "Vider la corbeille" for every task', async () => {
+  it('erases a large entry handed over with the requester of "Empty trash" for every task', async () => {
     const { large } = bigEntry({ purgeRequest: { at: NOW, by: camille } });
     const batch = new PurgeTrashBatch(large, new InMemorySpaceDirectory());
 

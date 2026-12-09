@@ -26,13 +26,13 @@ import { EditableListLocator } from './editable-list-locator.service.js';
 /** A list of the private space "Design". */
 const MAQUETTES = '019a7100-0000-7000-8000-000000000003';
 
-/** Atelier Nord: Sprint 14 (version 3) in "Produit", "Maquettes" in the private "Design". */
+/** Atelier Nord: Sprint 14 (version 3) in "Product", "Mockups" in the private "Design". */
 function atelierNord(): InMemorySpaces {
   return new InMemorySpaces({
     spaces: [spaceState(), designState()],
     lists: [
       sprintState({ version: 3 }),
-      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Maquettes' }),
+      backlogState({ id: MAQUETTES, spaceId: DESIGN, name: 'Mockups' }),
     ],
   });
 }

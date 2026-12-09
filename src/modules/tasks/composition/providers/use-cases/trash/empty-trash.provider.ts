@@ -14,7 +14,7 @@ import { TASKS_UNIT_OF_WORK } from '../../../tokens/task/tasks-unit-of-work.toke
  * Constant emptyTrashProvider
  *
  * @description
- * Builds "Vider la corbeille" on the switch of the writes of the trash, the tenant unit of work of
+ * Builds "Empty trash" on the switch of the writes of the trash, the tenant unit of work of
  * the module, the member directory, which reads the role of the actor in the same transaction,
  * and the space directory, which reads the lists.
  *

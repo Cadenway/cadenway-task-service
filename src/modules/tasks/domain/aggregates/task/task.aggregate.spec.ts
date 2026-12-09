@@ -386,7 +386,7 @@ describe('Task.create: a new task in a list the caller sees', () => {
   it('normalizes the name, labels and assignees and keeps the description as sent', () => {
     const draft: TaskDraft = Task.create(
       newTask({
-        name: '  Configurer le domaine vérifié ',
+        name: '  Configure the verified domain ',
         description: '  Markdown **gras**  ',
         labels: [' Auth', 'AUTH', 'Front', 'auth '],
         assignees: [
@@ -408,7 +408,7 @@ describe('Task.create: a new task in a list the caller sees', () => {
       listId: SPRINT_14,
       parentId: null,
       parentKey: null,
-      name: 'Configurer le domaine vérifié',
+      name: 'Configure the verified domain',
       description: '  Markdown **gras**  ',
       descriptionMentions: [],
       status: 'todo',
@@ -656,7 +656,7 @@ describe('Task.restore: a stored task keeps every invariant', () => {
       'checklist positions out of order',
       {
         checklist: [
-          { id: MAQUETTE_VALIDEE, text: 'Maquette validée', done: true, position: 1 },
+          { id: MAQUETTE_VALIDEE, text: 'Approved mockup', done: true, position: 1 },
           { id: RECETTE, text: 'Recette', done: false, position: 1 },
         ],
       },
@@ -680,7 +680,7 @@ describe('Task.update: a patch that changes nothing writes nothing', () => {
     const task: Task = cad482();
     const update: TaskUpdate = task.update(
       {
-        name: ' Refondre l’écran de connexion SSO ',
+        name: ' Redesign the SSO sign-in screen ',
         status: 'progress',
         priority: 'haute',
         dueDate: '2026-11-12',
@@ -1183,8 +1183,8 @@ describe('Task checklist: 100 items, added unticked at the end, ticked or untick
 
     expect(update.changed).toEqual(['checklist']);
     expect(committed(update, 13).checklist.map((item) => item.text)).toEqual([
-      'Maquette validée',
-      'Recette en préproduction',
+      'Approved mockup',
+      'Pre-production acceptance',
       'Revue de sécurité',
     ]);
   });

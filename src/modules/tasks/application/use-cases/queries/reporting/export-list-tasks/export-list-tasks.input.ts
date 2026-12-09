@@ -12,6 +12,9 @@ export interface ExportListTasksInput {
   readonly order: TaskOrder;
   readonly sheetSort: { readonly column: string; readonly direction: 'asc' | 'desc' } | null;
 
+  /** BCP 47 tag of the language of the headers and labels, English without it. */
+  readonly language?: string | undefined;
+
   /** Stops reading the snapshot when its consumer disconnects or exceeds its deadline. */
   readonly signal?: AbortSignal;
   // #endregion

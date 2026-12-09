@@ -36,7 +36,7 @@ function fixture(sources: readonly TaskState[], actorUserId: string = CAMILLE) {
   });
   const copied = placedList({
     id: COPY_LIST,
-    name: 'Sprint 14 (copie)',
+    name: 'Sprint 14 (copy)',
     organizationAccess: false,
     sprint: null,
   });
@@ -86,9 +86,12 @@ describe('DuplicateList', () => {
       root,
       trashed,
     ]);
-    await expect(useCase.execute(input)).resolves.toEqual({ list: copied, taskCount: 4 });
+    await expect(useCase.execute({ ...input, language: 'fr' })).resolves.toEqual({
+      list: copied,
+      taskCount: 4,
+    });
     expect(roster.hold).toHaveBeenCalledTimes(1);
-    expect(destination.create).toHaveBeenCalledWith(ATELIER_NORD, CAMILLE, SPRINT_14);
+    expect(destination.create).toHaveBeenCalledWith(ATELIER_NORD, CAMILLE, SPRINT_14, 'fr');
     const keys = ['CAD-496', 'CAD-497', 'CAD-498', 'CAD-499'];
     const clones = await tasks.run(({ tasks: store }) =>
       Promise.all(

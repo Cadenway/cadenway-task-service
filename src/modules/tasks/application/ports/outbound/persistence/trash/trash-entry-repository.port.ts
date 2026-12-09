@@ -9,7 +9,7 @@ import type { TrashPosition } from '../../../../models/trash/trash-position.mode
  * @description
  * The trash entries of the tenant transaction (`trash_entries`), each read with the key, name and
  * status of its root. Every method filters on the organization. An entry is in the trash until
- * "Vider la corbeille" hands it to the purge (`purgeRequest`); the page, its total and the
+ * "Empty trash" hands it to the purge (`purgeRequest`); the page, its total and the
  * hand-over read the entries still in the trash only. Locks are `FOR UPDATE` and last until the
  * commit; an entry row is locked after the memberships and before its tasks.
  */
@@ -88,7 +88,7 @@ export interface TrashEntryRepository {
    *
    * @description
    * Locks the entries of some lists still in the trash `FOR UPDATE` until the commit, in one
-   * statement ordered by id, before "Vider la corbeille" locks their lists (entries before spaces
+   * statement ordered by id, before "Empty trash" locks their lists (entries before spaces
    * and lists, the global lock order).
    *
    * @param {string} organizationId - The organization of the transaction.
@@ -125,7 +125,7 @@ export interface TrashEntryRepository {
    * Method lockHandedOver
    *
    * @description
-   * Locks the oldest entries "Vider la corbeille" handed to the purge (`purge_requested_at`, then
+   * Locks the oldest entries "Empty trash" handed to the purge (`purge_requested_at`, then
    * id), `FOR UPDATE SKIP LOCKED`, so that two purge jobs of one organization share them.
    *
    * @param {string} organizationId - The organization of the transaction.

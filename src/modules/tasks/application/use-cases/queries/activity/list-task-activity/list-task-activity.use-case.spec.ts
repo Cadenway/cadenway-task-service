@@ -85,7 +85,7 @@ describe('ListTaskActivity: the entries of a task, most recent first', () => {
       occurredAt: entry(3).occurredAt,
       kind: 'priority',
       actor: { type: 'user', id: CAMILLE },
-      task: { key: 'CAD-482', name: 'Refondre l’écran de connexion SSO', status: 'progress' },
+      task: { key: 'CAD-482', name: 'Redesign the SSO sign-in screen', status: 'progress' },
       listId: SPRINT_14,
       change: { kind: 'priority', priority: { from: 'moyenne', to: 'haute' } },
     });

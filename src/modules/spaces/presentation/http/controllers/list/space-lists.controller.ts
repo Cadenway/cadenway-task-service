@@ -84,7 +84,7 @@ export class SpaceListsController {
    * `ETag`. With an `Idempotency-Key` the kit records the answer for 24 hours and replays it.
    * `404 space.not-found` for a space the actor does not see, `403 access.role-insufficient`
    * without `edit` on it, `422 list.sprint-dates-invalid` for an end before the start. The switch
-   * "Accès de l’organisation" is on unless the body turns it off.
+   * "Organization access" is on unless the body turns it off.
    *
    * @param {SpaceListsPath} path - The id of the space.
    * @param {CreateListBody} body - The list, with the defaults of the contract applied.
