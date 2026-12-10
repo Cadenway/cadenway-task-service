@@ -5,7 +5,8 @@ run-name: Deploy ${{ inputs.version }} to ${{ inputs.environment }}
 # Deploying is a decision, never a side effect of a release: the release workflow only tags and
 # publishes the image. Run this workflow by hand (Actions > Deploy > Run workflow, from main) with a
 # released version and an environment. It writes that version into cadenway-ops, the desired state
-# the GitOps agent of each host pulls; nothing reaches a server from here. Each environment gets its
+# the GitOps agent of each host pulls, with the image pinned to the digest it checked; nothing
+# reaches a server from here. Each environment gets its
 # own copy of deploy/compose.yaml (environments/<env>/services/), so a staging deploy never changes
 # what production runs. To roll back, run it again with an older released version.
 #
