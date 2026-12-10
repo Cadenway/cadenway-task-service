@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/Cadenway/cadenway-task-service/compare/v0.4.0...v0.5.0) (2026-12-09)
+
+
+### Features
+
+* **localization:** write service outputs in the request language with english by default ([#81](https://github.com/Cadenway/cadenway-task-service/issues/81)) ([dcf3d46](https://github.com/Cadenway/cadenway-task-service/commit/dcf3d46be7da46cba26aa40d19ee756ccc6d5aa7))
+
 ## [0.4.0](https://github.com/Cadenway/cadenway-task-service/compare/v0.3.0...v0.4.0) (2026-12-08)
 
 
